@@ -1,6 +1,6 @@
 # Veri modeli
 
-Supabase (Postgres) üzerinde çalışır. Şema: [`supabase/migrations/20261130000000_init.sql`](../supabase/migrations/20261130000000_init.sql) ve [`20261130120000_app.sql`](../supabase/migrations/20261130120000_app.sql) (bütçe oluşturma, yaklaşan ödemeler, üyelik kuralı düzeltmesi) [`20261201000000_entries.sql`](../supabase/migrations/20261201000000_entries.sql) (kart, gelir ve fatura girişi) [`20261201120000_spending.sql`](../supabase/migrations/20261201120000_spending.sql) (taksit ve harcama girişi) [`20261202000000_statement_payments.sql`](../supabase/migrations/20261202000000_statement_payments.sql) (ekstre ödemesi) [`20261202120000_occurrence_amounts.sql`](../supabase/migrations/20261202120000_occurrence_amounts.sql) (fatura tutarı) ve [`20261203000000_edits.sql`](../supabase/migrations/20261203000000_edits.sql) (düzenleme), tatil verisi: [`supabase/seed.sql`](../supabase/seed.sql), testler: [`supabase/tests/`](../supabase/tests/).
+Supabase (Postgres) üzerinde çalışır. Şema: [`supabase/migrations/20261130000000_init.sql`](../supabase/migrations/20261130000000_init.sql) ve [`20261130120000_app.sql`](../supabase/migrations/20261130120000_app.sql) (bütçe oluşturma, yaklaşan ödemeler, üyelik kuralı düzeltmesi) [`20261201000000_entries.sql`](../supabase/migrations/20261201000000_entries.sql) (kart, gelir ve fatura girişi) [`20261201120000_spending.sql`](../supabase/migrations/20261201120000_spending.sql) (taksit ve harcama girişi) [`20261202000000_statement_payments.sql`](../supabase/migrations/20261202000000_statement_payments.sql) (ekstre ödemesi) [`20261202120000_occurrence_amounts.sql`](../supabase/migrations/20261202120000_occurrence_amounts.sql) (fatura tutarı) [`20261203000000_edits.sql`](../supabase/migrations/20261203000000_edits.sql) (düzenleme) ve [`20261203120000_server_push.sql`](../supabase/migrations/20261203120000_server_push.sql) (sunucu push), tatil verisi: [`supabase/seed.sql`](../supabase/seed.sql), testler: [`supabase/tests/`](../supabase/tests/).
 
 ## Varlıklar
 
@@ -108,15 +108,15 @@ Her tabloda `budget_id` bulunur. Okuma bütçe üyelerine, yazma owner/editor'a 
 
 ## Zamanlanmış işler (Edge Function + cron)
 - Günlük: döviz kurlarını çek.
-- Ödeme hatırlatmaları şimdilik **cihazda yerel bildirim** olarak kurulur (mobil, `packages/core/src/reminders.ts` planlar): uygulama açıldıkça ve veri değiştikçe önümüzdeki 60 günün hatırlatmaları yeniden kurulur, uygulama kapalıyken de zamanında gelir. Sonraki adım: webde yapılan değişikliklerin de anında yansıması için `push_tokens` + günlük Edge Function ile sunucudan push.
+- **Ödeme hatırlatmaları (push):** `pg_cron` her saatin 5. dakikasında `send_push_reminders()` çalıştırır. `pending_push_reminders()` yerel saati tercih saatine (`notification_prefs.hour`, kullanıcının saat dilimiyle) gelen kullanıcılar için son ödemesi N gün sonra ve bugün olan ödemeleri (isteğe bağlı hesap kesimini) seçer; `pg_net` ile Expo Push Service'e 100'lük paketler halinde gönderilir. `push_log` aynı hatırlatmanın ikinci kez gitmesini engeller. Cihaz `register_push_token` ile token kaydeder; push token alınamazsa (EAS proje kimliği yok, simülatör) uygulama yerel bildirime düşer, ikisi aynı anda çalışmaz.
 - Dönem başında: tekrarlayan kalemlerin önümüzdeki 12 ayını üret/tazele (`generate_occurrences`).
 - Yıllık: bir sonraki yılın tatil takvimini ekle (dini bayramlar Diyanet takvimine göre).
 
 ## Testler
-`supabase/tests/scenario.sql`, tasarımlardaki örnek verilerle 59 kontrol çalıştırır: tarih kaydırma, döngüler, üç taksit modu, kuruş farkı, erteleme, iptal, kategori ortalaması, değişken fatura tahmini, projeksiyon, asgari ödeme oranı, kart/gelir/fatura/taksit/harcama girişi, ekstre ödemesi, fatura tutarı, düzenleme ve RLS. Hata yakalayan testler (`raises`) PGlite'ta çalışmadığı için tam set sunucuda çalıştırılır.
+`supabase/tests/scenario.sql`, tasarımlardaki örnek verilerle 65 kontrol çalıştırır: tarih kaydırma, döngüler, üç taksit modu, kuruş farkı, erteleme, iptal, kategori ortalaması, değişken fatura tahmini, projeksiyon, asgari ödeme oranı, kart/gelir/fatura/taksit/harcama girişi, ekstre ödemesi, fatura tutarı, düzenleme, push hatırlatma seçimi ve RLS. Hata yakalayan testler (`raises`) PGlite'ta çalışmadığı için tam set sunucuda çalıştırılır.
 
 ```bash
-cd supabase/tests && npm i @electric-sql/pglite@0.3.3 && node run.mjs supabase_stub.sql ../migrations/20261130000000_init.sql ../migrations/20261130120000_app.sql ../migrations/20261201000000_entries.sql ../migrations/20261201120000_spending.sql ../migrations/20261202000000_statement_payments.sql ../migrations/20261202120000_occurrence_amounts.sql ../migrations/20261203000000_edits.sql ../seed.sql scenario.sql
+cd supabase/tests && npm i @electric-sql/pglite@0.3.3 && node run.mjs supabase_stub.sql ../migrations/20261130000000_init.sql ../migrations/20261130120000_app.sql ../migrations/20261201000000_entries.sql ../migrations/20261201120000_spending.sql ../migrations/20261202000000_statement_payments.sql ../migrations/20261202120000_occurrence_amounts.sql ../migrations/20261203000000_edits.sql ../migrations/20261203120000_server_push.sql ../seed.sql scenario.sql
 ```
 
 Aynı senaryo gerçek sunucuda da çalıştırılabilir; her şey sonunda geri alınır, veri bırakmaz. `supabase/.env` içinde `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` gerekir (bu dosya git dışındadır):

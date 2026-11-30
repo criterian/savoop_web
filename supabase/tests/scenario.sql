@@ -291,3 +291,22 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002
 select 'add_card: yabancı bütçeye yazamaz' t,
        raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;
 reset role;
+
+-- ---- sunucu push hatırlatmaları (yalnızca seçim; ağ çağrısı yok) ----
+insert into notification_prefs (user_id, enabled, days_before, hour) values ('00000000-0000-0000-0000-000000000001', true, 1, 9);
+insert into push_tokens (user_id, token, platform) values ('00000000-0000-0000-0000-000000000001', 'ExponentPushToken[test1]', 'ios');
+select 'push: 13 Ara 09:30 İstanbul -> Maaş Kartı son ödeme yarın' t,
+       exists (select 1 from pending_push_reminders('2026-12-13 06:30:00+00') p
+                where p.title = 'Maaş Kartı · son ödeme yarın' and p.token = 'ExponentPushToken[test1]'
+                  and p.body like 'Ekstre %₺. Ödedikten sonra%') ok;
+select 'push: tercih saati değilse gönderim yok' t,
+       not exists (select 1 from pending_push_reminders('2026-12-13 07:30:00+00')) ok;
+insert into push_log (user_id, reminder_key)
+select user_id, reminder_key from pending_push_reminders('2026-12-13 06:30:00+00');
+select 'push: gönderilen hatırlatma tekrar gönderilmez' t,
+       not exists (select 1 from pending_push_reminders('2026-12-13 06:30:00+00')) ok;
+select 'push: son gün hatırlatması ayrı (14 Ara 09:05)' t,
+       exists (select 1 from pending_push_reminders('2026-12-14 06:05:00+00') p where p.title = 'Maaş Kartı · son ödeme bugün') ok;
+update notification_prefs set enabled = false;
+select 'push: kapalıysa gönderim yok' t, not exists (select 1 from pending_push_reminders('2026-12-14 06:05:00+00')) ok;
+select 'tr_money' t, tr_money(17705.4) = '17.705 ₺' and tr_money(950) = '950 ₺' ok;
