@@ -104,7 +104,8 @@ Her tabloda `budget_id` bulunur. Okuma bütçe üyelerine, yazma owner/editor'a 
 - Tarih hesapları (ekstre, kaydırma, taksit) sunucuda yapılır. Çevrimdışıyken kullanıcıya anında önizleme göstermek için aynı kurallar TypeScript'te paylaşılan bir pakette tekrar yazılacak ve aynı test senaryolarıyla doğrulanacak.
 
 ## Zamanlanmış işler (Edge Function + cron)
-- Günlük: döviz kurlarını çek, yaklaşan son ödeme/kesim için bildirim gönder.
+- Günlük: döviz kurlarını çek.
+- Ödeme hatırlatmaları şimdilik **cihazda yerel bildirim** olarak kurulur (mobil, `packages/core/src/reminders.ts` planlar): uygulama açıldıkça ve veri değiştikçe önümüzdeki 60 günün hatırlatmaları yeniden kurulur, uygulama kapalıyken de zamanında gelir. Sonraki adım: webde yapılan değişikliklerin de anında yansıması için `push_tokens` + günlük Edge Function ile sunucudan push.
 - Dönem başında: tekrarlayan kalemlerin önümüzdeki 12 ayını üret/tazele (`generate_occurrences`).
 - Yıllık: bir sonraki yılın tatil takvimini ekle (dini bayramlar Diyanet takvimine göre).
 
