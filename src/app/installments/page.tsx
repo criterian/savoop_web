@@ -1,5 +1,6 @@
 import { fetchCards, fetchInstallments } from "@savoop/core";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { DeleteButton } from "@/components/delete-button";
 import { PageShell } from "@/components/page-shell";
@@ -10,18 +11,20 @@ import { InstallmentForm } from "./installment-form";
 
 export const metadata: Metadata = { title: "Taksitler · Savoop" };
 
-export default function InstallmentsPage() {
+export default function InstallmentsPage({ searchParams }: PageProps<"/installments">) {
   return (
     <PageShell active="/installments" title="Taksitler" eyebrow="Taksitli alışverişler ve kalan borç">
-      <Installments />
+      <Installments searchParams={searchParams} />
     </PageShell>
   );
 }
 
-async function Installments() {
+async function Installments({ searchParams }: { searchParams: PageProps<"/installments">["searchParams"] }) {
+  const { edit } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const [rows, cards] = await Promise.all([fetchInstallments(supabase, budget.id, today), fetchCards(supabase, budget.id)]);
+  const editing = rows.find((r) => r.id === edit) ?? null;
   const remaining = rows.reduce((s, r) => s + r.remaining_amount, 0);
   return (
     <>
@@ -43,6 +46,7 @@ async function Installments() {
                     </span>
                   </span>
                   <span className="text-sm font-semibold tabular-nums">{money(r.remaining_amount)}</span>
+                  <Link href={`?edit=${r.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">Düzenle</Link>
                   <DeleteButton kind="installment" id={r.id} name={r.description} tone="muted" />
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-surface-alt" role="progressbar" aria-label={`${r.description} ilerleme`}
@@ -57,7 +61,7 @@ async function Installments() {
         )}
       </section>
       {cards.length ? (
-        <InstallmentForm budgetId={budget.id} today={today} cards={cards.map((c) => ({ id: c.id, name: c.name }))} />
+        <InstallmentForm key={editing?.id ?? "new"} editing={editing} budgetId={budget.id} today={today} cards={cards.map((c) => ({ id: c.id, name: c.name }))} />
       ) : (
         <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">
           Taksit eklemek için önce <a href="/cards" className="font-semibold text-primary underline-offset-2 hover:underline">bir kart ekle</a>.

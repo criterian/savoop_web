@@ -1,18 +1,21 @@
 "use client";
 
 import {
-  addInstallmentPlan, emptyInstallmentForm, entryErrorMessage, money, parseAmount, validateInstallment,
-  type InstallmentForm as Form,
+  addInstallmentPlan, emptyInstallmentForm, entryErrorMessage, installmentFormFrom, money, parseAmount, updateInstallmentPlan,
+  validateInstallment, type InstallmentForm as Form, type InstallmentRow,
 } from "@savoop/core";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { Button, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 
-export function InstallmentForm({ budgetId, today, cards }: { budgetId: string; today: string; cards: { id: string; name: string }[] }) {
+export function InstallmentForm({
+  budgetId, today, cards, editing,
+}: { budgetId: string; today: string; cards: { id: string; name: string }[]; editing?: InstallmentRow | null }) {
   const router = useRouter();
-  const initial = () => emptyInstallmentForm(today, cards.length === 1 ? cards[0].id : null);
+  const initial = () => (editing ? installmentFormFrom(editing) : emptyInstallmentForm(today, cards.length === 1 ? cards[0].id : null));
   const [form, setForm] = useState<Form>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
@@ -39,9 +42,14 @@ export function InstallmentForm({ budgetId, today, cards }: { budgetId: string; 
     setBusy(true);
     setMsg(null);
     try {
-      await addInstallmentPlan(createClient(), budgetId, r.value);
-      setForm(initial());
-      setMsg({ text: `${r.value.description} eklendi.`, tone: "info" });
+      if (editing) {
+        await updateInstallmentPlan(createClient(), editing.id, r.value);
+        router.push("/installments");
+      } else {
+        await addInstallmentPlan(createClient(), budgetId, r.value);
+        setForm(initial());
+        setMsg({ text: `${r.value.description} eklendi.`, tone: "info" });
+      }
       router.refresh();
     } catch (err) {
       setMsg({ text: entryErrorMessage(err), tone: "error" });
@@ -51,8 +59,8 @@ export function InstallmentForm({ budgetId, today, cards }: { budgetId: string; 
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Taksitli alışveriş ekle</h2>
+    <form id="duzenle" onSubmit={submit} noValidate className={`flex scroll-mt-6 flex-col gap-4 rounded-2xl border bg-surface p-5 ${editing ? "border-primary" : "border-line"}`}>
+      <h2 className="text-sm font-semibold">{editing ? `${editing.description} · düzenle` : "Taksitli alışveriş ekle"}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Kart</span>
@@ -84,8 +92,10 @@ export function InstallmentForm({ budgetId, today, cards }: { budgetId: string; 
         <Field label="Erteleme (isteğe bağlı, ay)" placeholder="ör. 3" inputMode="numeric" maxLength={2} {...bind("deferCycles")} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      <div>
+      {editing ? <Notice>Kaydedince taksitler yeni bilgilere göre ekstrelere yeniden dağıtılır.</Notice> : null}
+      <div className="flex items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>
+        {editing ? <Link href="/installments" className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
       </div>
     </form>
   );

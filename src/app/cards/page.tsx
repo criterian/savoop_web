@@ -1,5 +1,6 @@
 import { dayOfMonth, fetchCards, fetchStatements, shiftNote, statementPhaseLabel } from "@savoop/core";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
@@ -11,20 +12,22 @@ import { DeleteButton } from "@/components/delete-button";
 
 export const metadata: Metadata = { title: "Kartlar · Savoop" };
 
-export default function CardsPage() {
+export default function CardsPage({ searchParams }: PageProps<"/cards">) {
   return (
     <PageShell active="/cards" title="Kredi kartları">
-      <Cards />
+      <Cards searchParams={searchParams} />
     </PageShell>
   );
 }
 
 const cardBg = ["bg-primary", "bg-hero", "bg-accent-text"];
 
-async function Cards() {
+async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["searchParams"] }) {
+  const { edit } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const [cards, statements] = await Promise.all([fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today)]);
+  const editing = cards.find((c) => c.id === edit) ?? null;
   return (
     <>
       {cards.length ? (
@@ -40,7 +43,10 @@ async function Cards() {
               <span className="text-xs opacity-85">
                 Son ödeme her ayın {dayOfMonth(c.due_day)} · kesim {c.statement_day ? dayOfMonth(c.statement_day) : "son ödemeden 10 gün önce"}
               </span>
-              <DeleteButton kind="card" id={c.id} name={c.name} />
+              <span className="flex gap-1">
+                <Link href={`?edit=${c.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-white/85">Düzenle</Link>
+                <DeleteButton kind="card" id={c.id} name={c.name} />
+              </span>
             </li>
           ))}
         </ul>
@@ -81,7 +87,7 @@ async function Cards() {
           </ul>
         </section>
       ) : null}
-      <CardForm budgetId={budget.id} />
+      <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} />
     </>
   );
 }

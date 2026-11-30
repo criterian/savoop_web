@@ -210,6 +210,52 @@ select 'skip/reset: atlanan ay düşer, geri alınca tahmin ilk tutara döner' t
    and (select r.expected_amount = 1300 from recurring_occurrences r where r.item_id = i.id order by r.due_date offset 2 limit 1) ok
   from recurring_items i join budgets b on b.id = i.budget_id where b.name = 'Yeni' and i.name = 'Elektrik';
 
+-- düzenleme: kart günü 12 -> 15, ekstreler yeniden bağlanır; sonra geri alınır
+select update_card(a.id, 'Bonus Plus', 15, null, 60000, '9999', 0.3)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Bonus' where b.name = 'Yeni';
+select 'update_card: ad/limit/oran, harcama ve taksitler yeni son ödeme gününe bağlı' t,
+       a.name = 'Bonus Plus' and cc.credit_limit = 60000 and cc.last4 = '9999' and cc.min_payment_rate = 0.3
+   and (select bool_and(extract(day from s.original_due_date) = 15) from transactions t join card_statements s on s.id = t.statement_id
+         where t.account_id = a.id and t.kind = 'expense')
+   and (select bool_and(extract(day from s.original_due_date) = 15) from installments i join card_statements s on s.id = i.statement_id
+         join installment_plans p on p.id = i.plan_id where p.card_account_id = a.id)
+   and not exists (select 1 from card_statements s where s.card_account_id = a.id and extract(day from s.original_due_date) = 12) ok
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Bonus Plus' join credit_cards cc on cc.account_id = a.id
+ where b.name = 'Yeni';
+select update_card(a.id, 'Bonus', 12, null, 50000, '4321', null)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Bonus Plus' where b.name = 'Yeni';
+
+-- düzenleme: Elektrik günü 8 -> 10; Telefon 12 ay -> 6 ay
+select update_recurring(i.id, 'Elektrik', 1300, 10) from recurring_items i join budgets b on b.id = i.budget_id
+ where b.name = 'Yeni' and i.name = 'Elektrik';
+select update_recurring(i.id, 'Telefon', 900, 20, 6, i.account_id) from recurring_items i join budgets b on b.id = i.budget_id
+ where b.name = 'Yeni' and i.name = 'Telefon';
+select 'update_recurring: gün değişti, geleceğe çift kayıt yok; süre kısaldı' t,
+       (select count(*) from recurring_occurrences o where o.item_id = e.id and o.status = 'planned' and extract(day from o.due_date) = 8) = 0
+   and (select count(*) from recurring_occurrences o where o.item_id = e.id and o.status = 'planned' and extract(day from o.due_date) = 10) >= 11
+   and (select count(*) from recurring_occurrences o where o.item_id = tl.id) = 6
+   and (select bool_and(o.statement_id is not null) from recurring_occurrences o where o.item_id = tl.id) ok
+  from recurring_items e join budgets b on b.id = e.budget_id and b.name = 'Yeni'
+  join recurring_items tl on tl.budget_id = b.id and tl.name = 'Telefon' where e.name = 'Elektrik';
+
+-- düzenleme: harcama ve taksit
+select update_transaction(t.id, 'expense', 500, current_date - 1, null, c.id, 'Migros (düzeltildi)')
+  from transactions t join budgets b on b.id = t.budget_id and b.name = 'Yeni'
+  join categories c on c.budget_id = b.id and c.name = 'Yeme-içme' where t.description = 'Migros';
+select 'update_transaction: tutar, tarih, kategori, not' t,
+       t.amount = 500 and t.amount_base = 500 and t.occurred_on = current_date - 1 and c.name = 'Yeme-içme' and t.statement_id is null ok
+  from transactions t join categories c on c.id = t.category_id where t.description = 'Migros (düzeltildi)';
+select update_installment_plan(p.id, p.card_account_id, 'Telefon cihazı', p.purchase_date, 3, 12000.10)
+  from installment_plans p where p.description = 'Telefon cihazı';
+select 'update_installment_plan: 3 taksite indi, toplam korunur' t,
+       count(*) = 3 and sum(i.amount) = 12000.10 ok
+  from installments i join installment_plans p on p.id = i.plan_id where p.description = 'Telefon cihazı';
+select update_installment_plan(p.id, p.card_account_id, 'Telefon cihazı', p.purchase_date, 6, 12000.10)
+  from installment_plans p where p.description = 'Telefon cihazı';
+select update_budget_settings(b.id, 'Yeni Ev', 1) from budgets b where b.name = 'Yeni';
+select 'update_budget_settings: ad ve devir günü' t, count(*) = 1 ok from budgets b where b.name = 'Yeni Ev' and b.period_start_day = 1;
+select update_budget_settings(b.id, 'Yeni', 15) from budgets b where b.name = 'Yeni Ev';
+
 -- ekstre ödemesi (Bonus: bu döngüde 1. taksit 2000,05 + kart harcaması 300 = 2300,05)
 select pay_statement(o.id) from budgets b, statement_overview(b.id) o
  where b.name = 'Yeni' and o.card_name = 'Bonus' and o.statement_date = (select min(statement_date) from statement_overview(b.id));

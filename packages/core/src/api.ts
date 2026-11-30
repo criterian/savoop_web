@@ -44,6 +44,8 @@ export interface CardSummary {
   credit_limit: number | null;
   due_day: number;
   statement_day: number | null;
+  /** Kart bazında asgari ödeme oranı (boşsa bütçe/ülke oranı) */
+  min_payment_rate: number | null;
 }
 
 export interface CategoryEstimate {
@@ -96,10 +98,10 @@ export async function fetchUpcoming(db: Db, budgetId: string, from: ISODate, day
 
 export async function fetchCards(db: Db, budgetId: string): Promise<CardSummary[]> {
   const rows = await unwrap<
-    { id: string; name: string; credit_cards: { last4: string | null; credit_limit: number | null; due_day: number; statement_day: number | null } | null }[]
+    { id: string; name: string; credit_cards: { last4: string | null; credit_limit: number | null; due_day: number; statement_day: number | null; min_payment_rate: number | null } | null }[]
   >(
     db.from('accounts')
-      .select('id, name, credit_cards(last4, credit_limit, due_day, statement_day)')
+      .select('id, name, credit_cards(last4, credit_limit, due_day, statement_day, min_payment_rate)')
       .eq('budget_id', budgetId)
       .eq('kind', 'credit_card')
       .is('deleted_at', null)
@@ -110,6 +112,7 @@ export async function fetchCards(db: Db, budgetId: string): Promise<CardSummary[
     credit_limit: r.credit_cards?.credit_limit == null ? null : Number(r.credit_cards.credit_limit),
     due_day: r.credit_cards?.due_day ?? 0,
     statement_day: r.credit_cards?.statement_day ?? null,
+    min_payment_rate: r.credit_cards?.min_payment_rate == null ? null : Number(r.credit_cards.min_payment_rate),
   }));
 }
 

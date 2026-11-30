@@ -1,9 +1,10 @@
 "use client";
 
 import {
-  addRecurring, emptyRecurringForm, entryErrorMessage, recurringKindLabel, validateRecurring,
-  type RecurringForm as Form, type RecurringKind,
+  addRecurring, emptyRecurringForm, entryErrorMessage, recurringFormFrom, recurringKindLabel, updateRecurring, validateRecurring,
+  type RecurringForm as Form, type RecurringKind, type RecurringRow,
 } from "@savoop/core";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -20,9 +21,11 @@ const copy: Record<RecurringKind, { name: string; amount: string; day: string; h
   },
 };
 
-export function RecurringForm({ budgetId, cards }: { budgetId: string; cards: { id: string; name: string }[] }) {
+export function RecurringForm({
+  budgetId, cards, editing,
+}: { budgetId: string; cards: { id: string; name: string }[]; editing?: RecurringRow | null }) {
   const router = useRouter();
-  const [form, setForm] = useState<Form>(() => emptyRecurringForm("income"));
+  const [form, setForm] = useState<Form>(() => (editing ? recurringFormFrom(editing) : emptyRecurringForm("income")));
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
@@ -45,9 +48,14 @@ export function RecurringForm({ budgetId, cards }: { budgetId: string; cards: { 
     setBusy(true);
     setMsg(null);
     try {
-      await addRecurring(createClient(), budgetId, r.value);
-      setForm(emptyRecurringForm(form.kind));
-      setMsg({ text: `${r.value.name} eklendi.`, tone: "info" });
+      if (editing) {
+        await updateRecurring(createClient(), editing.id, r.value);
+        router.push("/recurring");
+      } else {
+        await addRecurring(createClient(), budgetId, r.value);
+        setForm(emptyRecurringForm(form.kind));
+        setMsg({ text: `${r.value.name} eklendi.`, tone: "info" });
+      }
       router.refresh();
     } catch (err) {
       setMsg({ text: entryErrorMessage(err), tone: "error" });
@@ -57,9 +65,9 @@ export function RecurringForm({ budgetId, cards }: { budgetId: string; cards: { 
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Ekle</h2>
-      <fieldset className="flex flex-col gap-1.5">
+    <form id="duzenle" onSubmit={submit} noValidate className={`flex scroll-mt-6 flex-col gap-4 rounded-2xl border bg-surface p-5 ${editing ? "border-primary" : "border-line"}`}>
+      <h2 className="text-sm font-semibold">{editing ? `${editing.name} · düzenle` : "Ekle"}</h2>
+      <fieldset hidden={!!editing} className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-semibold">Tür</legend>
         <div className="flex flex-wrap gap-2">
           {kinds.map((k) => (
@@ -108,8 +116,12 @@ export function RecurringForm({ budgetId, cards }: { budgetId: string; cards: { 
         ) : null}
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      <div>
+      {editing ? (
+        <Notice>Tutar değişikliği önümüzdeki aylara uygulanır; gün, süre ya da hesap değişirse gelecek tekrarlar yeniden planlanır. Geçmiş ve tutarı girilmiş aylar korunur.</Notice>
+      ) : null}
+      <div className="flex items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>
+        {editing ? <Link href="/recurring" className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
       </div>
     </form>
   );

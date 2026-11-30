@@ -1,5 +1,6 @@
 import { budgetPeriod, fetchCards, fetchExpenseCategories, fetchTransactions } from "@savoop/core";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { DeleteButton } from "@/components/delete-button";
 import { PageShell } from "@/components/page-shell";
@@ -10,15 +11,16 @@ import { ExpenseForm } from "./expense-form";
 
 export const metadata: Metadata = { title: "Harcamalar · Savoop" };
 
-export default function SpendingPage() {
+export default function SpendingPage({ searchParams }: PageProps<"/spending">) {
   return (
     <PageShell active="/spending" title="Harcamalar" eyebrow="Bu dönem">
-      <Spending />
+      <Spending searchParams={searchParams} />
     </PageShell>
   );
 }
 
-async function Spending() {
+async function Spending({ searchParams }: { searchParams: PageProps<"/spending">["searchParams"] }) {
+  const { edit } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
@@ -27,10 +29,11 @@ async function Spending() {
     fetchCards(supabase, budget.id),
     fetchExpenseCategories(supabase, budget.id),
   ]);
+  const editing = rows.find((r) => r.id === edit) ?? null;
   const total = rows.reduce((s, r) => s + (r.kind === "refund" ? -r.amount : r.amount), 0);
   return (
     <>
-      <ExpenseForm budgetId={budget.id} today={today} cards={cards.map((c) => ({ id: c.id, name: c.name }))} categories={categories} />
+      <ExpenseForm key={editing?.id ?? "new"} editing={editing} budgetId={budget.id} today={today} cards={cards.map((c) => ({ id: c.id, name: c.name }))} categories={categories} />
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold">{shortDate(start)} – {shortDate(end)}</h2>
@@ -49,6 +52,7 @@ async function Spending() {
                 <span className={`text-sm font-semibold tabular-nums ${r.kind === "refund" ? "text-primary" : ""}`}>
                   {r.kind === "refund" ? "+" : "−"}{money(r.amount)}
                 </span>
+                <Link href={`?edit=${r.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">Düzenle</Link>
                 <DeleteButton kind="transaction" id={r.id} name={r.description ?? r.category ?? "Harcama"} tone="muted" />
               </li>
             ))}

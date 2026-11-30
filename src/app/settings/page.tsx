@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/sidebar";
 import { SignOutButton } from "@/components/sign-out-button";
 import { requireBudget } from "@/lib/data";
 
+import { BudgetForm } from "./budget-form";
 import { MinRateForm } from "./min-rate-form";
 
 export const metadata: Metadata = { title: "Ayarlar · Savoop" };
@@ -30,6 +31,7 @@ async function Settings() {
   const { data } = await supabase.auth.getUser();
   return (
     <>
+      <BudgetForm budgetId={budget.id} name={budget.name} periodStartDay={budget.period_start_day} />
       <MinRateForm budgetId={budget.id} current={budget.min_payment_rate} countryRate={countryRate} />
       <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold">Hesap</h2>

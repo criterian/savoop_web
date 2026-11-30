@@ -1,5 +1,6 @@
 import { dayOfMonth, fetchCards, fetchOccurrences, fetchRecurring, occurrencePhaseLabel, recurringKindLabel } from "@savoop/core";
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { DeleteButton } from "@/components/delete-button";
 import { PageShell } from "@/components/page-shell";
@@ -11,20 +12,22 @@ import { RecurringForm } from "./recurring-form";
 
 export const metadata: Metadata = { title: "Gelir ve ödemeler · Savoop" };
 
-export default function RecurringPage() {
+export default function RecurringPage({ searchParams }: PageProps<"/recurring">) {
   return (
     <PageShell active="/recurring" title="Gelir ve düzenli ödemeler" eyebrow="Her ay tekrar eden kalemler">
-      <Recurring />
+      <Recurring searchParams={searchParams} />
     </PageShell>
   );
 }
 
-async function Recurring() {
+async function Recurring({ searchParams }: { searchParams: PageProps<"/recurring">["searchParams"] }) {
+  const { edit } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const [rows, cards, occurrences] = await Promise.all([
     fetchRecurring(supabase, budget.id, today), fetchCards(supabase, budget.id), fetchOccurrences(supabase, budget.id, today),
   ]);
+  const editing = rows.find((r) => r.id === edit) ?? null;
   return (
     <>
       {occurrences.length ? (
@@ -70,6 +73,7 @@ async function Recurring() {
                   {r.kind === "income" ? "+" : r.kind === "variable_expense" ? "~" : ""}
                   {money(r.next_amount ?? r.amount)}
                 </span>
+                <Link href={`?edit=${r.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">Düzenle</Link>
                 <DeleteButton kind="recurring" id={r.id} name={r.name} tone="muted" />
               </li>
             ))}
@@ -78,7 +82,7 @@ async function Recurring() {
           <p className="text-sm text-muted">Maaş, kira, aidat, telefon ya da elektrik gibi her ay tekrar eden kalemleri ekle.</p>
         )}
       </section>
-      <RecurringForm budgetId={budget.id} cards={cards.map((c) => ({ id: c.id, name: c.name }))} />
+      <RecurringForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} cards={cards.map((c) => ({ id: c.id, name: c.name }))} />
     </>
   );
 }

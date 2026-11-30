@@ -1,6 +1,10 @@
 "use client";
 
-import { addExpense, emptyExpenseForm, entryErrorMessage, validateExpense, type CategoryOption, type ExpenseForm as Form } from "@savoop/core";
+import {
+  addExpense, emptyExpenseForm, entryErrorMessage, expenseFormFrom, updateExpense, validateExpense,
+  type CategoryOption, type ExpenseForm as Form, type TransactionRow,
+} from "@savoop/core";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -11,10 +15,10 @@ const selectCls = (err?: string) =>
   `min-h-12 rounded-xl border bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary ${err ? "border-accent" : "border-line"}`;
 
 export function ExpenseForm({
-  budgetId, today, cards, categories,
-}: { budgetId: string; today: string; cards: { id: string; name: string }[]; categories: CategoryOption[] }) {
+  budgetId, today, cards, categories, editing,
+}: { budgetId: string; today: string; cards: { id: string; name: string }[]; categories: CategoryOption[]; editing?: TransactionRow | null }) {
   const router = useRouter();
-  const [form, setForm] = useState<Form>(() => emptyExpenseForm(today));
+  const [form, setForm] = useState<Form>(() => (editing ? expenseFormFrom(editing) : emptyExpenseForm(today)));
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
@@ -36,10 +40,15 @@ export function ExpenseForm({
     setBusy(true);
     setMsg(null);
     try {
-      await addExpense(createClient(), budgetId, r.value);
-      // Hesap ve kategori seçimi bir sonraki giriş için kalsın
-      setForm((f) => ({ ...emptyExpenseForm(today), kind: f.kind, accountId: f.accountId, categoryId: f.categoryId, occurredOn: f.occurredOn }));
-      setMsg({ text: "Kaydedildi.", tone: "info" });
+      if (editing) {
+        await updateExpense(createClient(), editing.id, r.value);
+        router.push("/spending");
+      } else {
+        await addExpense(createClient(), budgetId, r.value);
+        // Hesap ve kategori seçimi bir sonraki giriş için kalsın
+        setForm((f) => ({ ...emptyExpenseForm(today), kind: f.kind, accountId: f.accountId, categoryId: f.categoryId, occurredOn: f.occurredOn }));
+        setMsg({ text: "Kaydedildi.", tone: "info" });
+      }
       router.refresh();
     } catch (err) {
       setMsg({ text: entryErrorMessage(err), tone: "error" });
@@ -49,9 +58,9 @@ export function ExpenseForm({
   }
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+    <form id="duzenle" onSubmit={submit} noValidate className={`flex scroll-mt-6 flex-col gap-4 rounded-2xl border bg-surface p-5 ${editing ? "border-primary" : "border-line"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">{form.kind === "refund" ? "İade ekle" : "Harcama ekle"}</h2>
+        <h2 className="text-sm font-semibold">{editing ? (form.kind === "refund" ? "İadeyi düzenle" : "Harcamayı düzenle") : form.kind === "refund" ? "İade ekle" : "Harcama ekle"}</h2>
         <div className="flex gap-2" role="radiogroup" aria-label="Tür">
           {([["expense", "Harcama"], ["refund", "İade"]] as const).map(([v, l]) => (
             <label key={v} className={`flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-sm font-semibold has-focus-visible:ring-2 has-focus-visible:ring-primary ${form.kind === v ? "border-primary bg-primary-soft text-primary-strong" : "border-line"}`}>
@@ -85,8 +94,9 @@ export function ExpenseForm({
         <Field label="Not (isteğe bağlı)" placeholder="ör. Migros" {...bind("description")} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
-      <div>
+      <div className="flex items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>
+        {editing ? <Link href="/spending" className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
       </div>
     </form>
   );

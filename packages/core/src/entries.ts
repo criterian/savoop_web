@@ -2,6 +2,7 @@
  * Kart, gelir ve fatura girişi: form doğrulaması (web ve mobil aynı kuralları kullanır)
  * ve Supabase fonksiyon çağrıları.
  */
+import type { CardSummary } from './api.ts';
 import type { ISODate } from './dates.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -55,8 +56,10 @@ export interface CardForm {
   statementDay: string;
   creditLimit: string;
   last4: string;
+  /** Kart bazında asgari ödeme oranı, yüzde (boş: Ayarlar'daki oran) */
+  minRate: string;
 }
-export const emptyCardForm: CardForm = { name: '', dueDay: '', statementDay: '', creditLimit: '', last4: '' };
+export const emptyCardForm: CardForm = { name: '', dueDay: '', statementDay: '', creditLimit: '', last4: '', minRate: '' };
 
 export interface CardInput {
   name: string;
@@ -64,6 +67,7 @@ export interface CardInput {
   statementDay: number | null;
   creditLimit: number | null;
   last4: string | null;
+  minPaymentRate: number | null;
 }
 
 export function validateCard(f: CardForm): Result<CardInput, keyof CardForm> {
@@ -84,14 +88,16 @@ export function validateCard(f: CardForm): Result<CardInput, keyof CardForm> {
   }
   const last4 = f.last4.trim() || null;
   if (last4 && !/^\d{4}$/.test(last4)) errors.last4 = 'Son 4 hane yalnızca 4 rakam olmalı.';
+  const minPaymentRate = parsePercent(f.minRate ?? '');
+  if (Number.isNaN(minPaymentRate)) errors.minRate = 'Oran 0 ile 100 arasında olmalı; boş bırakırsan Ayarlar\'daki oran kullanılır.';
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { name, dueDay: dueDay!, statementDay, creditLimit, last4 } };
+  return { ok: true, value: { name, dueDay: dueDay!, statementDay, creditLimit, last4, minPaymentRate } };
 }
 
 export async function addCard(db: Db, budgetId: string, c: CardInput): Promise<string> {
   const { data, error } = await db.rpc('add_card', {
     p_budget: budgetId, p_name: c.name, p_due_day: c.dueDay, p_statement_day: c.statementDay,
-    p_credit_limit: c.creditLimit, p_last4: c.last4,
+    p_credit_limit: c.creditLimit, p_last4: c.last4, p_min_payment_rate: c.minPaymentRate,
   });
   if (error) throw new Error(error.message);
   return data as string;
@@ -289,6 +295,10 @@ export interface InstallmentRow {
   remaining_amount: number;
   next_due: ISODate | null;
   status: 'active' | 'completed' | 'cancelled';
+  card_account_id: string;
+  entry_mode: 'total' | 'monthly' | 'each';
+  monthly_amount: number | null;
+  defer_cycles: number;
 }
 
 export async function fetchInstallments(db: Db, budgetId: string, today: ISODate): Promise<InstallmentRow[]> {
@@ -296,6 +306,7 @@ export async function fetchInstallments(db: Db, budgetId: string, today: ISODate
   if (error) throw new Error(error.message);
   return (data as InstallmentRow[]).map((r) => ({
     ...r, total_amount: Number(r.total_amount), per_installment: Number(r.per_installment), remaining_amount: Number(r.remaining_amount),
+    monthly_amount: r.monthly_amount == null ? null : Number(r.monthly_amount),
   }));
 }
 
@@ -359,22 +370,27 @@ export interface TransactionRow {
   category: string | null;
   account: string;
   is_card: boolean;
+  category_id: string | null;
+  /** Kart ise kart hesabı; banka/nakit ise null (formda "Banka / nakit") */
+  account_id: string | null;
 }
 
 /** Bir tarih aralığındaki harcama ve iadeler, yeniden eskiye */
 export async function fetchTransactions(db: Db, budgetId: string, from: ISODate, to: ISODate): Promise<TransactionRow[]> {
   const { data, error } = await db.from('transactions')
-    .select('id, kind, occurred_on, amount_base, description, categories(name), accounts!transactions_account_id_fkey(name, kind)')
+    .select('id, kind, occurred_on, amount_base, description, category_id, account_id, categories(name), accounts!transactions_account_id_fkey(name, kind)')
     .eq('budget_id', budgetId).in('kind', ['expense', 'refund']).is('deleted_at', null)
     .gte('occurred_on', from).lte('occurred_on', to)
     .order('occurred_on', { ascending: false }).order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data as {
     id: string; kind: TransactionRow['kind']; occurred_on: ISODate; amount_base: number; description: string | null;
+    category_id: string | null; account_id: string;
     categories: { name: string } | null; accounts: { name: string; kind: string } | null;
   }[]).map((r) => ({
     id: r.id, kind: r.kind, occurred_on: r.occurred_on, amount: Number(r.amount_base), description: r.description,
     category: r.categories?.name ?? null, account: r.accounts?.name ?? '', is_card: r.accounts?.kind === 'credit_card',
+    category_id: r.category_id, account_id: r.accounts?.kind === 'credit_card' ? r.account_id : null,
   }));
 }
 
@@ -493,5 +509,83 @@ export async function skipOccurrence(db: Db, id: string): Promise<void> {
 
 export async function resetOccurrence(db: Db, id: string): Promise<void> {
   const { error } = await db.rpc('reset_occurrence', { p_occurrence: id });
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------- düzenleme
+
+/** Sayıyı form alanına Türkçe yazar: 1250.5 → "1250,5" */
+export const amountText = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
+const pctText = (r: number | null) => (r == null ? '' : String(Math.round(r * 10000) / 100).replace('.', ','));
+
+export const cardFormFrom = (c: CardSummary): CardForm => ({
+  name: c.name, dueDay: String(c.due_day), statementDay: c.statement_day ? String(c.statement_day) : '',
+  creditLimit: amountText(c.credit_limit), last4: c.last4 ?? '', minRate: pctText(c.min_payment_rate),
+});
+
+export async function updateCard(db: Db, cardId: string, c: CardInput): Promise<void> {
+  const { error } = await db.rpc('update_card', {
+    p_card: cardId, p_name: c.name, p_due_day: c.dueDay, p_statement_day: c.statementDay,
+    p_credit_limit: c.creditLimit, p_last4: c.last4, p_min_payment_rate: c.minPaymentRate,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export const recurringFormFrom = (r: RecurringRow): RecurringForm => ({
+  kind: r.kind, name: r.name, amount: amountText(r.amount), dayOfMonth: String(r.day_of_month),
+  monthsCount: r.months_count ? String(r.months_count) : '', accountId: r.account_id,
+});
+
+export async function updateRecurring(db: Db, itemId: string, r: RecurringInput): Promise<void> {
+  const { error } = await db.rpc('update_recurring', {
+    p_item: itemId, p_name: r.name, p_amount: r.amount, p_day_of_month: r.dayOfMonth,
+    p_months_count: r.monthsCount, p_account: r.accountId,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export const expenseFormFrom = (t: TransactionRow): ExpenseForm => ({
+  kind: t.kind === 'refund' ? 'refund' : 'expense', amount: amountText(t.amount), accountId: t.account_id,
+  categoryId: t.category_id, occurredOn: formatDateTR(t.occurred_on), description: t.description ?? '',
+});
+
+export async function updateExpense(db: Db, id: string, e: ExpenseInput): Promise<void> {
+  const { error } = await db.rpc('update_transaction', {
+    p_id: id, p_kind: e.kind, p_amount: e.amount, p_occurred_on: e.occurredOn,
+    p_account: e.accountId, p_category: e.categoryId, p_description: e.description,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export const installmentFormFrom = (i: InstallmentRow): InstallmentForm => ({
+  cardId: i.card_account_id, description: i.description,
+  amountMode: i.entry_mode === 'monthly' ? 'monthly' : 'total',
+  amount: amountText(i.entry_mode === 'monthly' ? i.monthly_amount : i.total_amount),
+  count: String(i.installment_count), purchaseDate: formatDateTR(i.purchase_date),
+  deferCycles: i.defer_cycles ? String(i.defer_cycles) : '',
+});
+
+export async function updateInstallmentPlan(db: Db, planId: string, i: InstallmentInput): Promise<void> {
+  const { error } = await db.rpc('update_installment_plan', {
+    p_plan: planId, p_card: i.cardId, p_description: i.description, p_purchase_date: i.purchaseDate,
+    p_count: i.count, p_total: i.total, p_monthly: i.monthly, p_defer_cycles: i.deferCycles,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export interface BudgetSettingsForm { name: string; periodStartDay: string }
+
+export function validateBudgetSettings(f: BudgetSettingsForm): Result<{ name: string; periodStartDay: number }, keyof BudgetSettingsForm> {
+  const errors: FieldErrors<keyof BudgetSettingsForm> = {};
+  const name = f.name.trim();
+  if (!name) errors.name = 'Bütçeye bir ad ver.';
+  const day = parseDay(f.periodStartDay);
+  if (day == null) errors.periodStartDay = 'Devir günü 1 ile 31 arasında olmalı.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { name, periodStartDay: day! } };
+}
+
+export async function updateBudgetSettings(db: Db, budgetId: string, name: string, periodStartDay: number): Promise<void> {
+  const { error } = await db.rpc('update_budget_settings', { p_budget: budgetId, p_name: name, p_period_start_day: periodStartDay });
   if (error) throw new Error(error.message);
 }
