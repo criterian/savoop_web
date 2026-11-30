@@ -72,3 +72,10 @@ test('paymentOptions', async () => {
   assert.deepEqual(paymentOptions({ remaining: 1750, min_payment: 1100, paid: 1000 }).map((o) => [o.key, o.amount]), [['full', 1750], ['min', 100]]);
   assert.deepEqual(paymentOptions({ remaining: 500, min_payment: 1100, paid: 2250 }).map((o) => o.key), ['full']);
 });
+
+test('occurrencePhaseLabel', async () => {
+  const { occurrencePhaseLabel } = await import('../src/entries.ts');
+  assert.equal(occurrencePhaseLabel({ phase: 'done', kind: 'income', on_card: false }), 'Geldi');
+  assert.equal(occurrencePhaseLabel({ phase: 'done', kind: 'variable_expense', on_card: true }), 'Tutar girildi · ekstrede');
+  assert.equal(occurrencePhaseLabel({ phase: 'overdue', kind: 'fixed_expense', on_card: false }), 'Günü geçti');
+});

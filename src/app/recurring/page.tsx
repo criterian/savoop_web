@@ -1,4 +1,4 @@
-import { dayOfMonth, fetchCards, fetchRecurring, recurringKindLabel } from "@savoop/core";
+import { dayOfMonth, fetchCards, fetchOccurrences, fetchRecurring, occurrencePhaseLabel, recurringKindLabel } from "@savoop/core";
 import type { Metadata } from "next";
 
 import { DeleteButton } from "@/components/delete-button";
@@ -6,6 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
 
+import { OccurrenceActions } from "./occurrence-actions";
 import { RecurringForm } from "./recurring-form";
 
 export const metadata: Metadata = { title: "Gelir ve ödemeler · Savoop" };
@@ -20,9 +21,37 @@ export default function RecurringPage() {
 
 async function Recurring() {
   const { supabase, budget } = await requireBudget();
-  const [rows, cards] = await Promise.all([fetchRecurring(supabase, budget.id, todayISO()), fetchCards(supabase, budget.id)]);
+  const today = todayISO();
+  const [rows, cards, occurrences] = await Promise.all([
+    fetchRecurring(supabase, budget.id, today), fetchCards(supabase, budget.id), fetchOccurrences(supabase, budget.id, today),
+  ]);
   return (
     <>
+      {occurrences.length ? (
+        <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
+          <h2 className="text-sm font-semibold">Faturalar ve ödemeler · son 45 gün, önümüzdeki 35 gün</h2>
+          <p className="text-xs text-muted">Gelen faturanın tutarını yaz ve kaydet; değişken faturalarda sonraki ayların tahmini buna göre güncellenir.</p>
+          <ul className="flex flex-col divide-y divide-line">
+            {occurrences.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center gap-3 py-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-surface-alt text-sm font-semibold">{Number(o.due_date.slice(8))}</span>
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className={`text-sm font-semibold ${o.phase === "skipped" ? "line-through opacity-60" : ""}`}>{o.name}</span>
+                  <span className="text-xs text-muted">
+                    <span className={`mr-1 rounded-md px-1.5 py-0.5 font-semibold ${
+                      o.phase === "done" ? "bg-primary-soft text-primary-strong" : o.phase === "overdue" ? "bg-accent-soft text-accent-text" : "bg-surface-alt"}`}>
+                      {occurrencePhaseLabel(o)}
+                    </span>
+                    {shortDate(o.due_date)}{o.account_name ? ` · ${o.account_name}` : ""}
+                    {o.actual_amount == null && o.expected_amount != null ? ` · tahmin ${money(o.expected_amount)}` : ""}
+                  </span>
+                </span>
+                <OccurrenceActions o={o} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
         {rows.length ? (
           <ul className="flex flex-col divide-y divide-line">

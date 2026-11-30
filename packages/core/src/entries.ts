@@ -440,3 +440,58 @@ export function paymentOptions(s: Pick<StatementRow, 'remaining' | 'min_payment'
   if (minLeft > 0 && minLeft < s.remaining) opts.push({ key: 'min', label: 'Asgari', amount: minLeft });
   return opts;
 }
+
+// ---------------------------------------------------------------- fatura / düzenli ödeme tutarı
+
+export type OccurrencePhase = 'upcoming' | 'due' | 'overdue' | 'done' | 'skipped';
+
+export interface OccurrenceRow {
+  id: string;
+  item_id: string;
+  kind: RecurringKind;
+  name: string;
+  account_name: string | null;
+  on_card: boolean;
+  due_date: ISODate;
+  expected_amount: number | null;
+  actual_amount: number | null;
+  estimate_method: 'fixed' | 'avg3' | 'last' | 'same_month_last_year' | 'manual';
+  phase: OccurrencePhase;
+}
+
+/** Ekranda gösterilecek durum metni (gelir için "geldi", karttakiler için "ekstrede") */
+export function occurrencePhaseLabel(o: Pick<OccurrenceRow, 'phase' | 'kind' | 'on_card'>): string {
+  switch (o.phase) {
+    case 'done': return o.kind === 'income' ? 'Geldi' : o.on_card ? 'Tutar girildi · ekstrede' : 'Ödendi';
+    case 'skipped': return 'Bu ay yok';
+    case 'overdue': return o.kind === 'income' ? 'Gelmedi mi?' : 'Günü geçti';
+    case 'due': return o.kind === 'income' ? 'Bu hafta' : 'Bu hafta ödenecek';
+    default: return 'Yaklaşıyor';
+  }
+}
+
+export async function fetchOccurrences(db: Db, budgetId: string, today: ISODate): Promise<OccurrenceRow[]> {
+  const { data, error } = await db.rpc('occurrence_overview', { p_budget: budgetId, p_today: today });
+  if (error) throw new Error(error.message);
+  return (data as OccurrenceRow[]).map((r) => ({
+    ...r,
+    expected_amount: r.expected_amount == null ? null : Number(r.expected_amount),
+    actual_amount: r.actual_amount == null ? null : Number(r.actual_amount),
+  }));
+}
+
+/** Gerçek tutarı kaydet; paid: ödendi / geldi (karttakilerde yalnızca tutar) */
+export async function setOccurrenceAmount(db: Db, id: string, amount: number, paid = true): Promise<void> {
+  const { error } = await db.rpc('set_occurrence_amount', { p_occurrence: id, p_amount: amount, p_paid: paid });
+  if (error) throw new Error(error.message);
+}
+
+export async function skipOccurrence(db: Db, id: string): Promise<void> {
+  const { error } = await db.rpc('skip_occurrence', { p_occurrence: id });
+  if (error) throw new Error(error.message);
+}
+
+export async function resetOccurrence(db: Db, id: string): Promise<void> {
+  const { error } = await db.rpc('reset_occurrence', { p_occurrence: id });
+  if (error) throw new Error(error.message);
+}

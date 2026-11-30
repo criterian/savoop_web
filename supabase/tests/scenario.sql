@@ -184,6 +184,32 @@ select 'add_transaction: nakit hesabı açıldı, kart harcaması ekstrede' t,
    and (select t.statement_id is not null from transactions t join accounts a on a.id = t.account_id
          where t.budget_id = b.id and a.name = 'Bonus') ok
   from budgets b where b.name = 'Yeni';
+-- fatura tutarı: Elektrik (değişken, tahmin 1300) ilk ay 1500 geldi -> sonraki tahmin 1500
+select set_occurrence_amount(o.id, 1500) from budgets b, occurrence_overview(b.id, current_date) o
+ where b.name = 'Yeni' and o.name = 'Elektrik' and o.due_date = (select min(x.due_date) from occurrence_overview(b.id) x where x.name = 'Elektrik');
+select 'set_occurrence_amount: ödendi, gelecek tahmin gerçeğe göre tazelendi' t,
+       (select r.status = 'paid' and r.actual_amount = 1500 from recurring_occurrences r where r.item_id = i.id order by r.due_date limit 1)
+   and (select r.expected_amount = 1500 from recurring_occurrences r where r.item_id = i.id order by r.due_date offset 1 limit 1) ok
+  from recurring_items i join budgets b on b.id = i.budget_id where b.name = 'Yeni' and i.name = 'Elektrik';
+select 'set_occurrence_amount: ödenen fatura yaklaşanlarda yok' t,
+       not exists (select 1 from budgets b, upcoming_payments(b.id) u where b.name = 'Yeni' and u.title = 'Elektrik' and u.amount = 1500) ok;
+select set_occurrence_amount(o.id, 950) from budgets b, occurrence_overview(b.id, current_date) o
+ where b.name = 'Yeni' and o.name = 'Telefon' and o.due_date = (select min(x.due_date) from occurrence_overview(b.id) x where x.name = 'Telefon');
+select 'set_occurrence_amount: karttan ödenen fatura ekstre toplamına yansır, durum planlı kalır' t,
+       r.actual_amount = 950 and r.status = 'planned' and v.recurring = 950 ok
+  from recurring_occurrences r join recurring_items i on i.id = r.item_id and i.name = 'Telefon'
+  join budgets b on b.id = i.budget_id and b.name = 'Yeni' join v_statement_totals v on v.statement_id = r.statement_id
+ where r.actual_amount is not null;
+select skip_occurrence(r.id) from recurring_occurrences r join recurring_items i on i.id = r.item_id and i.name = 'Elektrik'
+  join budgets b on b.id = i.budget_id and b.name = 'Yeni' order by r.due_date offset 1 limit 1;
+select reset_occurrence(r.id) from recurring_occurrences r join recurring_items i on i.id = r.item_id and i.name = 'Elektrik'
+  join budgets b on b.id = i.budget_id and b.name = 'Yeni' order by r.due_date limit 1;
+select 'skip/reset: atlanan ay düşer, geri alınca tahmin ilk tutara döner' t,
+       (select r.status = 'skipped' from recurring_occurrences r where r.item_id = i.id order by r.due_date offset 1 limit 1)
+   and (select r.status = 'planned' and r.actual_amount is null and r.expected_amount = 1300 from recurring_occurrences r where r.item_id = i.id order by r.due_date limit 1)
+   and (select r.expected_amount = 1300 from recurring_occurrences r where r.item_id = i.id order by r.due_date offset 2 limit 1) ok
+  from recurring_items i join budgets b on b.id = i.budget_id where b.name = 'Yeni' and i.name = 'Elektrik';
+
 -- ekstre ödemesi (Bonus: bu döngüde 1. taksit 2000,05 + kart harcaması 300 = 2300,05)
 select pay_statement(o.id) from budgets b, statement_overview(b.id) o
  where b.name = 'Yeni' and o.card_name = 'Bonus' and o.statement_date = (select min(statement_date) from statement_overview(b.id));
