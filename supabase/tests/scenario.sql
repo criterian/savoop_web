@@ -184,12 +184,36 @@ select 'add_transaction: nakit hesabı açıldı, kart harcaması ekstrede' t,
    and (select t.statement_id is not null from transactions t join accounts a on a.id = t.account_id
          where t.budget_id = b.id and a.name = 'Bonus') ok
   from budgets b where b.name = 'Yeni';
+-- ekstre ödemesi (Bonus: bu döngüde 1. taksit 2000,05 + kart harcaması 300 = 2300,05)
+select pay_statement(o.id) from budgets b, statement_overview(b.id) o
+ where b.name = 'Yeni' and o.card_name = 'Bonus' and o.statement_date = (select min(statement_date) from statement_overview(b.id));
+select 'pay_statement: tamamı ödendi, ödeme toplama girmez' t,
+       o.total = 2300.05 and o.paid = 2300.05 and o.remaining = 0 and o.phase = 'paid' ok
+  from budgets b, statement_overview(b.id) o
+ where b.name = 'Yeni' and o.statement_date = (select min(statement_date) from statement_overview(b.id));
+select 'pay_statement: ödenen ekstre yaklaşanlarda yok' t,
+       not exists (select 1 from budgets b, upcoming_payments(b.id) u, statement_overview(b.id) o
+                    where b.name = 'Yeni' and u.kind = 'card_due' and u.due_date = o.due_date and o.phase = 'paid') ok;
+select pay_statement(o.id, 500) from budgets b, statement_overview(b.id) o
+ where b.name = 'Yeni' and o.phase <> 'paid' and o.statement_date = (select min(x.statement_date) from statement_overview(b.id) x where x.phase <> 'paid');
+select 'pay_statement: kısmi ödeme, kalan yaklaşanlarda' t,
+       o.paid = 500 and o.remaining = o.total - 500
+   and exists (select 1 from upcoming_payments(b.id, current_date, 120) u where u.kind = 'card_due' and u.due_date = o.due_date and u.amount = o.remaining)
+   and (select status = 'partially_paid' from card_statements where id = o.id) ok
+  from budgets b, statement_overview(b.id) o where b.name = 'Yeni' and o.paid = 500;
+select undo_statement_payments(o.id) from budgets b, statement_overview(b.id) o where b.name = 'Yeni' and o.paid = 500;
+select 'undo_statement_payments: ödeme geri alındı' t,
+       count(*) filter (where o.paid > 0) = 1 and (select count(*) from transactions t where t.kind = 'card_payment' and t.budget_id = b.id) = 1 ok
+  from budgets b, statement_overview(b.id) o where b.name = 'Yeni' group by b.id;
+select 'pay_statement: ödenecek tutar yoksa reddedilir' t,
+       raises(format('select pay_statement(%L)', o.id)) ok
+  from budgets b, statement_overview(b.id) o where b.name = 'Yeni' and o.phase = 'paid';
 select error_of(format('delete from accounts where id = %L', a.id))
   from budgets b join accounts a on a.budget_id = b.id and a.name = 'Bonus' where b.name = 'Yeni';
 select 'kart silinince taksit ve harcamaları da silinir' t,
        not exists (select 1 from accounts a where a.name = 'Bonus' and a.budget_id = b.id)
    and not exists (select 1 from installment_plans p where p.description = 'Telefon cihazı')
-   and (select count(*) from transactions t where t.budget_id = b.id) = 1 ok
+   and (select count(*) from transactions t where t.budget_id = b.id and t.kind = 'expense') = 1 ok
   from budgets b where b.name = 'Yeni';
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,

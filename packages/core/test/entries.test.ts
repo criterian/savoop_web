@@ -65,3 +65,10 @@ test('validateInstallment ve validateExpense', async () => {
   const r = validateExpense({ ...emptyExpenseForm('2026-11-30'), kind: 'refund', amount: '99,90' });
   assert.ok(r.ok && r.value.amount === 99.9);
 });
+
+test('paymentOptions', async () => {
+  const { paymentOptions } = await import('../src/entries.ts');
+  assert.deepEqual(paymentOptions({ remaining: 2750, min_payment: 1100, paid: 0 }).map((o) => [o.key, o.amount]), [['full', 2750], ['min', 1100]]);
+  assert.deepEqual(paymentOptions({ remaining: 1750, min_payment: 1100, paid: 1000 }).map((o) => [o.key, o.amount]), [['full', 1750], ['min', 100]]);
+  assert.deepEqual(paymentOptions({ remaining: 500, min_payment: 1100, paid: 2250 }).map((o) => o.key), ['full']);
+});

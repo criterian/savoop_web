@@ -386,3 +386,57 @@ export async function fetchExpenseCategories(db: Db, budgetId: string): Promise<
   if (error) throw new Error(error.message);
   return data as CategoryOption[];
 }
+
+// ---------------------------------------------------------------- ekstre ödemesi
+
+export type StatementPhase = 'open' | 'due' | 'overdue' | 'paid';
+
+export const statementPhaseLabel: Record<StatementPhase, string> = {
+  open: 'Kesim bekleniyor',
+  due: 'Ödenecek',
+  overdue: 'Son ödeme geçti',
+  paid: 'Ödendi',
+};
+
+export interface StatementRow {
+  id: string;
+  card_account_id: string;
+  card_name: string;
+  statement_date: ISODate;
+  due_date: ISODate;
+  original_due_date: ISODate;
+  total: number;
+  min_payment: number;
+  paid: number;
+  remaining: number;
+  phase: StatementPhase;
+}
+
+export async function fetchStatements(db: Db, budgetId: string, today: ISODate): Promise<StatementRow[]> {
+  const { data, error } = await db.rpc('statement_overview', { p_budget: budgetId, p_today: today });
+  if (error) throw new Error(error.message);
+  return (data as StatementRow[]).map((r) => ({
+    ...r, total: Number(r.total), min_payment: Number(r.min_payment), paid: Number(r.paid), remaining: Number(r.remaining),
+  }));
+}
+
+/** amount null: kalanın tamamı */
+export async function payStatement(db: Db, statementId: string, amount: number | null, paidOn?: ISODate): Promise<void> {
+  const { error } = await db.rpc('pay_statement', {
+    p_statement: statementId, p_amount: amount, ...(paidOn ? { p_paid_on: paidOn } : {}),
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function undoStatementPayment(db: Db, statementId: string): Promise<void> {
+  const { error } = await db.rpc('undo_statement_payments', { p_statement: statementId });
+  if (error) throw new Error(error.message);
+}
+
+/** Ödeme seçenekleri: kalanın tamamı ve (kalandan küçükse) asgari tutarın kalanı */
+export function paymentOptions(s: Pick<StatementRow, 'remaining' | 'min_payment' | 'paid'>) {
+  const minLeft = Math.max(0, Math.round((s.min_payment - s.paid) * 100) / 100);
+  const opts: { key: 'full' | 'min'; label: string; amount: number }[] = [{ key: 'full', label: 'Tamamı', amount: s.remaining }];
+  if (minLeft > 0 && minLeft < s.remaining) opts.push({ key: 'min', label: 'Asgari', amount: minLeft });
+  return opts;
+}

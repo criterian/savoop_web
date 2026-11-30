@@ -1,11 +1,12 @@
-import { dayOfMonth, fetchCards } from "@savoop/core";
+import { dayOfMonth, fetchCards, fetchStatements, shiftNote, statementPhaseLabel } from "@savoop/core";
 import type { Metadata } from "next";
 
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
-import { money } from "@/lib/format";
+import { money, shortDate, todayISO } from "@/lib/format";
 
 import { CardForm } from "./card-form";
+import { StatementActions } from "./statement-actions";
 import { DeleteButton } from "@/components/delete-button";
 
 export const metadata: Metadata = { title: "Kartlar · Savoop" };
@@ -22,7 +23,8 @@ const cardBg = ["bg-primary", "bg-hero", "bg-accent-text"];
 
 async function Cards() {
   const { supabase, budget } = await requireBudget();
-  const cards = await fetchCards(supabase, budget.id);
+  const today = todayISO();
+  const [cards, statements] = await Promise.all([fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today)]);
   return (
     <>
       {cards.length ? (
@@ -47,6 +49,38 @@ async function Cards() {
           Henüz kart yok. Kartını eklediğinde son ödeme ve kesim tarihleri otomatik hesaplanır.
         </p>
       )}
+      {statements.length ? (
+        <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
+          <h2 className="text-sm font-semibold">Ekstreler</h2>
+          <ul className="flex flex-col divide-y divide-line">
+            {statements.map((st) => (
+              <li key={st.id} className="flex flex-wrap items-center gap-3 py-3">
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="text-sm font-semibold">{st.card_name}</span>
+                  <span className="text-xs text-muted">
+                    Kesim {shortDate(st.statement_date)} · son ödeme{" "}
+                    {st.original_due_date !== st.due_date ? shiftNote(st.original_due_date, st.due_date) : shortDate(st.due_date)}
+                    {st.paid > 0 && st.phase !== "paid" ? ` · ${money(st.paid)} ödendi` : ""}
+                  </span>
+                  <span className={`self-start rounded-md px-1.5 py-0.5 text-xs font-semibold ${
+                    st.phase === "paid" ? "bg-primary-soft text-primary-strong" : st.phase === "overdue" ? "bg-accent-soft text-accent-text" : "bg-surface-alt text-muted"}`}>
+                    {statementPhaseLabel[st.phase]}
+                  </span>
+                </span>
+                <span className="text-right">
+                  <span className="block text-sm font-semibold tabular-nums">{money(st.phase === "paid" ? st.total : st.remaining)}</span>
+                  {st.phase !== "paid" ? (
+                    <span className="block text-xs text-muted tabular-nums">
+                      {st.paid >= st.min_payment ? "asgari karşılandı" : `asgari ${money(st.min_payment)}`}
+                    </span>
+                  ) : null}
+                </span>
+                <StatementActions s={st} today={today} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <CardForm budgetId={budget.id} />
     </>
   );
