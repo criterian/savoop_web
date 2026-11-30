@@ -41,3 +41,27 @@ test('dayOfMonth Türkçe ek', async () => {
   assert.deepEqual([1, 2, 3, 6, 9, 10, 12, 15, 20, 23, 26, 30, 31].map(dayOfMonth),
     ["1'i", "2'si", "3'ü", "6'sı", "9'u", "10'u", "12'si", "15'i", "20'si", "23'ü", "26'sı", "30'u", "31'i"]);
 });
+
+test('parseDateTR', async () => {
+  const { parseDateTR, formatDateTR } = await import('../src/entries.ts');
+  assert.equal(parseDateTR('30.11.2026'), '2026-11-30');
+  assert.equal(parseDateTR('1/2/2027'), '2027-02-01');
+  assert.equal(parseDateTR('2026-11-30'), '2026-11-30');
+  assert.equal(parseDateTR('31.02.2027'), null);
+  assert.equal(parseDateTR('dün'), null);
+  assert.equal(formatDateTR('2026-11-30'), '30.11.2026');
+});
+
+test('validateInstallment ve validateExpense', async () => {
+  const { validateInstallment, emptyInstallmentForm, validateExpense, emptyExpenseForm } = await import('../src/entries.ts');
+  const bad = validateInstallment(emptyInstallmentForm('2026-11-30'));
+  assert.ok(!bad.ok && bad.errors.cardId && bad.errors.amount && bad.errors.count && bad.errors.description);
+  const good = validateInstallment({ ...emptyInstallmentForm('2026-11-30', 'c1'), description: 'Buzdolabı', amount: '22.050', count: '9' });
+  assert.ok(good.ok && good.value.total === 22050 && good.value.monthly === null && good.value.purchaseDate === '2026-11-30');
+  const monthly = validateInstallment({ ...emptyInstallmentForm('2026-11-30', 'c1'), description: 'Bilet', amountMode: 'monthly', amount: '1900', count: '3', deferCycles: '2' });
+  assert.ok(monthly.ok && monthly.value.monthly === 1900 && monthly.value.deferCycles === 2);
+  const e = validateExpense({ ...emptyExpenseForm('2026-11-30'), amount: '450' });
+  assert.ok(!e.ok && e.errors.categoryId);
+  const r = validateExpense({ ...emptyExpenseForm('2026-11-30'), kind: 'refund', amount: '99,90' });
+  assert.ok(r.ok && r.value.amount === 99.9);
+});

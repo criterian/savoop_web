@@ -120,6 +120,8 @@ union all select 'yaklaşan: gelir ve karttaki fatura ayrı satır değil', not 
 -- ---- RLS ----
 create function raises(p_sql text) returns boolean language plpgsql as $$
 begin execute p_sql; return false; exception when others then return true; end $$;
+create function error_of(p_sql text) returns text language plpgsql as $$
+begin execute p_sql; return null; exception when others then return sqlerrm; end $$;
 grant select, insert, update, delete on all tables in schema public to authenticated;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
@@ -158,6 +160,37 @@ select 'add_recurring: projeksiyona girdi' t, p.income = 60000 and p.variable = 
   from budgets b, budget_projection(b.id, 2) p where b.name = 'Yeni' and p.period_start > current_date;
 select 'add_recurring: sıfır tutar reddedilir' t,
        raises(format('select add_recurring(%L, ''income'', ''X'', 0, 1)', b.id)) ok from budgets b where b.name = 'Yeni';
+-- taksit ve harcama girişi
+select add_installment_plan(b.id, a.id, 'Telefon cihazı', current_date, 6, 12000.10)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Bonus' where b.name = 'Yeni';
+select 'add_installment_plan: 6 taksit, kuruş farkı ilkinde, ekstrelere bağlı' t,
+       count(*) = 6 and sum(i.amount) = 12000.10 and bool_and(i.statement_id is not null)
+   and max(i.amount) filter (where i.seq = 1) = 2000.05 ok
+  from installments i join installment_plans p on p.id = i.plan_id where p.description = 'Telefon cihazı';
+select 'installment_overview: kalan tutar ve sıradaki tarih' t, o.remaining_amount = 12000.10 and o.next_due >= current_date
+   and o.per_installment = 2000.01 and o.card_name = 'Bonus' ok
+  from budgets b, installment_overview(b.id) o where b.name = 'Yeni';
+select 'add_installment_plan: toplam ve aylık birlikte reddedilir' t,
+       raises(format('select add_installment_plan(%L, %L, ''X'', current_date, 3, 100, 50)', b.id, a.id)) ok
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Bonus' where b.name = 'Yeni';
+select add_transaction(b.id, 'expense', 450, current_date, null, c.id, 'Migros')
+  from budgets b join categories c on c.budget_id = b.id and c.name = 'Market' where b.name = 'Yeni';
+select add_transaction(b.id, 'expense', 300, current_date, a.id, c.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Bonus'
+  join categories c on c.budget_id = b.id and c.name = 'Yeme-içme' where b.name = 'Yeni';
+select 'add_transaction: nakit hesabı açıldı, kart harcaması ekstrede' t,
+       (select count(*) from accounts a where a.budget_id = b.id and a.kind = 'bank') = 1
+   and (select t.statement_id is null from transactions t where t.budget_id = b.id and t.description = 'Migros')
+   and (select t.statement_id is not null from transactions t join accounts a on a.id = t.account_id
+         where t.budget_id = b.id and a.name = 'Bonus') ok
+  from budgets b where b.name = 'Yeni';
+select error_of(format('delete from accounts where id = %L', a.id))
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Bonus' where b.name = 'Yeni';
+select 'kart silinince taksit ve harcamaları da silinir' t,
+       not exists (select 1 from accounts a where a.name = 'Bonus' and a.budget_id = b.id)
+   and not exists (select 1 from installment_plans p where p.description = 'Telefon cihazı')
+   and (select count(*) from transactions t where t.budget_id = b.id) = 1 ok
+  from budgets b where b.name = 'Yeni';
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,
        raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;

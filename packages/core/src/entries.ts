@@ -190,3 +190,199 @@ export function entryErrorMessage(e: unknown): string {
   if (/gerekli|olmalı|ait değil/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
   return 'Kaydedilemedi. Biraz sonra tekrar dene.';
 }
+
+// ---------------------------------------------------------------- tarih girişi
+
+/** "30.11.2026", "30/11/2026", "2026-11-30" → ISO; geçersizse null */
+export function parseDateTR(raw: string): ISODate | null {
+  const s = raw.trim();
+  let y: number, m: number, d: number;
+  let r = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  if (r) [y, m, d] = [Number(r[1]), Number(r[2]), Number(r[3])];
+  else {
+    r = /^(\d{1,2})[./](\d{1,2})[./](\d{4})$/.exec(s);
+    if (!r) return null;
+    [d, m, y] = [Number(r[1]), Number(r[2]), Number(r[3])];
+  }
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}` as ISODate;
+}
+
+/** ISO → "30.11.2026" (form alanında göstermek için) */
+export const formatDateTR = (iso: ISODate) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+
+// ---------------------------------------------------------------- taksit
+
+export interface InstallmentForm {
+  cardId: string | null;
+  description: string;
+  amountMode: 'total' | 'monthly';
+  amount: string;
+  count: string;
+  purchaseDate: string; // GG.AA.YYYY
+  deferCycles: string;
+}
+export const emptyInstallmentForm = (today: ISODate, cardId: string | null = null): InstallmentForm => ({
+  cardId, description: '', amountMode: 'total', amount: '', count: '', purchaseDate: formatDateTR(today), deferCycles: '',
+});
+
+export interface InstallmentInput {
+  cardId: string;
+  description: string;
+  total: number | null;
+  monthly: number | null;
+  count: number;
+  purchaseDate: ISODate;
+  deferCycles: number;
+}
+
+export function validateInstallment(f: InstallmentForm): Result<InstallmentInput, keyof InstallmentForm> {
+  const errors: FieldErrors<keyof InstallmentForm> = {};
+  if (!f.cardId) errors.cardId = 'Taksitin yazılacağı kartı seç.';
+  const description = f.description.trim();
+  if (!description) errors.description = 'Ne aldığını yaz (ör. Buzdolabı).';
+  const amount = parseAmount(f.amount);
+  if (amount == null || amount <= 0) errors.amount = f.amountMode === 'total' ? 'Toplam tutarı rakamla yaz.' : 'Aylık taksit tutarını rakamla yaz.';
+  const count = Number(f.count.trim());
+  if (!/^\d{1,2}$/.test(f.count.trim()) || count < 1 || count > 60) errors.count = 'Taksit sayısı 1 ile 60 arasında olmalı.';
+  const purchaseDate = parseDateTR(f.purchaseDate);
+  if (!purchaseDate) errors.purchaseDate = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  let deferCycles = 0;
+  if (f.deferCycles.trim()) {
+    deferCycles = Number(f.deferCycles.trim());
+    if (!Number.isInteger(deferCycles) || deferCycles < 0 || deferCycles > 12) errors.deferCycles = 'Erteleme 0 ile 12 ay arasında olmalı.';
+  }
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      cardId: f.cardId!, description, count, purchaseDate: purchaseDate!, deferCycles,
+      total: f.amountMode === 'total' ? amount : null, monthly: f.amountMode === 'monthly' ? amount : null,
+    },
+  };
+}
+
+export async function addInstallmentPlan(db: Db, budgetId: string, i: InstallmentInput): Promise<string> {
+  const { data, error } = await db.rpc('add_installment_plan', {
+    p_budget: budgetId, p_card: i.cardId, p_description: i.description, p_purchase_date: i.purchaseDate,
+    p_count: i.count, p_total: i.total, p_monthly: i.monthly, p_defer_cycles: i.deferCycles,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function deleteInstallmentPlan(db: Db, planId: string): Promise<void> {
+  const { error } = await db.from('installment_plans').delete().eq('id', planId);
+  if (error) throw new Error(error.message);
+}
+
+export interface InstallmentRow {
+  id: string;
+  description: string;
+  card_name: string;
+  purchase_date: ISODate;
+  total_amount: number;
+  installment_count: number;
+  per_installment: number;
+  paid_count: number;
+  remaining_amount: number;
+  next_due: ISODate | null;
+  status: 'active' | 'completed' | 'cancelled';
+}
+
+export async function fetchInstallments(db: Db, budgetId: string, today: ISODate): Promise<InstallmentRow[]> {
+  const { data, error } = await db.rpc('installment_overview', { p_budget: budgetId, p_today: today });
+  if (error) throw new Error(error.message);
+  return (data as InstallmentRow[]).map((r) => ({
+    ...r, total_amount: Number(r.total_amount), per_installment: Number(r.per_installment), remaining_amount: Number(r.remaining_amount),
+  }));
+}
+
+// ---------------------------------------------------------------- harcama
+
+export interface ExpenseForm {
+  kind: 'expense' | 'refund';
+  amount: string;
+  accountId: string | null; // null: banka / nakit
+  categoryId: string | null;
+  occurredOn: string; // GG.AA.YYYY
+  description: string;
+}
+export const emptyExpenseForm = (today: ISODate): ExpenseForm => ({
+  kind: 'expense', amount: '', accountId: null, categoryId: null, occurredOn: formatDateTR(today), description: '',
+});
+
+export interface ExpenseInput {
+  kind: 'expense' | 'refund';
+  amount: number;
+  accountId: string | null;
+  categoryId: string | null;
+  occurredOn: ISODate;
+  description: string | null;
+}
+
+export function validateExpense(f: ExpenseForm): Result<ExpenseInput, keyof ExpenseForm> {
+  const errors: FieldErrors<keyof ExpenseForm> = {};
+  const amount = parseAmount(f.amount);
+  if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz (ör. 450 ya da 1.250,90).';
+  if (f.kind === 'expense' && !f.categoryId) errors.categoryId = 'Bir kategori seç; tahminler buna göre hesaplanır.';
+  const occurredOn = parseDateTR(f.occurredOn);
+  if (!occurredOn) errors.occurredOn = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { kind: f.kind, amount: amount!, accountId: f.accountId, categoryId: f.categoryId, occurredOn: occurredOn!, description: f.description.trim() || null },
+  };
+}
+
+export async function addExpense(db: Db, budgetId: string, e: ExpenseInput): Promise<string> {
+  const { data, error } = await db.rpc('add_transaction', {
+    p_budget: budgetId, p_kind: e.kind, p_amount: e.amount, p_occurred_on: e.occurredOn,
+    p_account: e.accountId, p_category: e.categoryId, p_description: e.description,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function deleteTransaction(db: Db, id: string): Promise<void> {
+  const { error } = await db.from('transactions').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+export interface TransactionRow {
+  id: string;
+  kind: 'expense' | 'refund' | 'income' | 'transfer' | 'card_payment';
+  occurred_on: ISODate;
+  amount: number;
+  description: string | null;
+  category: string | null;
+  account: string;
+  is_card: boolean;
+}
+
+/** Bir tarih aralığındaki harcama ve iadeler, yeniden eskiye */
+export async function fetchTransactions(db: Db, budgetId: string, from: ISODate, to: ISODate): Promise<TransactionRow[]> {
+  const { data, error } = await db.from('transactions')
+    .select('id, kind, occurred_on, amount_base, description, categories(name), accounts!transactions_account_id_fkey(name, kind)')
+    .eq('budget_id', budgetId).in('kind', ['expense', 'refund']).is('deleted_at', null)
+    .gte('occurred_on', from).lte('occurred_on', to)
+    .order('occurred_on', { ascending: false }).order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data as {
+    id: string; kind: TransactionRow['kind']; occurred_on: ISODate; amount_base: number; description: string | null;
+    categories: { name: string } | null; accounts: { name: string; kind: string } | null;
+  }[]).map((r) => ({
+    id: r.id, kind: r.kind, occurred_on: r.occurred_on, amount: Number(r.amount_base), description: r.description,
+    category: r.categories?.name ?? null, account: r.accounts?.name ?? '', is_card: r.accounts?.kind === 'credit_card',
+  }));
+}
+
+export interface CategoryOption { id: string; name: string }
+
+export async function fetchExpenseCategories(db: Db, budgetId: string): Promise<CategoryOption[]> {
+  const { data, error } = await db.from('categories').select('id, name')
+    .eq('budget_id', budgetId).eq('kind', 'expense').is('deleted_at', null).order('sort_order');
+  if (error) throw new Error(error.message);
+  return data as CategoryOption[];
+}

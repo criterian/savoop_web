@@ -1,5 +1,4 @@
 import { budgetPeriod, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
-import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Sidebar } from "@/components/sidebar";
@@ -20,8 +19,6 @@ export default function OverviewPage() {
 }
 
 async function Overview() {
-  // Bugünün tarihi istek anında okunmalı; ön-render sırasında sabitlenmesin.
-  await connection();
   const { supabase, budget } = await requireBudget();
   // Not: sunucu saat dilimi; kullanıcı saat dilimi profiles.timezone'dan okunacak.
   const today = todayISO();

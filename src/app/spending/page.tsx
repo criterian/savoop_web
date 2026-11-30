@@ -1,0 +1,62 @@
+import { budgetPeriod, fetchCards, fetchExpenseCategories, fetchTransactions } from "@savoop/core";
+import type { Metadata } from "next";
+
+import { DeleteButton } from "@/components/delete-button";
+import { PageShell } from "@/components/page-shell";
+import { requireBudget } from "@/lib/data";
+import { money, shortDate, todayISO } from "@/lib/format";
+
+import { ExpenseForm } from "./expense-form";
+
+export const metadata: Metadata = { title: "Harcamalar · Savoop" };
+
+export default function SpendingPage() {
+  return (
+    <PageShell active="/spending" title="Harcamalar" eyebrow="Bu dönem">
+      <Spending />
+    </PageShell>
+  );
+}
+
+async function Spending() {
+  const { supabase, budget } = await requireBudget();
+  const today = todayISO();
+  const { start, end } = budgetPeriod(budget.period_start_day, today);
+  const [rows, cards, categories] = await Promise.all([
+    fetchTransactions(supabase, budget.id, start, end),
+    fetchCards(supabase, budget.id),
+    fetchExpenseCategories(supabase, budget.id),
+  ]);
+  const total = rows.reduce((s, r) => s + (r.kind === "refund" ? -r.amount : r.amount), 0);
+  return (
+    <>
+      <ExpenseForm budgetId={budget.id} today={today} cards={cards.map((c) => ({ id: c.id, name: c.name }))} categories={categories} />
+      <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-sm font-semibold">{shortDate(start)} – {shortDate(end)}</h2>
+          {rows.length ? <span className="text-sm font-semibold tabular-nums">{money(total)}</span> : null}
+        </div>
+        {rows.length ? (
+          <ul className="flex flex-col divide-y divide-line">
+            {rows.map((r) => (
+              <li key={r.id} className="flex items-center gap-3 py-3">
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-sm font-semibold">{r.description ?? r.category ?? (r.kind === "refund" ? "İade" : "Harcama")}</span>
+                  <span className="text-xs text-muted">
+                    {shortDate(r.occurred_on)} · {r.description && r.category ? `${r.category} · ` : ""}{r.account}
+                  </span>
+                </span>
+                <span className={`text-sm font-semibold tabular-nums ${r.kind === "refund" ? "text-primary" : ""}`}>
+                  {r.kind === "refund" ? "+" : "−"}{money(r.amount)}
+                </span>
+                <DeleteButton kind="transaction" id={r.id} name={r.description ?? r.category ?? "Harcama"} tone="muted" />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">Bu dönem henüz harcama yok. Girdikçe her kategori için son 3 dönemin ortalaması tahmin olur.</p>
+        )}
+      </section>
+    </>
+  );
+}

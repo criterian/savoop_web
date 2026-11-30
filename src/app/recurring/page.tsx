@@ -1,6 +1,5 @@
 import { dayOfMonth, fetchCards, fetchRecurring, recurringKindLabel } from "@savoop/core";
 import type { Metadata } from "next";
-import { connection } from "next/server";
 
 import { DeleteButton } from "@/components/delete-button";
 import { PageShell } from "@/components/page-shell";
@@ -20,7 +19,6 @@ export default function RecurringPage() {
 }
 
 async function Recurring() {
-  await connection();
   const { supabase, budget } = await requireBudget();
   const [rows, cards] = await Promise.all([fetchRecurring(supabase, budget.id, todayISO()), fetchCards(supabase, budget.id)]);
   return (

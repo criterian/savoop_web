@@ -1,6 +1,6 @@
 # Veri modeli
 
-Supabase (Postgres) üzerinde çalışır. Şema: [`supabase/migrations/20261130000000_init.sql`](../supabase/migrations/20261130000000_init.sql) ve [`20261130120000_app.sql`](../supabase/migrations/20261130120000_app.sql) (bütçe oluşturma, yaklaşan ödemeler, üyelik kuralı düzeltmesi) ve [`20261201000000_entries.sql`](../supabase/migrations/20261201000000_entries.sql) (kart, gelir ve fatura girişi), tatil verisi: [`supabase/seed.sql`](../supabase/seed.sql), testler: [`supabase/tests/`](../supabase/tests/).
+Supabase (Postgres) üzerinde çalışır. Şema: [`supabase/migrations/20261130000000_init.sql`](../supabase/migrations/20261130000000_init.sql) ve [`20261130120000_app.sql`](../supabase/migrations/20261130120000_app.sql) (bütçe oluşturma, yaklaşan ödemeler, üyelik kuralı düzeltmesi) [`20261201000000_entries.sql`](../supabase/migrations/20261201000000_entries.sql) (kart, gelir ve fatura girişi) ve [`20261201120000_spending.sql`](../supabase/migrations/20261201120000_spending.sql) (taksit ve harcama girişi), tatil verisi: [`supabase/seed.sql`](../supabase/seed.sql), testler: [`supabase/tests/`](../supabase/tests/).
 
 ## Varlıklar
 
@@ -80,6 +80,9 @@ Peşin harcamalar − iadeler + taksitler + karttaki faturalar. Ekstre yüklendi
 **Kart, gelir ve fatura girişi** — `add_card`, `add_recurring`, `recurring_overview`
 Kart eklenince hesap + kart satırı birlikte oluşur ve içinde bulunulan döngünün ekstresi açılır (kesim ve son ödeme hemen "Yaklaşan ödemeler"de görünür). Gelir/gider eklenince önümüzdeki 12 ayın tekrarları üretilir; ödeme günü bu ay geçmişse ilk tekrar gelecek ay olur. Değişken fatura `avg3` yöntemiyle başlar: girilen tutar ilk tahmindir, gerçek tutarlar girildikçe son 3 ayın ortalaması kullanılır. Fonksiyonlar çağıranın yetkisiyle çalışır; yalnızca owner/editor yazabilir.
 
+**Taksit ve harcama girişi** — `add_installment_plan`, `installment_overview`, `add_transaction`
+Taksit toplam ya da aylık tutarla girilir; taksitler kartın ekstrelerine dağıtılır (erteleme desteklenir). Kartla yapılmayan harcama bütçenin "Banka / nakit" hesabına yazılır; hesap yoksa ilk harcamada açılır. Kart silinince ona bağlı taksit planları, ekstreler ve karttaki işlemler de silinir.
+
 **Kart ödemesi harcama değildir.** `card_payment` türü yalnızca bankadan karta para aktarır; harcamalar kart tarafında bir kez sayılır.
 
 ## Çoklu para birimi
@@ -100,10 +103,10 @@ Her tabloda `budget_id` bulunur. Okuma bütçe üyelerine, yazma owner/editor'a 
 - Yıllık: bir sonraki yılın tatil takvimini ekle (dini bayramlar Diyanet takvimine göre).
 
 ## Testler
-`supabase/tests/scenario.sql`, tasarımlardaki örnek verilerle 40 kontrol çalıştırır: tarih kaydırma, döngüler, üç taksit modu, kuruş farkı, erteleme, iptal, kategori ortalaması, değişken fatura tahmini, projeksiyon, asgari ödeme oranı, kart/gelir/fatura girişi ve RLS. Hata yakalayan testler (`raises`) PGlite'ta çalışmadığı için tam set sunucuda çalıştırılır.
+`supabase/tests/scenario.sql`, tasarımlardaki örnek verilerle 45 kontrol çalıştırır: tarih kaydırma, döngüler, üç taksit modu, kuruş farkı, erteleme, iptal, kategori ortalaması, değişken fatura tahmini, projeksiyon, asgari ödeme oranı, kart/gelir/fatura/taksit/harcama girişi ve RLS. Hata yakalayan testler (`raises`) PGlite'ta çalışmadığı için tam set sunucuda çalıştırılır.
 
 ```bash
-cd supabase/tests && npm i @electric-sql/pglite@0.3.3 && node run.mjs supabase_stub.sql ../migrations/20261130000000_init.sql ../migrations/20261130120000_app.sql ../migrations/20261201000000_entries.sql ../seed.sql scenario.sql
+cd supabase/tests && npm i @electric-sql/pglite@0.3.3 && node run.mjs supabase_stub.sql ../migrations/20261130000000_init.sql ../migrations/20261130120000_app.sql ../migrations/20261201000000_entries.sql ../migrations/20261201120000_spending.sql ../seed.sql scenario.sql
 ```
 
 Aynı senaryo gerçek sunucuda da çalıştırılabilir; her şey sonunda geri alınır, veri bırakmaz. `supabase/.env` içinde `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` gerekir (bu dosya git dışındadır):

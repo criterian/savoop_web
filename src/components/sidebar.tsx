@@ -5,11 +5,12 @@ import { SignOutButton } from "@/components/sign-out-button";
 
 const nav = [
   { label: "Özet", href: "/" },
-  { label: "Projeksiyon", href: null },
+  { label: "Projeksiyon", href: "/projection" },
+  { label: "Harcamalar", href: "/spending" },
   { label: "Kartlar", href: "/cards" },
-  { label: "Taksitler", href: null },
+  { label: "Taksitler", href: "/installments" },
   { label: "Gelir ve ödemeler", href: "/recurring" },
-  { label: "Tahmini bütçe", href: null },
+  { label: "Tahmini bütçe", href: "/budget" },
   { label: "Ayarlar", href: "/settings" },
 ];
 
