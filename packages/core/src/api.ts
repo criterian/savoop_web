@@ -1,0 +1,147 @@
+/**
+ * Mobil ve web'in ortak veri erişimi. Supabase istemcisi parametre olarak verilir,
+ * böylece bu paket supabase-js'e bağımlı olmaz.
+ */
+import { addDays, type ISODate } from './dates.ts';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
+
+export interface Budget {
+  id: string;
+  name: string;
+  period_start_day: number;
+  country: string;
+  base_currency: string;
+  min_payment_rate: number | null;
+}
+
+export interface ProjectionRow {
+  period_start: ISODate;
+  period_end: ISODate;
+  income: number;
+  fixed: number;
+  variable: number;
+  installments: number;
+  estimated_spending: number;
+  net: number;
+}
+
+export interface UpcomingRow {
+  due_date: ISODate;
+  kind: 'card_due' | 'card_statement' | 'fixed_expense' | 'variable_expense';
+  title: string;
+  account_name: string | null;
+  amount: number | null;
+  original_due_date: ISODate | null;
+  is_estimate: boolean;
+}
+
+export interface CardSummary {
+  id: string;
+  name: string;
+  last4: string | null;
+  credit_limit: number | null;
+  due_day: number;
+  statement_day: number | null;
+}
+
+export interface CategoryEstimate {
+  id: string;
+  name: string;
+  estimate: number;
+  spent: number;
+}
+
+async function unwrap<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
+  const { data, error } = await p;
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+const num = (v: unknown) => (v == null ? 0 : Number(v));
+
+/** Kullanıcının ilk (şimdilik tek) bütçesi; yoksa null */
+export async function fetchBudget(db: Db): Promise<Budget | null> {
+  const rows = await unwrap<Budget[]>(
+    db.from('budgets')
+      .select('id, name, period_start_day, country, base_currency, min_payment_rate')
+      .is('deleted_at', null)
+      .order('created_at')
+      .limit(1),
+  );
+  const b = rows[0];
+  return b ? { ...b, min_payment_rate: b.min_payment_rate == null ? null : Number(b.min_payment_rate) } : null;
+}
+
+export async function createBudget(db: Db, name: string, periodStartDay: number, country = 'TR'): Promise<string> {
+  return unwrap<string>(db.rpc('create_budget', { p_name: name, p_period_start_day: periodStartDay, p_country: country }));
+}
+
+export async function fetchProjection(db: Db, budgetId: string, periods: number, today: ISODate): Promise<ProjectionRow[]> {
+  const rows = await unwrap<ProjectionRow[]>(
+    db.rpc('budget_projection', { p_budget: budgetId, p_periods: periods, p_today: today }),
+  );
+  return rows.map((r) => ({
+    ...r,
+    income: num(r.income), fixed: num(r.fixed), variable: num(r.variable),
+    installments: num(r.installments), estimated_spending: num(r.estimated_spending), net: num(r.net),
+  }));
+}
+
+export async function fetchUpcoming(db: Db, budgetId: string, from: ISODate, days = 30): Promise<UpcomingRow[]> {
+  const rows = await unwrap<UpcomingRow[]>(db.rpc('upcoming_payments', { p_budget: budgetId, p_from: from, p_days: days }));
+  return rows.map((r) => ({ ...r, amount: r.amount == null ? null : Number(r.amount) }));
+}
+
+export async function fetchCards(db: Db, budgetId: string): Promise<CardSummary[]> {
+  const rows = await unwrap<
+    { id: string; name: string; credit_cards: { last4: string | null; credit_limit: number | null; due_day: number; statement_day: number | null } | null }[]
+  >(
+    db.from('accounts')
+      .select('id, name, credit_cards(last4, credit_limit, due_day, statement_day)')
+      .eq('budget_id', budgetId)
+      .eq('kind', 'credit_card')
+      .is('deleted_at', null)
+      .order('sort_order'),
+  );
+  return rows.map((r) => ({
+    id: r.id, name: r.name, last4: r.credit_cards?.last4 ?? null,
+    credit_limit: r.credit_cards?.credit_limit == null ? null : Number(r.credit_cards.credit_limit),
+    due_day: r.credit_cards?.due_day ?? 0,
+    statement_day: r.credit_cards?.statement_day ?? null,
+  }));
+}
+
+/** Gider kategorileri: tahmin (elle ya da son 3 dönem) ve dönem içinde harcanan */
+export async function fetchCategoryEstimates(db: Db, budgetId: string, periodStart: ISODate, periodEnd: ISODate): Promise<CategoryEstimate[]> {
+  const cats = await unwrap<{ id: string; name: string }[]>(
+    db.from('categories').select('id, name').eq('budget_id', budgetId).eq('kind', 'expense')
+      .eq('include_in_estimate', true).is('deleted_at', null).order('sort_order'),
+  );
+  const tx = await unwrap<{ category_id: string; kind: string; amount_base: number }[]>(
+    db.from('transactions').select('category_id, kind, amount_base').eq('budget_id', budgetId)
+      .in('kind', ['expense', 'refund']).is('occurrence_id', null).is('deleted_at', null)
+      .gte('occurred_on', periodStart).lte('occurred_on', periodEnd),
+  );
+  const spent = new Map<string, number>();
+  for (const t of tx) spent.set(t.category_id, (spent.get(t.category_id) ?? 0) + (t.kind === 'refund' ? -1 : 1) * Number(t.amount_base));
+  const estimates = await Promise.all(
+    cats.map((c) => unwrap<number>(db.rpc('category_estimate', { p_budget: budgetId, p_category: c.id, p_period_start: periodStart }))),
+  );
+  return cats.map((c, i) => ({ id: c.id, name: c.name, estimate: num(estimates[i]), spent: spent.get(c.id) ?? 0 }));
+}
+
+export async function fetchCountryMinRate(db: Db, country: string): Promise<number | null> {
+  const rows = await unwrap<{ min_payment_rate: number }[]>(
+    db.from('country_settings').select('min_payment_rate').eq('country', country),
+  );
+  return rows[0] ? Number(rows[0].min_payment_rate) : null;
+}
+
+/** null: ülke varsayılanına dön */
+export async function updateBudgetMinRate(db: Db, budgetId: string, rate: number | null): Promise<void> {
+  await unwrap(db.from('budgets').update({ min_payment_rate: rate }).eq('id', budgetId));
+}
+
+export const upcomingWindowEnd = (from: ISODate, days = 30) => addDays(from, days);

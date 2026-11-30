@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ödeme yükü projeksiyonu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2E6F73}a:hover{color:#0F3D3E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F6F0E7; font-family: Inter, system-ui, sans-serif; color: #0A0F14; box-sizing: border-box">
+  <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 12px; color: #4E5A62; font-weight: 500">Önümüzdeki 6 dönem</span>
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600">Ödeme yükü</h1>
+    </div>
+
+    <div style="display: flex; gap: 6px; background: #ECE2D3; padding: 4px; border-radius: 12px">
+      <button style="flex: 1; min-height: 36px; border: 0; border-radius: 9px; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #0A0F14; cursor: pointer">Grafik</button>
+      <button style="flex: 1; min-height: 36px; border: 0; border-radius: 9px; background: transparent; font: 500 13px Inter, sans-serif; color: #4E5A62; cursor: pointer">Takvim</button>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 20px; padding: 16px 12px 12px; display: flex; flex-direction: column; gap: 10px">
+      <div style="position: relative; height: 230px; display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: 0 4px">
+        <div style="position: absolute; left: 0; right: 0; bottom: {{incomeLine}}; border-top: 1.5px dashed #0A0F14; opacity: 0.55"></div>
+        <span style="position: absolute; right: 2px; bottom: {{incomeLabel}}; font-size: 11px; font-weight: 600; color: #0A0F14; background: #FFFFFF; padding: 0 4px">Gelir 68.000</span>
+        <sc-for list="{{periods}}" as="p" hint-placeholder-count="6">
+          <button onClick="{{p.pick}}" aria-label="{{p.aria}}" style="flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; border: 0; padding: 0; background: transparent; cursor: pointer; opacity: {{p.opacity}}">
+            <div style="height: {{p.h4}}; background: #D6C7B0; border-radius: 6px 6px 2px 2px"></div>
+            <div style="height: {{p.h3}}; background: #C6601F; border-radius: 2px"></div>
+            <div style="height: {{p.h2}}; background: #7FB3B8; border-radius: 2px"></div>
+            <div style="height: {{p.h1}}; background: #2E6F73; border-radius: 2px 2px 6px 6px"></div>
+          </button>
+        </sc-for>
+      </div>
+      <div style="display: flex; justify-content: space-between; gap: 8px; padding: 0 4px">
+        <sc-for list="{{periods}}" as="p" hint-placeholder-count="6">
+          <span style="flex: 1; text-align: center; font-size: 11px; color: {{p.labelColor}}; font-weight: {{p.labelWeight}}">{{p.short}}</span>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 11px; color: #4E5A62; padding: 4px 4px 0">
+        <span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #2E6F73"></span>Sabit</span>
+        <span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #7FB3B8"></span>Faturalar</span>
+        <span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #C6601F"></span>Taksitler</span>
+        <span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #D6C7B0"></span>Tahmini harcama</span>
+      </div>
+    </section>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline">
+        <h2 style="margin: 0; font-size: 15px; font-weight: 600">{{sel.name}}</h2>
+        <span style="font-size: 12px; color: #4E5A62">Toplam <b style="color: #0A0F14; font-variant-numeric: tabular-nums">{{sel.total}} ₺</b></span>
+      </div>
+      <sc-for list="{{sel.rows}}" as="r" hint-placeholder-count="4">
+        <div style="display: flex; align-items: center; gap: 10px">
+          <span style="width: 10px; height: 10px; border-radius: 3px; background: {{r.color}}; flex-shrink: 0"></span>
+          <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+            <span style="font-size: 13px; font-weight: 600">{{r.label}}</span>
+            <span style="font-size: 11px; color: #4E5A62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.detail}}</span>
+          </div>
+          <span style="font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums">{{r.value}}</span>
+        </div>
+      </sc-for>
+      <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid #F0E7DA">
+        <span style="font-size: 13px; font-weight: 600">Tahmini net kalan</span>
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; color: #2E6F73; font-variant-numeric: tabular-nums">{{sel.net}} ₺</span>
+      </div>
+    </section>
+  </div>
+
+  <nav aria-label="Ana menü" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #FFFFFF; border-top: 1px solid #E5D9C7; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 8px; box-sizing: border-box">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; min-height: 44px; text-decoration: none; color: #4E5A62; font-size: 11px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Özet</a>
+    <a href="Projeksiyon.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; min-height: 44px; text-decoration: none; color: #2E6F73; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Takvim</a>
+    <a href="Taksit.dc.html" aria-label="İşlem ekle" style="width: 52px; height: 52px; border-radius: 26px; background: #0F3D3E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; margin-top: -2px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    <a href="Kart.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; min-height: 44px; text-decoration: none; color: #4E5A62; font-size: 11px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19M6.5 15h4"></path></svg>Kartlar</a>
+    <a href="Butce.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; min-height: 44px; text-decoration: none; color: #4E5A62; font-size: 11px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg>Bütçe</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const sel = (this.state && this.state.sel != null) ? this.state.sel : 0;
+    const fmt = (n) => n.toLocaleString('tr-TR');
+    const income = 68000, max = 70000, H = 230;
+    const px = (v) => Math.round(v / max * H) + 'px';
+    const data = [
+      { short: 'Kas–Ara', name: '15 Kas – 14 Ara', s: 25550, f: 3970, t: 7475, e: 13300, tk: ['Buzdolabı 3/9', 'Telefon 5/12', 'Uçak bileti 2/3'] },
+      { short: 'Ara–Oca', name: '15 Ara – 14 Oca', s: 25550, f: 4300, t: 7475, e: 13300, tk: ['Buzdolabı 4/9', 'Telefon 6/12', 'Uçak bileti 3/3'] },
+      { short: 'Oca–Şub', name: '15 Oca – 14 Şub', s: 25550, f: 4100, t: 5575, e: 13300, tk: ['Buzdolabı 5/9', 'Telefon 7/12'] },
+      { short: 'Şub–Mar', name: '15 Şub – 14 Mar', s: 25550, f: 3600, t: 5575, e: 13300, tk: ['Buzdolabı 6/9', 'Telefon 8/12'] },
+      { short: 'Mar–Nis', name: '15 Mar – 14 Nis', s: 25550, f: 3000, t: 5575, e: 13300, tk: ['Buzdolabı 7/9', 'Telefon 9/12'] },
+      { short: 'Nis–May', name: '15 Nis – 14 May', s: 25550, f: 2600, t: 5575, e: 13300, tk: ['Buzdolabı 8/9', 'Telefon 10/12'] }
+    ];
+    const periods = data.map((d, i) => ({
+      short: d.short,
+      aria: d.name + ' dönemini göster',
+      h1: px(d.s), h2: px(d.f), h3: px(d.t), h4: px(d.e),
+      opacity: i === sel ? 1 : 0.45,
+      labelColor: i === sel ? '#0A0F14' : '#4E5A62',
+      labelWeight: i === sel ? 700 : 500,
+      pick: () => this.setState({ sel: i })
+    }));
+    const d = data[sel];
+    const total = d.s + d.f + d.t + d.e;
+    return {
+      periods,
+      incomeLine: px(income),
+      incomeLabel: (Math.round(income / max * H) + 4) + 'px',
+      sel: {
+        name: d.name,
+        total: fmt(total),
+        net: fmt(income - total),
+        rows: [
+          { color: '#2E6F73', label: 'Sabit ödemeler', detail: 'Kira, aidat, telefon (12 ay), internet', value: fmt(d.s) + ' ₺' },
+          { color: '#7FB3B8', label: 'Değişken faturalar', detail: 'Elektrik, su, doğalgaz · tahmini', value: '~' + fmt(d.f) + ' ₺' },
+          { color: '#C6601F', label: 'Taksitler', detail: d.tk.join(' · '), value: fmt(d.t) + ' ₺' },
+          { color: '#D6C7B0', label: 'Tahmini harcama', detail: 'Son 3 dönem kategori ortalaması', value: '~' + fmt(d.e) + ' ₺' }
+        ]
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

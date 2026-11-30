@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Web paneli</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F0E7}
+a{color:#2E6F73}a:hover{color:#0F3D3E}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 980px; background: #F6F0E7; font-family: Inter, system-ui, sans-serif; color: #0A0F14; box-sizing: border-box">
+  <div style="max-width: 1440px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 0">
+    <aside style="flex: 1 1 220px; max-width: 260px; min-width: 220px; box-sizing: border-box; padding: 28px 20px; border-right: 1px solid #E5D9C7; background: #FFFFFF; display: flex; flex-direction: column; gap: 24px">
+      <span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 700">Savoop</span>
+      <nav aria-label="Ana menü" style="display: flex; flex-direction: column; gap: 4px">
+        <sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+          <a href="{{n.href}}" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: {{n.weight}}; color: {{n.fg}}; background: {{n.bg}}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg>{{n.label}}
+          </a>
+        </sc-for>
+      </nav>
+      <div style="margin-top: auto; background: #0F3D3E; color: #FFFFFF; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 13px; font-weight: 600">Pro’ya geç</span>
+        <span style="font-size: 12px; color: #D6C7B0; line-height: 1.4">Sınırsız kart, ekstre yükleme ve 12 dönemlik projeksiyon.</span>
+        <a href="#" style="align-self: flex-start; font-size: 12px; font-weight: 600; color: #0A0F14; background: #FFFFFF; padding: 8px 12px; border-radius: 8px; text-decoration: none">[FİYAT] / ay</a>
+      </div>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 20px">
+      <header style="display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 13px; color: #4E5A62">Devir günü 15 · Dönemin 16. günü</span>
+          <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600">15 Kasım – 14 Aralık 2026</h1>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <label style="display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid #E5D9C7; border-radius: 12px; background: #FFFFFF; font-size: 13px; color: #4E5A62">Para birimi<select style="border: 0; font: 600 13px Inter, sans-serif; color: #0A0F14; background: transparent"><option>TRY</option><option>USD</option><option>EUR</option></select></label>
+          <button style="min-height: 44px; padding: 0 14px; border: 1px solid #E5D9C7; border-radius: 12px; background: #FFFFFF; font: 600 13px Inter, sans-serif; color: #0A0F14; cursor: pointer">Ekstre yükle</button>
+          <button style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #0F3D3E; font: 600 13px Inter, sans-serif; color: #FFFFFF; cursor: pointer">+ Yeni işlem</button>
+        </div>
+      </header>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+        <sc-for list="{{kpis}}" as="k" hint-placeholder-count="4">
+          <div style="background: {{k.bg}}; color: {{k.fg}}; border: 1px solid {{k.border}}; border-radius: 18px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; opacity: 0.8">{{k.label}}</span>
+            <span style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums">{{k.value}}</span>
+            <span style="font-size: 12px; opacity: 0.75">{{k.sub}}</span>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="display: flex; flex-wrap: wrap; gap: 16px">
+        <section style="flex: 2 1 480px; min-width: 0; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600">Önümüzdeki dönemlerin ödeme yükü</h2>
+            <div style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #4E5A62">
+              <span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #2E6F73"></span>Sabit</span>
+              <span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #7FB3B8"></span>Faturalar</span>
+              <span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #C6601F"></span>Taksitler</span>
+              <span style="display: flex; align-items: center; gap: 5px"><span style="width: 8px; height: 8px; border-radius: 2px; background: #D6C7B0"></span>Tahmini harcama</span>
+            </div>
+          </div>
+          <sc-for list="{{proj}}" as="p" hint-placeholder-count="6">
+            <div style="display: grid; grid-template-columns: 72px minmax(0, 1fr) 90px; align-items: center; gap: 12px">
+              <span style="font-size: 13px; font-weight: 600">{{p.label}}</span>
+              <div style="position: relative; height: 22px; border-radius: 6px; background: #F6F0E7">
+                <div style="display: flex; gap: 2px; height: 22px; width: {{p.width}}; border-radius: 6px; overflow: hidden">
+                  <div style="flex: {{p.s}}; background: #2E6F73"></div>
+                  <div style="flex: {{p.f}}; background: #7FB3B8"></div>
+                  <div style="flex: {{p.t}}; background: #C6601F"></div>
+                  <div style="flex: {{p.e}}; background: #D6C7B0"></div>
+                </div>
+                <div style="position: absolute; top: -3px; bottom: -3px; left: {{incomePos}}; width: 2px; background: #0F3D3E"></div>
+              </div>
+              <span style="font-size: 13px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums">{{p.total}}</span>
+            </div>
+          </sc-for>
+          <span style="font-size: 12px; color: #4E5A62">Siyah çizgi: dönem geliri (68.000 ₺). Tahmini harcama son 3 dönemin kategori ortalamasıdır.</span>
+        </section>
+
+        <section style="flex: 1 1 300px; min-width: 0; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Kart takvimi</h2>
+          <sc-for list="{{cards}}" as="c" hint-placeholder-count="3">
+            <div style="display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #F0E7DA">
+              <span style="width: 10px; height: 36px; border-radius: 4px; background: {{c.color}}"></span>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                <span style="font-size: 14px; font-weight: 600">{{c.name}}</span>
+                <span style="font-size: 12px; color: #4E5A62">Kesim {{c.cut}} · Son ödeme {{c.due}}</span>
+                <sc-if value="{{c.shifted}}" hint-placeholder-val="{{ false }}"><span style="align-self: flex-start; font-size: 11px; font-weight: 600; color: #9C4716; background: #F7E3D3; padding: 2px 6px; border-radius: 6px">{{c.note}}</span></sc-if>
+              </div>
+              <span style="font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">{{c.amount}}</span>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+
+      <section style="background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 20px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Ödeme planı · Aralık</h2>
+          <a href="#" style="font-size: 13px; font-weight: 600; text-decoration: none">Tüm dönemler</a>
+        </div>
+        <div style="overflow-x: auto">
+          <table style="width: 100%; min-width: 640px; border-collapse: collapse; font-size: 13px">
+            <thead>
+              <tr style="text-align: left; color: #4E5A62; font-size: 12px">
+                <th style="padding: 8px 10px; font-weight: 500">Tarih</th><th style="padding: 8px 10px; font-weight: 500">Ödeme</th><th style="padding: 8px 10px; font-weight: 500">Tür</th><th style="padding: 8px 10px; font-weight: 500">Kaynak</th><th style="padding: 8px 10px; font-weight: 500; text-align: right">Tutar</th><th style="padding: 8px 10px; font-weight: 500">Durum</th>
+              </tr>
+            </thead>
+            <tbody>
+              <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+                <tr style="border-top: 1px solid #F0E7DA">
+                  <td style="padding: 10px; white-space: nowrap; font-weight: 600">{{r.date}}</td>
+                  <td style="padding: 10px">{{r.name}}</td>
+                  <td style="padding: 10px"><span style="font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 6px; background: {{r.tagBg}}; color: {{r.tagFg}}">{{r.type}}</span></td>
+                  <td style="padding: 10px; color: #4E5A62">{{r.source}}</td>
+                  <td style="padding: 10px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap">{{r.amount}}</td>
+                  <td style="padding: 10px; color: {{r.statusFg}}; font-weight: 500">{{r.status}}</td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const fmt = (n) => n.toLocaleString('tr-TR');
+    const max = 70000;
+    const data = [
+      ['Kas–Ara', 25550, 3970, 7475, 13300], ['Ara–Oca', 25550, 4300, 7475, 13300], ['Oca–Şub', 25550, 4100, 5575, 13300],
+      ['Şub–Mar', 25550, 3600, 5575, 13300], ['Mar–Nis', 25550, 3000, 5575, 13300], ['Nis–May', 25550, 2600, 5575, 13300]
+    ];
+    const nav = [
+      ['Özet', 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', true],
+      ['Ödeme takvimi', 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4', false],
+      ['Kartlar', 'M2.5 5h19v14h-19zM2.5 10h19M6.5 15h4', false],
+      ['Taksitler', 'M3 7h18M3 12h18M3 17h10', false],
+      ['Faturalar', 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', false],
+      ['Tahmini bütçe', 'M5 20V10M12 20V4M19 20v-7', false]
+    ].map(([label, icon, on]) => ({ label, icon, href: '#', bg: on ? '#DDEBEC' : 'transparent', fg: on ? '#0F3D3E' : '#2C3A40', weight: on ? 600 : 500 }));
+    const tagT = { tagBg: '#F7E3D3', tagFg: '#9C4716' }, tagS = { tagBg: '#DDEBEC', tagFg: '#0F3D3E' }, tagV = { tagBg: '#EADCC8', tagFg: '#5C4422' }, tagK = { tagBg: '#EEE6DA', tagFg: '#2C3A40' };
+    return {
+      nav,
+      kpis: [
+        { label: 'Dönem geliri', value: '68.000 ₺', sub: 'Maaş 62.000 · tahmini ek gelir 6.000', bg: '#FFFFFF', fg: '#0A0F14', border: '#E5D9C7' },
+        { label: 'Toplam ödeme yükü', value: '50.295 ₺', sub: 'Sabit, fatura, taksit ve tahmini harcama', bg: '#FFFFFF', fg: '#0A0F14', border: '#E5D9C7' },
+        { label: 'Kart ekstreleri', value: '36.540 ₺', sub: '3 kart · en yakın son ödeme 14 Ara', bg: '#FFFFFF', fg: '#0A0F14', border: '#E5D9C7' },
+        { label: 'Tahmini net kalan', value: '17.705 ₺', sub: 'Dönem sonu, 14 Aralık', bg: '#0F3D3E', fg: '#FFFFFF', border: '#0F3D3E' }
+      ],
+      incomePos: Math.round(68000 / max * 100) + '%',
+      proj: data.map(([label, s, f, t, e]) => ({ label, s, f, t, e, width: Math.round((s + f + t + e) / max * 100) + '%', total: fmt(s + f + t + e) + ' ₺' })),
+      cards: [
+        { name: 'Maaş Kartı ••4821', color: '#2E6F73', cut: '2 Ara', due: '14 Ara', amount: '18.640 ₺', shifted: true, note: '12 Ara Cumartesi → Pazartesi' },
+        { name: 'Market Kartı ••7705', color: '#6E3310', cut: '15 Ara', due: '25 Ara', amount: '6.800 ₺', shifted: false, note: '' },
+        { name: 'Seyahat Kartı ••1190', color: '#0F3D3E', cut: '22 Ara', due: '4 Oca', amount: '11.100 ₺', shifted: true, note: '1 Oca resmî tatil → Pazartesi' }
+      ],
+      rows: [
+        Object.assign({ date: '1 Ara Sal', name: 'Kira', type: 'SABİT', source: 'Banka hesabı', amount: '22.000 ₺', status: 'Bekliyor', statusFg: '#4E5A62' }, tagS),
+        Object.assign({ date: '5 Ara Cmt', name: 'Aidat', type: 'SABİT', source: 'Banka hesabı', amount: '1.800 ₺', status: 'Bekliyor', statusFg: '#4E5A62' }, tagS),
+        Object.assign({ date: '8 Ara Sal', name: 'Elektrik', type: 'DEĞİŞKEN', source: 'Maaş Kartı', amount: '~1.310 ₺', status: 'Tahmini', statusFg: '#5C4422' }, tagV),
+        Object.assign({ date: '14 Ara Pzt', name: 'Maaş Kartı ekstresi', type: 'KART', source: 'Banka hesabı', amount: '18.640 ₺', status: 'Kaydırıldı', statusFg: '#9C4716' }, tagK),
+        Object.assign({ date: '14 Ara Pzt', name: 'Buzdolabı 3/9 (ekstre içinde)', type: 'TAKSİT', source: 'Maaş Kartı', amount: '2.450 ₺', status: 'Ekstrede', statusFg: '#4E5A62' }, tagT),
+        Object.assign({ date: '20 Ara Paz', name: 'Yazılım aboneliği', type: 'SABİT', source: 'Seyahat Kartı', amount: '12 $', status: 'Günlük kurla TL', statusFg: '#4E5A62' }, tagS)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

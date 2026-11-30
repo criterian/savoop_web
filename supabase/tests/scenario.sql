@@ -1,0 +1,164 @@
+\set ON_ERROR_STOP on
+\pset footer off
+
+-- ---- tarih kuralları ----
+select 'nbd 12 Ara Cmt -> 14 Pzt' t, next_business_day('2026-12-12') = '2026-12-14' ok
+union all select 'nbd 1 Oca tatil -> 4 Oca', next_business_day('2027-01-01') = '2027-01-04'
+union all select 'nbd arife 8 Mar kaymaz', next_business_day('2027-03-08') = '2027-03-08'
+union all select 'nbd 9 Mar bayram -> 12 Mar', next_business_day('2027-03-09') = '2027-03-12'
+union all select 'nbd 15 May Cmt arife+bayram -> 20 May', next_business_day('2027-05-15') = '2027-05-20'
+union all select 'period 30 Kas (15)', (budget_period(15, '2026-11-30')).period_start = '2026-11-15' and (budget_period(15, '2026-11-30')).period_end = '2026-12-14'
+union all select 'period 10 Kas (15)', (budget_period(15, '2026-11-10')).period_start = '2026-10-15'
+union all select 'period 31 Şub clamp', (budget_period(31, '2027-02-10')).period_start = '2027-01-31' and (budget_period(31, '2027-02-10')).period_end = '2027-02-27';
+
+-- ---- senaryo verisi ----
+insert into auth.users values ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002');
+insert into budgets (id, name, period_start_day, created_by)
+values ('10000000-0000-0000-0000-000000000001', 'Ev', 15, '00000000-0000-0000-0000-000000000001');
+
+insert into accounts (id, budget_id, kind, name) values
+ ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'bank', 'Vadesiz'),
+ ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'credit_card', 'Maaş Kartı'),
+ ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'credit_card', 'Seyahat Kartı'),
+ ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', 'credit_card', 'Market Kartı');
+insert into credit_cards (account_id, budget_id, due_day, statement_day, credit_limit) values
+ ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 12, null, 80000),
+ ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 1, 22, 120000),
+ ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', 25, null, 40000);
+
+select 'cycle maaş 28 Kas' t, c.statement_date = '2026-12-02' and c.due_date = '2026-12-14' and c.original_due_date = '2026-12-12' ok
+  from card_cycle_for_date('20000000-0000-0000-0000-000000000002', '2026-11-28') c
+union all select 'cycle maaş 2 Ara (kesim günü dahil)', c.statement_date = '2026-12-02'
+  from card_cycle_for_date('20000000-0000-0000-0000-000000000002', '2026-12-02') c
+union all select 'cycle maaş 3 Ara -> Oca', c.statement_date = '2027-01-02' and c.due_date = '2027-01-12'
+  from card_cycle_for_date('20000000-0000-0000-0000-000000000002', '2026-12-03') c
+union all select 'cycle maaş +2 erteleme', c.statement_date = '2027-02-02' and c.due_date = '2027-02-12'
+  from card_cycle_for_date('20000000-0000-0000-0000-000000000002', '2026-11-28', 2) c
+union all select 'cycle seyahat manuel kesim 22, 1 Oca tatil', c.statement_date = '2026-12-22' and c.due_date = '2027-01-04' and c.period_start = '2026-11-23'
+  from card_cycle_for_date('20000000-0000-0000-0000-000000000003', '2026-12-10') c
+union all select 'cycle market', c.statement_date = '2026-12-15' and c.due_date = '2026-12-25'
+  from card_cycle_for_date('20000000-0000-0000-0000-000000000004', '2026-12-01') c;
+
+-- taksit: toplam 22.050 / 9
+insert into installment_plans (id, budget_id, card_account_id, description, purchase_date, total_amount, installment_count, entry_mode)
+values ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002',
+        'Buzdolabı', '2026-11-28', 22050, 9, 'total');
+select generate_installments('30000000-0000-0000-0000-000000000001');
+select seq, amount, due_date, to_char(due_date, 'Dy') gun from installments
+ where plan_id = '30000000-0000-0000-0000-000000000001' order by seq;
+
+-- taksit: kuruş farkı (1000 / 3) + 2 döngü erteleme
+insert into installment_plans (id, budget_id, card_account_id, description, purchase_date, total_amount, installment_count, entry_mode, defer_cycles)
+values ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000002',
+        'Kulaklık', '2026-11-28', 1000, 3, 'total', 2);
+select generate_installments('30000000-0000-0000-0000-000000000002');
+select seq, amount, due_date from installments where plan_id = '30000000-0000-0000-0000-000000000002' order by seq;
+
+-- aylık tutar modu
+insert into installment_plans (id, budget_id, card_account_id, description, purchase_date, monthly_amount, installment_count, entry_mode)
+values ('30000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000003',
+        'Uçak bileti', '2026-11-20', 1900, 3, 'monthly');
+select generate_installments('30000000-0000-0000-0000-000000000003');
+select 'monthly total' t, total_amount = 5700 ok from installment_plans where id = '30000000-0000-0000-0000-000000000003';
+
+-- kategori ve geçmiş harcamalar (3 dönem market: 5000, 5500, 6000 -> ort 5500)
+insert into categories (id, budget_id, name) values
+ ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'Market');
+insert into transactions (budget_id, account_id, category_id, kind, occurred_on, amount, currency, amount_base) values
+ ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000001', 'expense', '2026-08-20', 5000, 'TRY', 5000),
+ ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000001', 'expense', '2026-09-20', 5500, 'TRY', 5500),
+ ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000001', 'expense', '2026-10-20', 6000, 'TRY', 6000),
+ ('10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000001', 'expense', '2026-11-20', 3120, 'TRY', 3120);
+select 'kart harcaması ekstreye bağlandı' t, count(*) = 4 ok from transactions where statement_id is not null;
+select 'market tahmini 5500' t, category_estimate('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '2026-11-15') = 5500 ok;
+select 'tek dönem verisi varsa o dönem' t, category_estimate('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '2026-09-15', '2026-09-20') = 5000 ok;
+
+-- tekrarlayan: maaş, kira, 12 aylık telefon (karttan), değişken elektrik
+insert into recurring_items (id, budget_id, kind, name, account_id, amount, estimate_method, day_of_month, start_date, months_count) values
+ ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'income', 'Maaş', '20000000-0000-0000-0000-000000000001', 62000, 'fixed', 15, '2026-01-15', null),
+ ('50000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'fixed_expense', 'Kira', '20000000-0000-0000-0000-000000000001', 22000, 'fixed', 1, '2026-01-01', null),
+ ('50000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000001', 'fixed_expense', 'Telefon', '20000000-0000-0000-0000-000000000002', 1000, 'fixed', 20, '2026-06-15', 12),
+ ('50000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000001', 'variable_expense', 'Elektrik', '20000000-0000-0000-0000-000000000001', 1200, 'avg3', 8, '2026-09-01', null);
+select generate_occurrences(id, '2027-06-30') from recurring_items;
+update recurring_occurrences set actual_amount = v.a, status = 'paid'
+  from (values ('2026-09-08'::date, 1150), ('2026-10-08', 1260), ('2026-11-08', 1520)) v(d, a)
+ where item_id = '50000000-0000-0000-0000-000000000004' and due_date = v.d;
+select generate_occurrences('50000000-0000-0000-0000-000000000004', '2027-06-30');
+select 'elektrik tahmini 1310' t, expected_amount = 1310 ok from recurring_occurrences
+ where item_id = '50000000-0000-0000-0000-000000000004' and due_date = '2026-12-08';
+select 'telefon 12 ay' t, count(*) = 12 ok from recurring_occurrences where item_id = '50000000-0000-0000-0000-000000000003';
+select 'telefon karttan -> ekstreye bağlı' t, bool_and(statement_id is not null) ok from recurring_occurrences where item_id = '50000000-0000-0000-0000-000000000003';
+
+select * from v_statement_totals order by statement_date limit 4;
+select * from budget_projection('10000000-0000-0000-0000-000000000001', 6, '2026-11-30');
+select 'gelecek dönem tahmini sabit 5500' t, bool_and(estimated_spending = 5500) ok from budget_projection('10000000-0000-0000-0000-000000000001', 6, '2026-11-30') where period_start > '2026-11-15';
+
+-- iptal
+select cancel_installment_plan('30000000-0000-0000-0000-000000000002', '2026-12-10');
+select 'iptal: ertelemeli taksitler iptal' t, count(*) filter (where status = 'cancelled') = 3 ok
+  from installments where plan_id = '30000000-0000-0000-0000-000000000002';
+
+-- asgari ödeme: ülke varsayılanı %40 -> bütçe ayarı -> kart
+select 'asgari: TR varsayılanı %40' t, effective_min_payment_rate('20000000-0000-0000-0000-000000000002') = 0.40 ok
+union all select 'asgari: ekstre tahmini %40', bool_and(min_payment_estimate = round(total * 0.40, 2)) from v_statement_totals;
+update budgets set min_payment_rate = 0.25 where id = '10000000-0000-0000-0000-000000000001';
+select 'asgari: Ayarlar bütçe oranı %25' t, effective_min_payment_rate('20000000-0000-0000-0000-000000000002') = 0.25 ok;
+update credit_cards set min_payment_rate = 0.30 where account_id = '20000000-0000-0000-0000-000000000003';
+select 'asgari: kart bazında %30' t, effective_min_payment_rate('20000000-0000-0000-0000-000000000003') = 0.30
+   and effective_min_payment_rate('20000000-0000-0000-0000-000000000002') = 0.25 ok;
+update budgets set min_payment_rate = null where id = '10000000-0000-0000-0000-000000000001';
+update credit_cards set min_payment_rate = null where account_id = '20000000-0000-0000-0000-000000000003';
+
+-- yaklaşan ödemeler (30 Kas'tan 30 gün)
+select 'yaklaşan: maaş kartı 12->14 Ara kaydı' t, exists (select 1 from upcoming_payments('10000000-0000-0000-0000-000000000001', '2026-11-30')
+   where kind = 'card_due' and title = 'Maaş Kartı' and due_date = '2026-12-14' and original_due_date = '2026-12-12') ok
+union all select 'yaklaşan: kira 1 Ara, elektrik tahmini', (select count(*) from upcoming_payments('10000000-0000-0000-0000-000000000001', '2026-11-30')
+   where (title = 'Kira' and amount = 22000) or (title = 'Elektrik' and is_estimate)) = 2
+union all select 'yaklaşan: gelir ve karttaki fatura ayrı satır değil', not exists (select 1 from upcoming_payments('10000000-0000-0000-0000-000000000001', '2026-11-30')
+   where title in ('Maaş', 'Telefon'));
+
+-- ---- RLS ----
+create function raises(p_sql text) returns boolean language plpgsql as $$
+begin execute p_sql; return false; exception when others then return true; end $$;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select 'RLS: yabancı kullanıcı göremez' t, count(*) = 0 ok from transactions;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select 'RLS: sahip görür' t, count(*) = 4 ok from transactions;
+select create_budget('Yeni', 15);
+select 'create_budget: owner + 10 kategori' t, (select count(*) from categories c where c.budget_id = b.id) = 10
+   and exists (select 1 from budget_members m where m.budget_id = b.id and m.role = 'owner'
+               and m.user_id = '00000000-0000-0000-0000-000000000001') ok
+  from budgets b where b.name = 'Yeni';
+
+-- kart, gelir ve fatura girişi (oturumdaki kullanıcı olarak)
+select add_card(b.id, 'Bonus', 12, null, 50000, '4321') from budgets b where b.name = 'Yeni';
+select 'add_card: hesap + kart + açık ekstre' t,
+       (select count(*) from accounts a join credit_cards cc on cc.account_id = a.id where a.budget_id = b.id and a.name = 'Bonus' and cc.last4 = '4321') = 1
+   and (select count(*) from card_statements s where s.budget_id = b.id and s.statement_date >= current_date) = 1 ok
+  from budgets b where b.name = 'Yeni';
+select add_recurring(b.id, 'income', 'Maaş', 60000, 15) from budgets b where b.name = 'Yeni';
+select add_recurring(b.id, 'fixed_expense', 'Telefon', 900, 20, current_date, 12, a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Bonus' where b.name = 'Yeni';
+select add_recurring(b.id, 'variable_expense', 'Elektrik', 1300, 8) from budgets b where b.name = 'Yeni';
+select 'add_recurring: 12 aylık tekrarlar üretildi' t,
+       (select count(*) from recurring_occurrences o join recurring_items i on i.id = o.item_id where i.name = 'Telefon' and i.budget_id = b.id) = 12
+   and (select bool_and(o.statement_id is not null) from recurring_occurrences o join recurring_items i on i.id = o.item_id where i.name = 'Telefon' and i.budget_id = b.id)
+   and (select estimate_method = 'avg3' from recurring_items i where i.name = 'Elektrik' and i.budget_id = b.id) ok
+  from budgets b where b.name = 'Yeni';
+select 'add_recurring: günü geçmişse ilk tekrar gelecek ay, 12 tekrar kalır' t,
+       (select min(o.due_date) >= current_date from recurring_occurrences o join recurring_items i on i.id = o.item_id where i.name = 'Telefon' and i.budget_id = b.id)
+   and (select r.remaining = 12 from recurring_overview(b.id) r where r.name = 'Telefon') ok
+  from budgets b where b.name = 'Yeni';
+select 'recurring_overview: 3 kalem, gelir önce' t, count(*) = 3 and (array_agg(r.name))[1] = 'Maaş'
+   and bool_and(r.next_due is not null and r.next_amount > 0) ok
+  from budgets b, recurring_overview(b.id) r where b.name = 'Yeni';
+select 'add_recurring: projeksiyona girdi' t, p.income = 60000 and p.variable = 1300 ok
+  from budgets b, budget_projection(b.id, 2) p where b.name = 'Yeni' and p.period_start > current_date;
+select 'add_recurring: sıfır tutar reddedilir' t,
+       raises(format('select add_recurring(%L, ''income'', ''X'', 0, 1)', b.id)) ok from budgets b where b.name = 'Yeni';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select 'add_card: yabancı bütçeye yazamaz' t,
+       raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;
+reset role;

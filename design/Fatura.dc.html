@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Fatura ekle</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2E6F73}a:hover{color:#0F3D3E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F6F0E7; font-family: Inter, system-ui, sans-serif; color: #0A0F14; box-sizing: border-box">
+  <div style="padding: 18px 20px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <a href="Main.dc.html" aria-label="Kapat" style="width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #0A0F14; margin-left: -10px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></a>
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">Fatura ekle</h1>
+    </div>
+
+    <div role="group" aria-label="Fatura türü" style="display: flex; gap: 4px; background: #ECE2D3; padding: 4px; border-radius: 12px">
+      <sc-for list="{{types}}" as="t" hint-placeholder-count="2">
+        <button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="flex: 1; min-height: 40px; border: 0; border-radius: 9px; background: {{t.bg}}; color: {{t.fg}}; font: 600 13px Inter, sans-serif; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px">{{t.label}}<span style="font-size: 10px; font-weight: 500; color: #4E5A62">{{t.sub}}</span></button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{fixed}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <label style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 12px; padding: 8px 12px"><span style="font-size: 11px; color: #4E5A62; font-weight: 500">Fatura adı</span><input type="text" value="Cep telefonu" style="border: 0; padding: 0; font: 600 14px Inter, sans-serif; color: #0A0F14; background: transparent; outline: none; width: 100%"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 12px; padding: 8px 12px"><span style="font-size: 11px; color: #4E5A62; font-weight: 500">Aylık tutar</span><input type="text" value="1.000 ₺" style="border: 0; padding: 0; font: 600 14px Inter, sans-serif; color: #0A0F14; background: transparent; outline: none; width: 100%"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 12px; padding: 8px 12px"><span style="font-size: 11px; color: #4E5A62; font-weight: 500">Sözleşme başlangıcı</span><input type="text" value="15 Haz 2026" style="border: 0; padding: 0; font: 600 14px Inter, sans-serif; color: #0A0F14; background: transparent; outline: none; width: 100%"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 12px; padding: 8px 12px"><span style="font-size: 11px; color: #4E5A62; font-weight: 500">Süre</span><select style="border: 0; padding: 0; font: 600 14px Inter, sans-serif; color: #0A0F14; background: transparent"><option>12 ay</option><option>24 ay</option><option>Süresiz</option></select></label>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 14px; padding: 12px 14px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; justify-content: space-between; font-size: 12px"><span style="font-weight: 600">5 / 12 ay ödendi</span><span style="color: #4E5A62">Bitiş 14 Haz 2027</span></div>
+            <div style="display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px">
+              <sc-for list="{{months}}" as="m" hint-placeholder-count="12"><span style="height: 8px; border-radius: 2px; background: {{m}}"></span></sc-for>
+            </div>
+            <span style="font-size: 11px; color: #4E5A62">Kalan 7 dönemin bütçesine 1.000 ₺ eklenecek</span>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{variable}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <label style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 12px; padding: 8px 12px"><span style="font-size: 11px; color: #4E5A62; font-weight: 500">Fatura adı</span><input type="text" value="Elektrik" style="border: 0; padding: 0; font: 600 14px Inter, sans-serif; color: #0A0F14; background: transparent; outline: none; width: 100%"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 12px; padding: 8px 12px"><span style="font-size: 11px; color: #4E5A62; font-weight: 500">Son ödeme günü</span><input type="text" value="Her ayın 8’i" style="border: 0; padding: 0; font: 600 14px Inter, sans-serif; color: #0A0F14; background: transparent; outline: none; width: 100%"></label>
+        </div>
+        <div style="background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 13px; font-weight: 600">Bu ayın tahmini</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">~{{varEst}} ₺</span></div>
+          <div style="display: flex; align-items: flex-end; gap: 6px; height: 70px">
+            <sc-for list="{{history}}" as="h" hint-placeholder-count="7">
+              <div style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px">
+                <div style="width: 100%; height: {{h.h}}; border-radius: 4px; background: {{h.c}}; border: {{h.b}}; box-sizing: border-box"></div>
+                <span style="font-size: 10px; color: #4E5A62">{{h.m}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <div role="group" aria-label="Tahmin yöntemi" style="display: flex; gap: 4px; background: #F3EBDF; padding: 4px; border-radius: 10px">
+            <sc-for list="{{methods}}" as="m" hint-placeholder-count="2">
+              <button onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="flex: 1; min-height: 34px; border: 0; border-radius: 8px; background: {{m.bg}}; color: {{m.fg}}; font: 600 12px Inter, sans-serif; cursor: pointer">{{m.label}}</button>
+            </sc-for>
+          </div>
+          <span style="font-size: 11px; color: #4E5A62">Gerçek fatura girildiğinde tahminin yerini alır.</span>
+        </div>
+      </div>
+    </sc-if>
+
+    <div style="background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 13px; font-weight: 600">Nereden ödenecek?</span>
+      <div style="display: flex; gap: 8px">
+        <sc-for list="{{sources}}" as="s" hint-placeholder-count="2">
+          <button onClick="{{s.pick}}" aria-pressed="{{s.pressed}}" style="flex: 1; min-height: 44px; border-radius: 12px; border: 1.5px solid {{s.border}}; background: {{s.bg}}; color: #0A0F14; font: 600 13px Inter, sans-serif; cursor: pointer">{{s.label}}</button>
+        </sc-for>
+      </div>
+      <span style="font-size: 12px; color: #4E5A62">{{sourceNote}}</span>
+    </div>
+
+    <div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 14px; padding: 0 14px; min-height: 52px">
+      <span style="font-size: 13px; font-weight: 600">Hatırlatma</span>
+      <select aria-label="Hatırlatma zamanı" style="border: 0; font: 600 13px Inter, sans-serif; color: #2E6F73; background: transparent"><option>3 gün önce</option><option>1 gün önce</option><option>Kapalı</option></select>
+    </div>
+  </div>
+
+  <div style="position: absolute; left: 20px; right: 20px; bottom: 24px">
+    <button style="width: 100%; min-height: 52px; border: 0; border-radius: 16px; background: #0F3D3E; color: #FFFFFF; font: 600 15px Inter, sans-serif; cursor: pointer">Kaydet</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const type = st.type || 'fixed';
+    const source = st.source || 'card';
+    const method = st.method || 'avg';
+    const seg = (cur, k, extra) => Object.assign({
+      pressed: cur === k ? 'true' : 'false',
+      bg: cur === k ? '#FFFFFF' : 'transparent',
+      fg: cur === k ? '#0A0F14' : '#4E5A62'
+    }, extra);
+    const hist = [['Haz', 980], ['Tem', 1320], ['Ağu', 1410], ['Eyl', 1150], ['Eki', 1260], ['Kas', 1520]];
+    const lastYear = 1690;
+    const avg = Math.round((1150 + 1260 + 1520) / 3);
+    const est = method === 'avg' ? avg : lastYear;
+    const maxV = 1800;
+    const history = hist.map(([m, v]) => ({ m, h: Math.round(v / maxV * 56) + 'px', c: '#7FB3B8', b: '0' }));
+    history.push({ m: 'Ara', h: Math.round(est / maxV * 56) + 'px', c: '#FFFFFF', b: '1.5px dashed #2E6F73' });
+    return {
+      fixed: type === 'fixed', variable: type === 'var',
+      types: [
+        seg(type, 'fixed', { label: 'Sabit', sub: 'Her ay aynı tutar', pick: () => this.setState({ type: 'fixed' }) }),
+        seg(type, 'var', { label: 'Değişken', sub: 'Kullanıma göre', pick: () => this.setState({ type: 'var' }) })
+      ],
+      months: Array.from({ length: 12 }, (_, i) => i < 5 ? '#2E6F73' : '#E5D9C7'),
+      history,
+      varEst: est.toLocaleString('tr-TR'),
+      methods: [
+        seg(method, 'avg', { label: 'Son 3 ay ortalaması', pick: () => this.setState({ method: 'avg' }) }),
+        seg(method, 'yoy', { label: 'Geçen yıl aynı ay', pick: () => this.setState({ method: 'yoy' }) })
+      ],
+      sources: [
+        { label: 'Banka hesabı', pressed: source === 'bank' ? 'true' : 'false', border: source === 'bank' ? '#2E6F73' : '#E5D9C7', bg: source === 'bank' ? '#DDEBEC' : '#FFFFFF', pick: () => this.setState({ source: 'bank' }) },
+        { label: 'Maaş Kartı ••4821', pressed: source === 'card' ? 'true' : 'false', border: source === 'card' ? '#2E6F73' : '#E5D9C7', bg: source === 'card' ? '#DDEBEC' : '#FFFFFF', pick: () => this.setState({ source: 'card' }) }
+      ],
+      sourceNote: source === 'card'
+        ? 'Otomatik talimat: kartın ekstresinde görünür, kart son ödeme gününde ödenir.'
+        : 'Hesaptan otomatik ödeme: fatura son ödeme gününde düşer.'
+    };
+  }
+}
+</script>
+</body>
+</html>

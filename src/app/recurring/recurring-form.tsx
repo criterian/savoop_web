@@ -1,0 +1,116 @@
+"use client";
+
+import {
+  addRecurring, emptyRecurringForm, entryErrorMessage, recurringKindLabel, validateRecurring,
+  type RecurringForm as Form, type RecurringKind,
+} from "@savoop/core";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+import { Button, Field, Notice } from "@/components/form";
+import { createClient } from "@/lib/supabase/client";
+
+const kinds: RecurringKind[] = ["income", "fixed_expense", "variable_expense"];
+const copy: Record<RecurringKind, { name: string; amount: string; day: string; hint?: string }> = {
+  income: { name: "ör. Maaş", amount: "Aylık tutar (₺)", day: "Hesaba geçtiği gün" },
+  fixed_expense: { name: "ör. Kira, telefon", amount: "Aylık tutar (₺)", day: "Ödeme günü" },
+  variable_expense: {
+    name: "ör. Elektrik, su", amount: "Ortalama tutar (₺)", day: "Son ödeme günü",
+    hint: "İlk tahmin olarak kullanılır. Gerçek faturalar girildikçe son 3 ayın ortalaması alınır.",
+  },
+};
+
+export function RecurringForm({ budgetId, cards }: { budgetId: string; cards: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const [form, setForm] = useState<Form>(() => emptyRecurringForm("income"));
+  const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
+  const t = copy[form.kind];
+  const bind = (k: "name" | "amount" | "dayOfMonth" | "monthsCount") => ({
+    name: `rec-${k}`,
+    value: form[k],
+    onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
+    error: errors[k],
+  });
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const r = validateRecurring(form.kind === "income" ? { ...form, accountId: null } : form);
+    if (!r.ok) {
+      setErrors(r.errors);
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    setMsg(null);
+    try {
+      await addRecurring(createClient(), budgetId, r.value);
+      setForm(emptyRecurringForm(form.kind));
+      setMsg({ text: `${r.value.name} eklendi.`, tone: "info" });
+      router.refresh();
+    } catch (err) {
+      setMsg({ text: entryErrorMessage(err), tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+      <h2 className="text-sm font-semibold">Ekle</h2>
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-semibold">Tür</legend>
+        <div className="flex flex-wrap gap-2">
+          {kinds.map((k) => (
+            <label
+              key={k}
+              className={`flex min-h-10 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold has-focus-visible:ring-2 has-focus-visible:ring-primary ${
+                form.kind === k ? "border-primary bg-primary-soft text-primary-strong" : "border-line"
+              }`}
+            >
+              <input
+                type="radio" name="rec-kind" value={k} checked={form.kind === k} className="sr-only"
+                onChange={() => setForm((f) => ({ ...f, kind: k }))}
+              />
+              {recurringKindLabel[k]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Ad" placeholder={t.name} {...bind("name")} />
+        <Field label={t.amount} placeholder="ör. 22.000" inputMode="decimal" hint={t.hint} {...bind("amount")} />
+        <Field label={t.day} placeholder="1–31" inputMode="numeric" maxLength={2} {...bind("dayOfMonth")} />
+        <Field
+          label="Kaç ay sürecek? (isteğe bağlı)" placeholder="Süresizse boş bırak" inputMode="numeric" maxLength={3}
+          hint={form.kind === "fixed_expense" ? "Sözleşmeli hat ya da kredi gibi süreli ödemeler için." : undefined}
+          {...bind("monthsCount")}
+        />
+        {form.kind !== "income" ? (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-semibold">Nereden ödeniyor?</span>
+            <select
+              name="rec-account"
+              value={form.accountId ?? ""}
+              onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
+              className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="">Banka / nakit</option>
+              {cards.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            {form.accountId ? (
+              <span className="text-xs text-muted">Karttan ödenen gider kartın ekstresine eklenir ve son ödeme gününde görünür.</span>
+            ) : null}
+          </label>
+        ) : null}
+      </div>
+      {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <div>
+        <Button type="submit" busy={busy}>Kaydet</Button>
+      </div>
+    </form>
+  );
+}

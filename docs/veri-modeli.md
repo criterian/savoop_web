@@ -1,0 +1,119 @@
+# Veri modeli
+
+Supabase (Postgres) üzerinde çalışır. Şema: [`supabase/migrations/20261130000000_init.sql`](../supabase/migrations/20261130000000_init.sql) ve [`20261130120000_app.sql`](../supabase/migrations/20261130120000_app.sql) (bütçe oluşturma, yaklaşan ödemeler, üyelik kuralı düzeltmesi) ve [`20261201000000_entries.sql`](../supabase/migrations/20261201000000_entries.sql) (kart, gelir ve fatura girişi), tatil verisi: [`supabase/seed.sql`](../supabase/seed.sql), testler: [`supabase/tests/`](../supabase/tests/).
+
+## Varlıklar
+
+```mermaid
+erDiagram
+  budgets ||--o{ budget_members : "üyeler"
+  budgets ||--o{ accounts : ""
+  budgets ||--o{ categories : ""
+  accounts ||--o| credit_cards : "kart ise"
+  credit_cards ||--o{ card_statements : "döngüler"
+  credit_cards ||--o{ installment_plans : ""
+  installment_plans ||--o{ installments : "taksitler"
+  card_statements ||--o{ installments : "düştüğü ekstre"
+  card_statements ||--o{ transactions : "kart harcamaları"
+  budgets ||--o{ recurring_items : "gelir / sabit / değişken"
+  recurring_items ||--o{ recurring_occurrences : "aylık tekrar"
+  card_statements ||--o{ recurring_occurrences : "karttan ödenen fatura"
+  accounts ||--o{ transactions : ""
+  categories ||--o{ transactions : ""
+  categories ||--o{ category_estimates : "elle tahmin"
+  credit_cards ||--o{ statement_imports : "yüklenen ekstre"
+  statement_imports ||--o{ import_rows : "satırlar"
+```
+
+| Tablo | Ne tutar |
+|---|---|
+| `budgets` | Çalışma alanı. **Ay devir günü** (`period_start_day`), ana para birimi, tatil takvimi ülkesi. |
+| `budget_members` | Bütçeye erişen kullanıcılar (owner / editor / viewer). Eşle ortak bütçe hazır. |
+| `accounts` | Banka, nakit, kredi kartı, birikim hesapları. Her hesabın kendi para birimi var. |
+| `credit_cards` | Kartın son ödeme günü, hesap kesim günü (boşsa son ödeme − 10 gün), limit, isteğe bağlı kart bazında asgari ödeme oranı. |
+| `card_statements` | Her kart döngüsü için bir satır: kesim tarihi, kaydırılmamış ve kaydırılmış son ödeme. İlk ihtiyaç anında oluşturulur. |
+| `installment_plans` / `installments` | Taksitli harcama ve tek tek taksitleri. Her taksit düştüğü ekstreye bağlı. |
+| `recurring_items` / `recurring_occurrences` | Maaş, kira, sözleşmeli telefon, elektrik/su gibi tekrar eden kalemler ve her ayki tekrarları (tahmini ve gerçek tutar). |
+| `transactions` | Gerçekleşen hareketler: harcama, gelir, iade, transfer, kart ödemesi. |
+| `category_estimates` | Kullanıcının bir dönem için elle girdiği kategori tahmini. Yoksa otomatik hesaplanır. |
+| `statement_imports` / `import_rows` | Yüklenen ekstre dosyası ve ayrıştırılan satırları, kullanıcı onayı beklerken. |
+| `holidays`, `fx_rates`, `country_settings` | Resmî tatiller (tam gün / yarım gün), günlük döviz kurları, ülke varsayılanları (asgari ödeme oranı). |
+| `subscriptions`, `push_tokens`, `profiles` | Pro/ücretsiz üyelik, bildirim cihazları, profil. |
+
+## İş kuralları (SQL fonksiyonu olarak uygulandı ve test edildi)
+
+**Son ödeme kaydırma** — `next_business_day`
+Hafta sonu ya da tam gün resmî tatil ise bir sonraki iş günü. Arife ve 28 Ekim (yarım gün) kaydırma sebebi değil.
+Örnek: 12 Ara 2026 Cumartesi → 14 Ara Pzt · 1 Oca 2027 → 4 Oca Pzt · 15 May 2027 (arife, Cumartesi) + bayram → 20 May Perşembe.
+
+**Hesap kesim** — `card_cycle_for_due_month`
+`statement_day` girildiyse o gün (son ödemeden sonraya düşerse önceki ay). Girilmediyse *kaydırılmamış* son ödeme − 10 gün. Kesim tatilden etkilenmez. Ayda olmayan günler (31) ayın son gününe sabitlenir.
+
+**Harcama hangi ekstreye düşer** — `card_cycle_for_date`
+Kesim tarihi harcama tarihine eşit veya sonra olan ilk döngü (kesim günü yapılan harcama o ekstreye dahil). Kart hesabına yazılan her harcama/iade, tetikleyiciyle otomatik olarak ekstresine bağlanır.
+
+**Taksitler** — `generate_installments`
+- `total`: toplam ÷ adet, kuruş farkı ilk taksite (1.000 / 3 → 333,34 + 333,33 + 333,33)
+- `monthly`: her taksit aynı, toplam = tutar × adet
+- `each`: kullanıcı her taksiti yazar; fonksiyon yalnızca ekstre ve tarihleri atar
+- `defer_cycles`: ertelemeli başlatma (N ekstre sonra) · `bonus_installments`: artı taksit bilgisi
+- `cancel_installment_plan`: iade/iptalde kesilmemiş taksitler iptal edilir
+
+**Bütçe dönemi** — `budget_period`
+Devir günü 15 ise dönem 15'i – ertesi ayın 14'ü. Devir günü 31 ise kısa aylarda son güne sabitlenir.
+
+**Kategori tahmini** — `category_estimate`
+Önce elle girilmiş tahmin. Yoksa son 3 *tam* dönemin ortalaması; 3 dönemlik geçmiş yoksa mevcut dönemler (1 dönem varsa o dönem). Gelecek dönemler bugünün dönemine göre hesaplanır. **Taksitler ve tekrarlayan kalemler ortalamaya girmez**, çünkü projeksiyonda ayrı satır olarak görünürler; aksi halde çift sayılırlar.
+
+**Değişken fatura tahmini** — `estimate_occurrence`
+`avg3` (son 3 gerçek tutar), `last`, `same_month_last_year` (yoksa avg3'e düşer), `manual`. Gerçek tutar girildiğinde tahminin yerini alır ve artık tazelenmez.
+
+**Projeksiyon** — `budget_projection(budget, dönem_sayısı)`
+Her dönem için: gelir, sabit, değişken fatura, taksit, tahmini harcama, net kalan. Nakit bakışıyla çalışır: karttan ödenen fatura ve taksitler, **kartın son ödeme gününün** düştüğü döneme yazılır. İçinde bulunulan dönemde gerçekleşen harcama tahmini aşmışsa gerçekleşen kullanılır.
+
+**Ekstre toplamı** — `v_statement_totals`
+Peşin harcamalar − iadeler + taksitler + karttaki faturalar. Ekstre yüklendiyse bankanın tutarı esas alınır. Asgari ödeme = toplam × `effective_min_payment_rate`.
+
+**Asgari ödeme oranı** — `effective_min_payment_rate`
+Öncelik sırası: kart ayarı → bütçenin Ayarlar'daki oranı (`budgets.min_payment_rate`) → bütçenin ülkesinin varsayılanı (`country_settings`, TR = %40) → %40. Başka ülkedeki kullanıcı oranını Ayarlar'dan girer.
+
+**Kart, gelir ve fatura girişi** — `add_card`, `add_recurring`, `recurring_overview`
+Kart eklenince hesap + kart satırı birlikte oluşur ve içinde bulunulan döngünün ekstresi açılır (kesim ve son ödeme hemen "Yaklaşan ödemeler"de görünür). Gelir/gider eklenince önümüzdeki 12 ayın tekrarları üretilir; ödeme günü bu ay geçmişse ilk tekrar gelecek ay olur. Değişken fatura `avg3` yöntemiyle başlar: girilen tutar ilk tahmindir, gerçek tutarlar girildikçe son 3 ayın ortalaması kullanılır. Fonksiyonlar çağıranın yetkisiyle çalışır; yalnızca owner/editor yazabilir.
+
+**Kart ödemesi harcama değildir.** `card_payment` türü yalnızca bankadan karta para aktarır; harcamalar kart tarafında bir kez sayılır.
+
+## Çoklu para birimi
+Her işlem kendi para biriminde (`amount`, `currency`) ve işlem günündeki kurla bütçenin ana para biriminde (`fx_rate`, `amount_base`) saklanır. Raporlar `amount_base` üzerinden hesaplanır, böylece geçmiş kurlar sonradan değişmez. `fx_rates` tablosunu günlük bir Edge Function TCMB'den doldurur.
+
+## Güvenlik (RLS)
+Her tabloda `budget_id` bulunur. Okuma bütçe üyelerine, yazma owner/editor'a açıktır. `holidays` ve `fx_rates` herkes tarafından okunur, yalnızca servis rolü yazar. `subscriptions` tablosuna yalnızca ödeme webhook'u yazar.
+
+## Mobil ve çevrimdışı çalışma
+- Tüm id'ler uuid; mobil uygulama kaydı çevrimdışıyken **uuid v7** üretip oluşturur.
+- Her tabloda `updated_at` var; silme `deleted_at` ile yumuşak silmedir. Bu iki alan senkronizasyon için gerekli.
+- Öneri: senkronizasyon katmanı olarak **PowerSync** (self-host edilebilir open edition) + cihazda SQLite. Senkronizasyon `budget_id` bazında gruplanır.
+- Tarih hesapları (ekstre, kaydırma, taksit) sunucuda yapılır. Çevrimdışıyken kullanıcıya anında önizleme göstermek için aynı kurallar TypeScript'te paylaşılan bir pakette tekrar yazılacak ve aynı test senaryolarıyla doğrulanacak.
+
+## Zamanlanmış işler (Edge Function + cron)
+- Günlük: döviz kurlarını çek, yaklaşan son ödeme/kesim için bildirim gönder.
+- Dönem başında: tekrarlayan kalemlerin önümüzdeki 12 ayını üret/tazele (`generate_occurrences`).
+- Yıllık: bir sonraki yılın tatil takvimini ekle (dini bayramlar Diyanet takvimine göre).
+
+## Testler
+`supabase/tests/scenario.sql`, tasarımlardaki örnek verilerle 40 kontrol çalıştırır: tarih kaydırma, döngüler, üç taksit modu, kuruş farkı, erteleme, iptal, kategori ortalaması, değişken fatura tahmini, projeksiyon, asgari ödeme oranı, kart/gelir/fatura girişi ve RLS. Hata yakalayan testler (`raises`) PGlite'ta çalışmadığı için tam set sunucuda çalıştırılır.
+
+```bash
+cd supabase/tests && npm i @electric-sql/pglite@0.3.3 && node run.mjs supabase_stub.sql ../migrations/20261130000000_init.sql ../migrations/20261130120000_app.sql ../migrations/20261201000000_entries.sql ../seed.sql scenario.sql
+```
+
+Aynı senaryo gerçek sunucuda da çalıştırılabilir; her şey sonunda geri alınır, veri bırakmaz. `supabase/.env` içinde `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` gerekir (bu dosya git dışındadır):
+
+```bash
+node supabase/tests/remote.mjs
+```
+
+SQL çalıştırmak için: `node supabase/sql.mjs dosya.sql` veya `node supabase/sql.mjs -e "select 1"`.
+
+## Kararlaştırılması gerekenler
+1. **Ücretsiz / Pro sınırları** (sonra belirlenecek): kaç kart, kaç ekstre yükleme, kaç dönemlik projeksiyon? Şemada yalnızca `subscriptions.tier` var; sınırlar uygulama katmanında uygulanacak.
+2. **Ekstre ayrıştırma** (sonraki sürüm): banka PDF formatları farklı; ilk sürümde yalnızca elle giriş.

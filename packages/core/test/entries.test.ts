@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { emptyCardForm, emptyRecurringForm, parseAmount, parsePercent, validateCard, validateRecurring } from '../src/entries.ts';
+
+test('parseAmount Türkçe biçimleri', () => {
+  assert.equal(parseAmount('12.500'), 12500);
+  assert.equal(parseAmount('1.250.000'), 1250000);
+  assert.equal(parseAmount('12500,75'), 12500.75);
+  assert.equal(parseAmount('1.250,5 ₺'), 1250.5);
+  assert.equal(parseAmount('99.9'), 99.9);
+  assert.equal(parseAmount(''), null);
+  assert.equal(parseAmount('abc'), null);
+  assert.equal(parseAmount('-5'), null);
+});
+
+test('parsePercent', () => {
+  assert.equal(parsePercent(''), null);
+  assert.equal(parsePercent('40'), 0.4);
+  assert.equal(parsePercent('%25,5'), 0.255);
+  assert.ok(Number.isNaN(parsePercent('150')));
+});
+
+test('validateCard', () => {
+  const bad = validateCard({ ...emptyCardForm, dueDay: '32', last4: '12a4' });
+  assert.equal(bad.ok, false);
+  if (!bad.ok) assert.deepEqual(Object.keys(bad.errors).sort(), ['dueDay', 'last4', 'name']);
+  const good = validateCard({ name: ' Bonus ', dueDay: '12', statementDay: '', creditLimit: '80.000', last4: '4321' });
+  assert.deepEqual(good, { ok: true, value: { name: 'Bonus', dueDay: 12, statementDay: null, creditLimit: 80000, last4: '4321' } });
+});
+
+test('validateRecurring', () => {
+  const bad = validateRecurring({ ...emptyRecurringForm('income'), name: 'Maaş', amount: '0', dayOfMonth: '15' });
+  assert.equal(bad.ok, false);
+  const good = validateRecurring({ ...emptyRecurringForm('fixed_expense'), name: 'Telefon', amount: '900', dayOfMonth: '20', monthsCount: '12' });
+  assert.ok(good.ok && good.value.monthsCount === 12 && good.value.amount === 900);
+});
+
+test('dayOfMonth Türkçe ek', async () => {
+  const { dayOfMonth } = await import('../src/format.ts');
+  assert.deepEqual([1, 2, 3, 6, 9, 10, 12, 15, 20, 23, 26, 30, 31].map(dayOfMonth),
+    ["1'i", "2'si", "3'ü", "6'sı", "9'u", "10'u", "12'si", "15'i", "20'si", "23'ü", "26'sı", "30'u", "31'i"]);
+});

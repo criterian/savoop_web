@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Tahmini bütçe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2E6F73}a:hover{color:#0F3D3E}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F6F0E7; font-family: Inter, system-ui, sans-serif; color: #0A0F14; box-sizing: border-box">
+  <div style="padding: 24px 20px 0; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 2px">
+      <span style="font-size: 12px; color: #4E5A62; font-weight: 500">15 Kas – 14 Ara</span>
+      <h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600">Tahmini bütçe</h1>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 12px; color: #4E5A62">Harcanan / tahmini</span>
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums">{{spent}} <span style="font-size: 16px; color: #4E5A62">/ {{est}} ₺</span></span>
+        </div>
+        <span style="font-size: 12px; font-weight: 600; color: #2E6F73; background: #DDEBEC; padding: 4px 8px; border-radius: 8px">Dönemin %52’si</span>
+      </div>
+      <div style="position: relative; height: 8px; border-radius: 4px; background: #ECE2D3">
+        <div style="width: {{spentPct}}; height: 8px; border-radius: 4px; background: #0F3D3E"></div>
+        <div style="position: absolute; left: 52%; top: -4px; width: 2px; height: 16px; background: #2E6F73"></div>
+      </div>
+      <div role="group" aria-label="Tahmin yöntemi" style="display: flex; gap: 4px; background: #F3EBDF; padding: 4px; border-radius: 10px">
+        <sc-for list="{{bases}}" as="b" hint-placeholder-count="2">
+          <button onClick="{{b.pick}}" aria-pressed="{{b.pressed}}" style="flex: 1; min-height: 34px; border: 0; border-radius: 8px; background: {{b.bg}}; font: 600 12px Inter, sans-serif; color: {{b.fg}}; cursor: pointer">{{b.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5D9C7; border-radius: 20px; overflow: hidden">
+      <sc-for list="{{cats}}" as="c" hint-placeholder-count="5">
+        <div style="padding: 12px 16px; border-bottom: 1px solid #F0E7DA; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 10px">
+            <span style="width: 32px; height: 32px; border-radius: 10px; background: {{c.soft}}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: {{c.color}}">{{c.initial}}</span>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+              <span style="font-size: 14px; font-weight: 600">{{c.name}}</span>
+              <span style="font-size: 11px; color: {{c.noteColor}}">{{c.note}}</span>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 1px">
+              <span style="font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums">{{c.est}} ₺</span>
+              <span style="font-size: 11px; color: #4E5A62; font-variant-numeric: tabular-nums">{{c.spent}} harcandı</span>
+            </div>
+            <button aria-label="{{c.editLabel}}" style="width: 36px; height: 36px; border-radius: 10px; border: 0; background: transparent; color: #4E5A62; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg></button>
+          </div>
+          <div style="height: 6px; border-radius: 3px; background: #ECE2D3; overflow: hidden"><div style="width: {{c.pct}}; height: 6px; background: {{c.bar}}"></div></div>
+        </div>
+      </sc-for>
+    </section>
+  </div>
+
+  <nav aria-label="Ana menü" style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #FFFFFF; border-top: 1px solid #E5D9C7; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 8px; box-sizing: border-box">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; min-height: 44px; text-decoration: none; color: #4E5A62; font-size: 11px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Özet</a>
+    <a href="Projeksiyon.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; min-height: 44px; text-decoration: none; color: #4E5A62; font-size: 11px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Takvim</a>
+    <a href="Taksit.dc.html" aria-label="İşlem ekle" style="width: 52px; height: 52px; border-radius: 26px; background: #0F3D3E; color: #FFFFFF; display: flex; align-items: center; justify-content: center; margin-top: -2px"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+    <a href="Kart.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; min-height: 44px; text-decoration: none; color: #4E5A62; font-size: 11px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5"></rect><path d="M2.5 10h19M6.5 15h4"></path></svg>Kartlar</a>
+    <a href="Butce.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; gap: 3px; width: 64px; min-height: 44px; text-decoration: none; color: #2E6F73; font-size: 11px; font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"></path></svg>Bütçe</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const basis = (this.state && this.state.basis) || 'avg';
+    const fmt = (n) => n.toLocaleString('tr-TR');
+    const pace = 0.52;
+    const raw = [
+      { name: 'Market', color: '#2E6F73', soft: '#DDEBEC', avg: 5500, last: 5900, spent: 3120 },
+      { name: 'Ulaşım', color: '#2E4A8C', soft: '#E1E7F5', avg: 2200, last: 2050, spent: 1180 },
+      { name: 'Restoran & kafe', color: '#9C4716', soft: '#F7E3D3', avg: 2800, last: 3400, spent: 1960 },
+      { name: 'Giyim', color: '#6B3FA0', soft: '#EDE4F7', avg: 1600, last: 1600, spent: 0, manual: true },
+      { name: 'Evcil hayvan', color: '#2C3A40', soft: '#EEE6DA', avg: 1200, last: 1200, spent: 680, single: true }
+    ];
+    let est = 0, spent = 0;
+    const cats = raw.map((c) => {
+      const e = basis === 'avg' ? c.avg : c.last;
+      est += e; spent += c.spent;
+      const ratio = c.spent / e;
+      const over = ratio > pace + 0.12;
+      let note = basis === 'avg' ? 'Son 3 dönem ortalaması' : 'Geçen dönem';
+      let noteColor = '#4E5A62';
+      if (c.manual) { note = 'Elle ayarlandı · ortalama 2.150'; }
+      else if (c.single) { note = 'Yalnızca 1 dönem verisi var'; }
+      if (over) { note = 'Hızlı gidiyor · ' + note.toLowerCase(); noteColor = '#9C4716'; }
+      return {
+        name: c.name, initial: c.name.charAt(0), color: c.color, soft: c.soft,
+        est: fmt(e), spent: fmt(c.spent), note, noteColor,
+        pct: Math.min(100, Math.round(ratio * 100)) + '%',
+        bar: over ? '#C6601F' : c.color,
+        editLabel: c.name + ' tahminini düzenle'
+      };
+    });
+    const bases = [['avg', '3 dönem ortalaması'], ['last', 'Geçen dönem']].map(([k, l]) => ({
+      label: l, pressed: basis === k ? 'true' : 'false',
+      bg: basis === k ? '#FFFFFF' : 'transparent', fg: basis === k ? '#0A0F14' : '#4E5A62',
+      pick: () => this.setState({ basis: k })
+    }));
+    return { cats, bases, est: fmt(est), spent: fmt(spent), spentPct: Math.round(spent / est * 100) + '%' };
+  }
+}
+</script>
+</body>
+</html>
