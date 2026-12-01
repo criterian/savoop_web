@@ -9,6 +9,7 @@ const nav = [
   { label: "Hesaplar", href: "/accounts" },
   { label: "Krediler", href: "/loans" },
   { label: "Borç / alacak", href: "/debts" },
+  { label: "Birikim ve varlıklar", href: "/wealth" },
   { label: "Harcamalar", href: "/spending" },
   { label: "Kartlar", href: "/cards" },
   { label: "Taksitler", href: "/installments" },

@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import type { LoanRow } from '../src/loans.ts';
+import {
+  depositInterest, emptyDepositForm, emptyGoalForm, emptyHoldingForm, holdingGain, holdingValue, netWorthFrom, parseDecimal,
+  validateDeposit, validateGoal, validateHolding, type HoldingRow,
+} from '../src/savings.ts';
+
+test('parseDecimal: 6 ondalığa kadar', () => {
+  assert.equal(parseDecimal('12,5'), 12.5);
+  assert.equal(parseDecimal('0,001234'), 0.001234);
+  assert.equal(parseDecimal('1.250,75'), 1250.75);
+  assert.equal(parseDecimal('abc'), null);
+});
+
+test('depositInterest: SQL ile aynı formül', () => {
+  assert.equal(depositInterest(10000, 0.45, '2026-12-01', '2027-01-02', 0.15), Math.round(10000 * 0.45 * 32 / 365 * 0.85 * 100) / 100);
+  assert.equal(depositInterest(10000, 0.45, '2026-12-01', '2026-12-01'), 0);
+});
+
+test('validateDeposit', () => {
+  const bad = validateDeposit({ ...emptyDepositForm('2026-12-01'), amount: '10.000', rate: '45', end: '01.11.2026' });
+  assert.ok(!bad.ok && bad.errors.end);
+  const ok = validateDeposit({ ...emptyDepositForm('2026-12-01'), amount: '10.000', rate: '45', end: '02.01.2027', withholding: '15' });
+  assert.ok(ok.ok && ok.value.rate === 0.45 && ok.value.withholding === 0.15 && ok.value.end === '2027-01-02' && ok.value.name === 'Vadeli hesap');
+});
+
+test('validateHolding ve değer', () => {
+  const r = validateHolding({ ...emptyHoldingForm('gold'), quantity: '12,5', unitPrice: '4.012,50' });
+  assert.ok(r.ok && r.value.name === 'Gram altın' && r.value.unit === 'gram' && r.value.quantity === 12.5 && r.value.unitPrice === 4012.5);
+  const h = { quantity: 100, unit_price: 42.35, cost_total: 4000 } as HoldingRow;
+  assert.equal(holdingValue(h), 4235);
+  assert.equal(holdingGain(h), 235);
+});
+
+test('validateGoal: hesap bağlıysa elle biriken yok sayılır', () => {
+  const r = validateGoal({ ...emptyGoalForm(), name: 'Tatil', target: '20.000', accountId: 'a1', saved: 'xx' });
+  assert.ok(r.ok && r.value.saved === 0 && r.value.targetDate === null);
+});
+
+test('netWorthFrom: krediler ve KMH borç tarafında', () => {
+  const loans = [{ principal: 1200, monthly_rate: 0, payment: 100, term_count: 12, paid_count: 3, closed_on: null } as LoanRow];
+  const nw = netWorthFrom([
+    { part: 'liquid', amount: -2000 }, { part: 'deposits', amount: 10000 }, { part: 'holdings', amount: 6300 },
+    { part: 'receivables', amount: 3000 }, { part: 'cards', amount: -4500 }, { part: 'payables', amount: -1000 },
+  ], loans);
+  assert.equal(nw.parts.find((p) => p.part === 'loans')!.amount, -900);
+  assert.equal(nw.assets, 19300);
+  assert.equal(nw.liabilities, -8400);
+  assert.equal(nw.total, 10900);
+});

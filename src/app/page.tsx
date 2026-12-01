@@ -1,4 +1,4 @@
-import { budgetPeriod, fetchCashFlow, fetchLiquidity, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
+import { budgetPeriod, fetchCashFlow, fetchLiquidity, fetchNetWorth, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
 import { Suspense } from "react";
 
 import { CashSummary } from "@/components/cash-flow";
@@ -24,21 +24,24 @@ async function Overview() {
   // Not: sunucu saat dilimi; kullanıcı saat dilimi profiles.timezone'dan okunacak.
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [projection, upcoming, flow, liq] = await Promise.all([
+  const [projection, upcoming, flow, liq, nw] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today),
     fetchUpcoming(supabase, budget.id, today, 30),
     fetchCashFlow(supabase, budget.id, today, 45),
     fetchLiquidity(supabase, budget.id, today),
+    fetchNetWorth(supabase, budget.id, today),
   ]);
   const p = projection[0];
-  const load = p.fixed + p.variable + p.installments + p.estimated_spending;
+  const load = p.fixed + p.variable + p.installments + p.estimated_spending + p.planned_expense;
+  const income = p.income + p.planned_income;
   const segments = [
     { label: "Sabit", value: p.fixed, color: seriesColors.fixed },
     { label: "Faturalar", value: p.variable, color: seriesColors.bills },
     { label: "Taksitler", value: p.installments, color: seriesColors.installments },
     { label: "Tahmini harcama", value: p.estimated_spending, color: seriesColors.estimate },
+    ...(p.planned_expense ? [{ label: "Planlı gider", value: p.planned_expense, color: seriesColors.planned }] : []),
   ];
-  const max = Math.max(1, ...projection.map((r) => Math.max(r.income, r.income - r.net)));
+  const max = Math.max(1, ...projection.map((r) => Math.max(r.income + r.planned_income, r.income + r.planned_income - r.net)));
 
   return (
     <>
@@ -50,7 +53,7 @@ async function Overview() {
       </header>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Dönem özeti">
-        <Kpi label="Dönem geliri" value={money(p.income)} sub="Maaş ve tahmini gelirler" />
+        <Kpi label="Dönem geliri" value={money(income)} sub="Maaş, beklenen ve tahmini gelirler" />
         <Kpi label="Toplam ödeme yükü" value={money(load)} sub="Sabit, fatura, taksit ve tahmini harcama" />
         <div className="flex flex-col gap-3 rounded-2xl bg-hero p-5 text-white">
           <span className="text-sm text-hero-muted">Tahmini net kalan</span>
@@ -79,7 +82,17 @@ async function Overview() {
 
       <CashSummary rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={45} />
 
-      {load === 0 && p.income === 0 ? (
+      {nw.parts.some((x) => x.amount !== 0 && x.part !== "liquid") ? (
+        <a href="/wealth" className="flex items-baseline justify-between gap-3 rounded-2xl border border-line bg-surface p-5 hover:border-primary">
+          <span className="flex flex-col">
+            <span className="text-sm font-semibold">Net varlık</span>
+            <span className="text-xs text-muted">Varlıklar {money(nw.assets)} · borçlar {money(Math.abs(nw.liabilities))}</span>
+          </span>
+          <span className={`font-display text-xl font-semibold tabular-nums ${nw.total < 0 ? "text-accent-text" : ""}`}>{money(nw.total)}</span>
+        </a>
+      ) : null}
+
+      {load === 0 && income === 0 ? (
         <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
           <h2 className="text-sm font-semibold">Başlamak için ekle</h2>
           <p className="text-sm text-muted">Maaşını, kartlarını ve kira, fatura gibi düzenli ödemelerini girince dönem sonu tahmini hesaplanır.</p>
@@ -131,7 +144,7 @@ async function Overview() {
 
 function UpcomingItem({ u }: { u: UpcomingRow }) {
   const shifted = u.original_due_date && u.original_due_date !== u.due_date;
-  const title = u.kind === "card_due" ? `${u.title} · son ödeme` : u.kind === "card_statement" ? `${u.title} · hesap kesim` : u.title;
+  const title = u.kind === "card_due" ? `${u.title} · son ödeme` : u.kind === "card_statement" ? `${u.title} · hesap kesim` : u.kind === "deposit_due" ? `${u.title} · vade sonu` : u.title;
   const note =
     u.kind === "card_statement"
       ? `Ekstre tahmini ${money(u.amount ?? 0)}`

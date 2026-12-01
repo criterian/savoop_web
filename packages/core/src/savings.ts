@@ -1,0 +1,369 @@
+/**
+ * Birikim ve varlıklar: vadeli hesaplar, döviz / altın / yatırım, birikim hedefleri, net varlık.
+ */
+import type { ISODate } from './dates.ts';
+import { formatDateTR, parseAmount, parseDateTR, parsePercent, type FieldErrors } from './entries.ts';
+import { fetchLoans, loanSummary, type LoanRow } from './loans.ts';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
+type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors: FieldErrors<K> };
+const num = (v: unknown) => (v == null ? 0 : Number(v));
+const round2 = (x: number) => Math.round(x * 100) / 100;
+
+/** "12,5", "0,00125", "1.250,75" → sayı (6 ondalığa kadar); geçersizse null */
+export function parseDecimal(raw: string): number | null {
+  const s = raw.replace(/[₺\s]/g, '');
+  if (!s) return null;
+  let normalized: string;
+  if (s.includes(',')) normalized = s.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) normalized = s.replace(/\./g, '');
+  else normalized = s;
+  if (!/^\d+(\.\d{1,6})?$/.test(normalized)) return null;
+  const n = Number(normalized);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Sayıyı Türkçe ondalıkla forma geri yazar (1250.5 → "1250,5") */
+const decimalText = (n: number) => String(n).replace('.', ',');
+const percentText = (r: number | null) => (r == null ? '' : decimalText(Math.round(r * 1e6) / 1e4));
+
+// ---------------------------------------------------------------- vadeli hesap
+
+/** Basit faizle vade sonu net faiz (gün / 365, stopaj düşülmüş); SQL'deki deposit_interest ile aynı */
+export function depositInterest(balance: number, annualRate: number, start: ISODate, end: ISODate, withholding = 0): number {
+  const days = Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000);
+  if (days <= 0 || balance <= 0 || annualRate <= 0) return 0;
+  return round2(balance * annualRate * (days / 365) * (1 - withholding));
+}
+
+export interface DepositRow {
+  id: string;
+  name: string;
+  balance: number;
+  deposit_rate: number;
+  deposit_start: ISODate;
+  deposit_end: ISODate;
+  withholding_rate: number;
+  expected_interest: number;
+  accrued_interest: number;
+  days_left: number;
+}
+
+export async function fetchDeposits(db: Db, budgetId: string, today: ISODate): Promise<DepositRow[]> {
+  const { data, error } = await db.rpc('deposit_overview', { p_budget: budgetId, p_today: today });
+  if (error) throw new Error(error.message);
+  return (data as DepositRow[]).map((d) => ({
+    ...d, balance: num(d.balance), deposit_rate: num(d.deposit_rate), withholding_rate: num(d.withholding_rate),
+    expected_interest: num(d.expected_interest), accrued_interest: num(d.accrued_interest), days_left: num(d.days_left),
+  }));
+}
+
+export interface DepositForm {
+  name: string;
+  amount: string;
+  rate: string;        // yıllık brüt %, ör. 45
+  start: string;       // GG.AA.YYYY
+  end: string;
+  withholding: string; // stopaj %, ör. 15
+  fromAccountId: string | null; // null: tutar açılış bakiyesi olur
+}
+
+export const emptyDepositForm = (today: ISODate): DepositForm => ({
+  name: '', amount: '', rate: '', start: formatDateTR(today), end: '', withholding: '', fromAccountId: null,
+});
+
+export const depositFormFrom = (d: DepositRow): DepositForm => ({
+  name: d.name, amount: decimalText(d.balance), rate: percentText(d.deposit_rate), start: formatDateTR(d.deposit_start),
+  end: formatDateTR(d.deposit_end), withholding: percentText(d.withholding_rate), fromAccountId: null,
+});
+
+export interface DepositInput {
+  name: string;
+  amount: number;
+  rate: number;
+  start: ISODate;
+  end: ISODate;
+  withholding: number;
+  fromAccountId: string | null;
+}
+
+export function validateDeposit(f: DepositForm, editing = false): Result<DepositInput, keyof DepositForm> {
+  const errors: FieldErrors<keyof DepositForm> = {};
+  const name = f.name.trim() || 'Vadeli hesap';
+  const amount = parseAmount(f.amount);
+  if (!editing && (amount == null || amount <= 0)) errors.amount = 'Yatırdığın tutarı rakamla yaz.';
+  const rate = parsePercent(f.rate);
+  if (rate == null || Number.isNaN(rate) || rate <= 0) errors.rate = 'Yıllık faiz oranını yaz (ör. 45).';
+  const start = parseDateTR(f.start);
+  if (!start) errors.start = 'Başlangıç tarihini GG.AA.YYYY olarak yaz.';
+  const end = parseDateTR(f.end);
+  if (!end) errors.end = 'Vade tarihini GG.AA.YYYY olarak yaz.';
+  else if (start && end <= start) errors.end = 'Vade tarihi başlangıçtan sonra olmalı.';
+  const w = f.withholding.trim() ? parsePercent(f.withholding) : 0;
+  if (w == null || Number.isNaN(w)) errors.withholding = 'Stopaj oranını yaz (ör. 15) ya da boş bırak.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { name, amount: amount ?? 0, rate: rate!, start: start!, end: end!, withholding: w!, fromAccountId: f.fromAccountId } };
+}
+
+export async function addDeposit(db: Db, budgetId: string, d: DepositInput): Promise<string> {
+  const { data, error } = await db.rpc('add_deposit', {
+    p_budget: budgetId, p_name: d.name, p_amount: d.amount, p_rate: d.rate, p_start: d.start, p_end: d.end,
+    p_withholding: d.withholding, p_from_account: d.fromAccountId,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function updateDeposit(db: Db, id: string, d: DepositInput): Promise<void> {
+  const { error } = await db.rpc('update_deposit', {
+    p_account: id, p_name: d.name, p_rate: d.rate, p_start: d.start, p_end: d.end, p_withholding: d.withholding,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Vade sonu: faiz işlenir; renewUntil verilirse yenilenir, toAccountId verilirse kapanıp aktarılır */
+export async function matureDeposit(
+  db: Db, id: string, o: { interest: number; on: ISODate; renewUntil?: ISODate | null; newRate?: number | null; toAccountId?: string | null },
+): Promise<void> {
+  const { error } = await db.rpc('mature_deposit', {
+    p_account: id, p_interest: o.interest, p_on: o.on, p_renew_until: o.renewUntil ?? null,
+    p_new_rate: o.newRate ?? null, p_to_account: o.toAccountId ?? null,
+  });
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------- döviz / altın / yatırım
+
+export type HoldingKind = 'fx' | 'gold' | 'stock' | 'fund' | 'crypto' | 'other';
+export const holdingKinds: HoldingKind[] = ['fx', 'gold', 'stock', 'fund', 'crypto', 'other'];
+export const holdingKindLabel: Record<HoldingKind, string> = {
+  fx: 'Döviz', gold: 'Altın', stock: 'Hisse', fund: 'Fon', crypto: 'Kripto', other: 'Diğer',
+};
+/** Türe göre önerilen ad ve birim */
+export const holdingDefaults: Record<HoldingKind, { name: string; unit: string }> = {
+  fx: { name: 'Dolar', unit: 'USD' },
+  gold: { name: 'Gram altın', unit: 'gram' },
+  stock: { name: '', unit: 'lot' },
+  fund: { name: '', unit: 'pay' },
+  crypto: { name: '', unit: 'adet' },
+  other: { name: '', unit: 'adet' },
+};
+
+export interface HoldingRow {
+  id: string;
+  kind: HoldingKind;
+  name: string;
+  unit: string;
+  quantity: number;
+  unit_price: number;
+  price_on: ISODate;
+  cost_total: number | null;
+  note: string | null;
+}
+
+export const holdingValue = (h: Pick<HoldingRow, 'quantity' | 'unit_price'>) => round2(h.quantity * h.unit_price);
+/** Maliyete göre kâr/zarar; maliyet girilmemişse null */
+export const holdingGain = (h: HoldingRow) => (h.cost_total == null ? null : round2(holdingValue(h) - h.cost_total));
+
+export async function fetchHoldings(db: Db, budgetId: string): Promise<HoldingRow[]> {
+  const { data, error } = await db.from('holdings').select('*').eq('budget_id', budgetId).order('kind').order('name');
+  if (error) throw new Error(error.message);
+  return (data as HoldingRow[]).map((h) => ({
+    ...h, quantity: num(h.quantity), unit_price: num(h.unit_price), cost_total: h.cost_total == null ? null : num(h.cost_total),
+  }));
+}
+
+export interface HoldingForm {
+  kind: HoldingKind;
+  name: string;
+  unit: string;
+  quantity: string;
+  unitPrice: string;
+  costTotal: string;
+  note: string;
+}
+
+export const emptyHoldingForm = (kind: HoldingKind = 'fx'): HoldingForm => ({
+  kind, name: holdingDefaults[kind].name, unit: holdingDefaults[kind].unit, quantity: '', unitPrice: '', costTotal: '', note: '',
+});
+
+export const holdingFormFrom = (h: HoldingRow): HoldingForm => ({
+  kind: h.kind, name: h.name, unit: h.unit, quantity: decimalText(h.quantity), unitPrice: decimalText(h.unit_price),
+  costTotal: h.cost_total == null ? '' : decimalText(h.cost_total), note: h.note ?? '',
+});
+
+export interface HoldingInput {
+  kind: HoldingKind;
+  name: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  costTotal: number | null;
+  note: string | null;
+}
+
+export function validateHolding(f: HoldingForm): Result<HoldingInput, keyof HoldingForm> {
+  const errors: FieldErrors<keyof HoldingForm> = {};
+  const name = f.name.trim();
+  if (!name) errors.name = 'Bir ad ver (ör. Dolar, Gram altın, THYAO).';
+  const quantity = parseDecimal(f.quantity);
+  if (quantity == null) errors.quantity = 'Miktarı rakamla yaz (ör. 100 ya da 12,5).';
+  const unitPrice = parseDecimal(f.unitPrice);
+  if (unitPrice == null) errors.unitPrice = '1 birimin bugünkü TL karşılığını yaz.';
+  let costTotal: number | null = null;
+  if (f.costTotal.trim()) {
+    costTotal = parseAmount(f.costTotal);
+    if (costTotal == null) errors.costTotal = 'Toplam maliyeti rakamla yaz ya da boş bırak.';
+  }
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { kind: f.kind, name, unit: f.unit.trim() || 'adet', quantity: quantity!, unitPrice: unitPrice!, costTotal, note: f.note.trim() || null },
+  };
+}
+
+export async function saveHolding(db: Db, budgetId: string, h: HoldingInput, id?: string | null, priceOn?: ISODate): Promise<string> {
+  const { data, error } = await db.rpc('save_holding', {
+    p_budget: budgetId, p_kind: h.kind, p_name: h.name, p_unit: h.unit, p_quantity: h.quantity, p_unit_price: h.unitPrice,
+    ...(priceOn ? { p_price_on: priceOn } : {}), p_cost_total: h.costTotal, p_note: h.note, p_holding: id ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+/** Fiyatı günceller; döviz ve altında aynı birimdeki tüm kayıtlar birlikte güncellenir */
+export async function setHoldingPrice(db: Db, id: string, unitPrice: number, on?: ISODate): Promise<void> {
+  const { error } = await db.rpc('set_holding_price', { p_holding: id, p_unit_price: unitPrice, ...(on ? { p_price_on: on } : {}) });
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteHolding(db: Db, id: string): Promise<void> {
+  const { error } = await db.from('holdings').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------- birikim hedefleri
+
+export interface GoalRow {
+  id: string;
+  name: string;
+  target_amount: number;
+  target_date: ISODate | null;
+  account_id: string | null;
+  account_name: string | null;
+  saved_amount: number;
+  current_amount: number;
+  months_left: number | null;
+  monthly_needed: number | null;
+  note: string | null;
+}
+
+export const goalProgress = (g: Pick<GoalRow, 'current_amount' | 'target_amount'>) =>
+  Math.max(0, Math.min(1, g.current_amount / g.target_amount));
+
+export async function fetchGoals(db: Db, budgetId: string, today: ISODate): Promise<GoalRow[]> {
+  const { data, error } = await db.rpc('goal_overview', { p_budget: budgetId, p_today: today });
+  if (error) throw new Error(error.message);
+  return (data as GoalRow[]).map((g) => ({
+    ...g, target_amount: num(g.target_amount), saved_amount: num(g.saved_amount), current_amount: num(g.current_amount),
+    monthly_needed: g.monthly_needed == null ? null : num(g.monthly_needed),
+  }));
+}
+
+export interface GoalForm {
+  name: string;
+  target: string;
+  targetDate: string; // GG.AA.YYYY, isteğe bağlı
+  accountId: string | null;
+  saved: string;
+  note: string;
+}
+
+export const emptyGoalForm = (): GoalForm => ({ name: '', target: '', targetDate: '', accountId: null, saved: '', note: '' });
+
+export const goalFormFrom = (g: GoalRow): GoalForm => ({
+  name: g.name, target: decimalText(g.target_amount), targetDate: g.target_date ? formatDateTR(g.target_date) : '',
+  accountId: g.account_id, saved: g.saved_amount ? decimalText(g.saved_amount) : '', note: g.note ?? '',
+});
+
+export interface GoalInput {
+  name: string;
+  target: number;
+  targetDate: ISODate | null;
+  accountId: string | null;
+  saved: number;
+  note: string | null;
+}
+
+export function validateGoal(f: GoalForm): Result<GoalInput, keyof GoalForm> {
+  const errors: FieldErrors<keyof GoalForm> = {};
+  const name = f.name.trim();
+  if (!name) errors.name = 'Hedefe bir ad ver (ör. Tatil, Acil durum fonu).';
+  const target = parseAmount(f.target);
+  if (target == null || target <= 0) errors.target = 'Hedef tutarı rakamla yaz.';
+  let targetDate: ISODate | null = null;
+  if (f.targetDate.trim()) {
+    targetDate = parseDateTR(f.targetDate);
+    if (!targetDate) errors.targetDate = 'Tarihi GG.AA.YYYY olarak yaz ya da boş bırak.';
+  }
+  let saved = 0;
+  if (!f.accountId && f.saved.trim()) {
+    const s = parseAmount(f.saved);
+    if (s == null) errors.saved = 'Biriken tutarı rakamla yaz.';
+    else saved = s;
+  }
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { name, target: target!, targetDate, accountId: f.accountId, saved, note: f.note.trim() || null } };
+}
+
+export async function saveGoal(db: Db, budgetId: string, g: GoalInput, id?: string | null): Promise<string> {
+  const { data, error } = await db.rpc('save_goal', {
+    p_budget: budgetId, p_name: g.name, p_target: g.target, p_target_date: g.targetDate, p_account: g.accountId,
+    p_saved: g.saved, p_note: g.note, p_goal: id ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function deleteGoal(db: Db, id: string): Promise<void> {
+  const { error } = await db.from('savings_goals').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------- net varlık
+
+export type NetWorthPart = 'liquid' | 'deposits' | 'holdings' | 'receivables' | 'cards' | 'loans' | 'payables';
+export const netWorthLabel: Record<NetWorthPart, string> = {
+  liquid: 'Nakit ve vadesiz', deposits: 'Vadeli hesaplar', holdings: 'Döviz, altın, yatırım', receivables: 'Alacaklar',
+  cards: 'Kredi kartı borcu', loans: 'Kredi borcu (kalan anapara)', payables: 'Kişilere borçlar',
+};
+
+export interface NetWorth {
+  parts: { part: NetWorthPart; amount: number }[];
+  assets: number;
+  liabilities: number; // negatif
+  total: number;
+}
+
+/** SQL parçaları + kredilerin kalan anaparası → net varlık */
+export function netWorthFrom(sqlParts: { part: string; amount: number }[], loans: LoanRow[]): NetWorth {
+  const loanDebt = -round2(loans.filter((l) => !l.closed_on).reduce((s, l) => s + loanSummary(l).remainingPrincipal, 0));
+  const order: NetWorthPart[] = ['liquid', 'deposits', 'holdings', 'receivables', 'cards', 'loans', 'payables'];
+  const map = new Map(sqlParts.map((p) => [p.part, num(p.amount)]));
+  map.set('loans', loanDebt);
+  const parts = order.map((part) => ({ part, amount: round2(map.get(part) ?? 0) }));
+  // nakit eksideyse (KMH) borç tarafında sayılır
+  const assets = round2(parts.reduce((s, p) => s + Math.max(p.amount, 0), 0));
+  const liabilities = round2(parts.reduce((s, p) => s + Math.min(p.amount, 0), 0));
+  return { parts, assets, liabilities, total: round2(assets + liabilities) };
+}
+
+export async function fetchNetWorth(db: Db, budgetId: string, today: ISODate): Promise<NetWorth> {
+  const [{ data, error }, loans] = await Promise.all([
+    db.rpc('net_worth_parts', { p_budget: budgetId, p_today: today }),
+    fetchLoans(db, budgetId, today),
+  ]);
+  if (error) throw new Error(error.message);
+  return netWorthFrom(data as { part: string; amount: number }[], loans);
+}

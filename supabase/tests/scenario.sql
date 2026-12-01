@@ -433,6 +433,70 @@ select 'planlı: gelir kredi kartına yazılamaz, sıfır tutar reddedilir' t,
    and raises(format('select add_planned(%L, ''expense'', ''X'', 0, current_date)', b.id)) ok
   from credit_cards cc join budgets b on b.id = cc.budget_id limit 1;
 
+-- ---- Faz 4: vadeli hesap ----
+select add_deposit(b.id, '32 gün vadeli', 10000, 0.45, current_date, current_date + 32, 0.15, a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Vadesiz' where b.name = 'Nakit';
+select 'vadeli: vadesizden aktarılır, beklenen net faiz hesaplanır, nakit akışına girmez' t,
+       exists (select 1 from transactions t join accounts f on f.id = t.account_id and f.name = 'Vadesiz'
+                 join accounts d on d.id = t.counter_account_id and d.name = '32 gün vadeli' where t.amount = 10000)
+   and (select o.balance = 10000 and o.expected_interest = round(10000 * 0.45 * 32 / 365.0 * 0.85, 2) and o.days_left = 32
+          from deposit_overview(b.id) o where o.name = '32 gün vadeli')
+   and not exists (select 1 from accounts a where a.name = '32 gün vadeli' and a.id = find_default_cash_account(b.id))
+   and (select l.balance from liquidity(b.id) l) = (select sum(account_balance(a.id)) from accounts a
+                                                      where a.budget_id = b.id and a.kind in ('bank', 'cash')) ok
+  from budgets b where b.name = 'Nakit';
+select 'vadeli: vade sonu yaklaşanlarda (bakiye + faiz)' t,
+       exists (select 1 from budgets b, upcoming_payments(b.id, current_date, 40) u
+                where b.name = 'Nakit' and u.kind = 'deposit_due' and u.title = '32 gün vadeli'
+                  and u.amount = 10000 + round(10000 * 0.45 * 32 / 365.0 * 0.85, 2)) ok;
+select mature_deposit(a.id, 335.34, current_date, current_date + 64) from accounts a where a.name = '32 gün vadeli';
+select 'vadeli: vade sonu faiz işlenir, yeni vadeye yenilenir' t,
+       (select o.balance = 10335.34 and o.deposit_end = current_date + 64 from budgets b, deposit_overview(b.id) o
+         where b.name = 'Nakit' and o.name = '32 gün vadeli') ok;
+select mature_deposit(d.id, 0, current_date, null, null, v.id)
+  from accounts d join accounts v on v.budget_id = d.budget_id and v.name = 'Vadesiz' where d.name = '32 gün vadeli';
+select 'vadeli: kapatınca bakiye vadesize döner, hesap arşivlenir' t,
+       (select a.is_archived and account_balance(a.id) = 0 from accounts a where a.name = '32 gün vadeli')
+   and exists (select 1 from transactions t join accounts d on d.id = t.account_id and d.name = '32 gün vadeli'
+                where t.kind = 'transfer' and t.amount = 10335.34)
+   and not exists (select 1 from budgets b, deposit_overview(b.id) o where b.name = 'Nakit') ok;
+select 'vadeli: vade başlangıçtan önce olamaz, ya yenileme ya aktarma seçilir' t,
+       raises(format('select add_deposit(%L, ''X'', 100, 0.4, current_date, current_date - 1)', b.id))
+   and raises(format('select mature_deposit(%L, 0)', (select id from accounts where name = '32 gün vadeli'))) ok
+  from budgets b where b.name = 'Nakit';
+
+-- ---- Faz 4: döviz / altın, hedef, net varlık ----
+select save_holding(b.id, 'fx', 'Dolar', 'USD', 100, 40) from budgets b where b.name = 'Nakit';
+select save_holding(b.id, 'fx', 'Dolar (yastık altı)', 'usd', 50, 40) from budgets b where b.name = 'Nakit';
+select save_holding(b.id, 'gold', 'Gram altın', 'gram', 10, 4000, current_date, 35000) from budgets b where b.name = 'Nakit';
+select set_holding_price(h.id, 42) from holdings h where h.name = 'Dolar';
+select 'varlık: aynı birimin fiyatı birlikte güncellenir' t,
+       (select bool_and(h.unit_price = 42) from holdings h where h.unit ilike 'usd')
+   and (select h.unit_price = 4000 from holdings h where h.name = 'Gram altın') ok;
+select save_goal(b.id, 'Tatil', 20000, (date_trunc('month', current_date) + interval '10 months')::date, null, 5000)
+  from budgets b where b.name = 'Nakit';
+select 'hedef: kalan tutar kalan aylara bölünür' t,
+       (select o.current_amount = 5000 and o.months_left between 9 and 10
+               and o.monthly_needed = round(15000.0 / o.months_left, 2)
+          from budgets b, goal_overview(b.id) o where b.name = 'Nakit' and o.name = 'Tatil') ok;
+select 'net varlık: nakit, varlıklar, alacak ve borç parçaları' t,
+       (select sum(amount) filter (where part = 'holdings') = 150 * 42 + 10 * 4000
+           and sum(amount) filter (where part = 'receivables') = 3000
+           and sum(amount) filter (where part = 'payables') = -1000
+           and sum(amount) filter (where part = 'deposits') = 0
+           and sum(amount) filter (where part = 'cards') = 0
+           and sum(amount) filter (where part = 'liquid') = (select l.balance from liquidity(b.id) l)
+          from net_worth_parts(b.id)) ok
+  from budgets b where b.name = 'Nakit';
+select 'net varlık: kesilmemiş ekstrelerdeki gelecek düzenli ödemeler kart borcuna sayılmaz' t,
+       (select -n.amount from net_worth_parts(b.id) n where n.part = 'cards')
+       = (select coalesce(sum(case when t.statement_date <= current_date then t.remaining else greatest(t.purchases + t.installments - t.paid, 0) end), 0)
+            from v_statement_totals t join card_statements s on s.id = t.statement_id where t.budget_id = b.id and s.status <> 'paid')
+   and (select -n.amount from net_worth_parts(b.id) n where n.part = 'cards')
+       < (select sum(t.remaining) from v_statement_totals t join card_statements s on s.id = t.statement_id where t.budget_id = b.id and s.status <> 'paid') ok
+  from budgets b where exists (select 1 from recurring_items i join credit_cards c on c.account_id = i.account_id where i.budget_id = b.id)
+ limit 1;
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,
        raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;

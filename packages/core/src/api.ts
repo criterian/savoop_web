@@ -34,7 +34,7 @@ export interface ProjectionRow {
 
 export interface UpcomingRow {
   due_date: ISODate;
-  kind: 'card_due' | 'card_statement' | 'fixed_expense' | 'variable_expense' | 'debt_in' | 'debt_out' | 'planned';
+  kind: 'card_due' | 'card_statement' | 'fixed_expense' | 'variable_expense' | 'debt_in' | 'debt_out' | 'planned' | 'deposit_due';
   title: string;
   account_name: string | null;
   amount: number | null;
