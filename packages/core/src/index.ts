@@ -8,3 +8,4 @@ export * from './entries.ts';
 export * from './logo.ts';
 export * from './reminders.ts';
 export * from './accounts.ts';
+export * from './loans.ts';

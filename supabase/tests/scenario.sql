@@ -330,6 +330,56 @@ select 'gelir kredi kartına yatamaz, aynı hesaba transfer olmaz' t,
   from budgets b join accounts a on a.budget_id = b.id and a.name = 'Vadesiz'
   join accounts k on k.budget_id = b.id and k.name = 'Nakit Kartı' where b.name = 'Nakit';
 
+-- ---- Faz 2: krediler ----
+select add_loan(b.id, 'İhtiyaç', 100000, 4500, 36, current_date + 5, 0.0399, 'Garanti', 'consumer', a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Vadesiz' where b.name = 'Nakit';
+select 'kredi: 36 taksit planlandı, iş gününe kayar, nakit akışında' t,
+       (select count(*) from recurring_occurrences o join loans l on l.recurring_item_id = o.item_id where l.name = 'İhtiyaç') = 36
+   and (select bool_and(i.shift_to_business_day and i.amount = 4500) from recurring_items i join loans l on l.recurring_item_id = i.id where l.name = 'İhtiyaç')
+   and (select o.paid_count = 0 and o.next_due >= current_date + 5 and o.account_name = 'Vadesiz' from loan_overview(b.id) o where o.name = 'İhtiyaç')
+   and exists (select 1 from cash_flow(b.id, current_date, 20) f where f.title = 'İhtiyaç' and f.amount = -4500) ok
+  from budgets b where b.name = 'Nakit';
+select add_loan(b.id, 'Taşıt', 300000, 15000, 12, (current_date - interval '2 months 10 days')::date, null, null, 'vehicle', a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Vadesiz' where b.name = 'Nakit';
+select 'kredi: eklenmeden önce vadesi geçen taksitler ödenmiş sayılır, tekrar üretilmez' t,
+       (select o.paid_count = 3 from loan_overview(b.id) o where o.name = 'Taşıt')
+   and (select count(*) from recurring_occurrences r join loans l on l.recurring_item_id = r.item_id where l.name = 'Taşıt') = 9 ok
+  from budgets b where b.name = 'Nakit';
+select set_occurrence_amount(o.id, 15000) from recurring_occurrences o join loans l on l.recurring_item_id = o.item_id
+ where l.name = 'Taşıt' and o.due_date = (select min(x.due_date) from recurring_occurrences x where x.item_id = l.recurring_item_id);
+select 'kredi: taksit ödendi işaretlenince geçmiş aylar geri gelmez' t,
+       (select o.paid_count = 4 from loan_overview(b.id) o where o.name = 'Taşıt')
+   and (select count(*) from recurring_occurrences r join loans l on l.recurring_item_id = r.item_id where l.name = 'Taşıt') = 9 ok
+  from budgets b where b.name = 'Nakit';
+select close_loan(l.id, current_date + 20, 90000) from loans l join budgets b on b.id = l.budget_id and b.name = 'Nakit' where l.name = 'İhtiyaç';
+select 'kredi: erken kapama, sonraki taksitler silinir, tek ödeme düşer' t,
+       l.closed_on = current_date + 20
+   and not exists (select 1 from recurring_occurrences o where o.item_id = l.recurring_item_id and o.due_date >= current_date + 20)
+   and exists (select 1 from transactions t where t.description = 'Kredi kapama: İhtiyaç' and t.amount = 90000) ok
+  from loans l join budgets b on b.id = l.budget_id and b.name = 'Nakit' where l.name = 'İhtiyaç';
+
+-- ---- Faz 2: kişisel borç / alacak ----
+select add_debt(b.id, 'Ahmet', 'lent', 5000, current_date, current_date + 7, a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Vadesiz' where b.name = 'Nakit';
+select add_debt_payment(d.id, 2000) from personal_debts d where d.person = 'Ahmet';
+select add_debt(b.id, 'Ayşe', 'borrowed', 1000, current_date, null, a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Cüzdan' where b.name = 'Nakit';
+select 'borç/alacak: verilen hesaptan düşer, tahsilat geri ekler, alınan hesaba girer' t,
+       (select account_balance(a.id) = 7500 - 5000 + 2000 from accounts a join budgets b on b.id = a.budget_id and b.name = 'Nakit' where a.name = 'Vadesiz')
+   and (select account_balance(a.id) = 2200 + 1000 from accounts a join budgets b on b.id = a.budget_id and b.name = 'Nakit' where a.name = 'Cüzdan')
+   and (select o.remaining = 3000 and o.paid = 2000 from budgets b, debt_overview(b.id) o where b.name = 'Nakit' and o.person = 'Ahmet') ok;
+select 'borç/alacak: vadesi gelen alacak yaklaşanlarda ve nakit akışında' t,
+       exists (select 1 from budgets b, upcoming_payments(b.id) u where b.name = 'Nakit' and u.kind = 'debt_in' and u.title = 'Ahmet · alacak' and u.amount = 3000)
+   and exists (select 1 from budgets b, cash_flow(b.id, current_date, 20) f where b.name = 'Nakit' and f.kind = 'debt_in' and f.amount = 3000) ok;
+select 'nakit akışı: bugünkü borç verme ve tahsilat akışta; akış bugünkü bakiyeyle tutarlı' t,
+       exists (select 1 from cash_flow(b.id, current_date, 20) f where f.kind = 'debt_issue' and f.amount = -5000)
+   and exists (select 1 from cash_flow(b.id, current_date, 20) f where f.kind = 'debt_payment' and f.amount = 2000)
+   and (select f.balance from cash_flow(b.id, current_date, 0) f order by f.day desc, f.amount limit 1)
+       = (select l.balance from liquidity(b.id) l) ok
+  from budgets b where b.name = 'Nakit';
+select 'borç/alacak: kalandan fazla tahsilat reddedilir' t,
+       raises(format('select add_debt_payment(%L, 3500)', d.id)) ok from personal_debts d where d.person = 'Ahmet';
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,
        raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;

@@ -35,7 +35,8 @@ export function parsePercent(raw: string): number | null {
   const s = raw.replace('%', '').trim().replace(',', '.');
   if (!s) return null;
   const n = Number(s);
-  return Number.isFinite(n) && n >= 0 && n <= 100 ? n / 100 : NaN;
+  // 3,99 → 0.0399 (kayan nokta hatası olmadan, 6 ondalık)
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? Math.round(n * 1e4) / 1e6 : NaN;
 }
 
 function parseDay(raw: string): number | null {
