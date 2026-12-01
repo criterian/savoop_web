@@ -226,7 +226,7 @@ export function entryErrorMessage(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/yetkin yok|row-level security/i.test(m)) return 'Bu bütçeye ekleme yetkin yok.';
   if (/fetch|network/i.test(m)) return 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.';
-  if (/gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
+  if (/gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez|eklenemez|taşınamaz|bulunamadı/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
   return 'Kaydedilemedi. Biraz sonra tekrar dene.';
 }
 
@@ -429,11 +429,15 @@ export async function fetchTransactions(db: Db, budgetId: string, from: ISODate,
 
 export interface CategoryOption { id: string; name: string }
 
+/** Gider kategorileri ağaç sırasıyla; alt kategoriler "Market › Manav" biçiminde */
 export async function fetchExpenseCategories(db: Db, budgetId: string): Promise<CategoryOption[]> {
-  const { data, error } = await db.from('categories').select('id, name')
-    .eq('budget_id', budgetId).eq('kind', 'expense').is('deleted_at', null).order('sort_order');
+  const { data, error } = await db.rpc('category_tree', { p_budget: budgetId });
   if (error) throw new Error(error.message);
-  return data as CategoryOption[];
+  const rows = data as { id: string; parent_id: string | null; kind: string; name: string }[];
+  const names = new Map(rows.map((r) => [r.id, r.name]));
+  return rows
+    .filter((r) => r.kind === 'expense')
+    .map((r) => ({ id: r.id, name: r.parent_id ? `${names.get(r.parent_id)} › ${r.name}` : r.name }));
 }
 
 // ---------------------------------------------------------------- ekstre ödemesi

@@ -518,6 +518,8 @@ insert into net._http_response (id, status_code, content) values
   (-101, 200, '<?xml version="1.0" encoding="UTF-8"?><Tarih_Date Tarih="30.11.2026"><Currency CurrencyCode="USD"><Unit>1</Unit><ForexBuying>51.5</ForexBuying></Currency></Tarih_Date>'),
   (-102, 200, '{"Update_Date":"2026-12-01 13:44:01","GRA":{"Buying":6000,"Selling":6001}}'),
   (-103, 500, 'hata');
+-- sunucuda bekleyen gerçek yanıtlar bu testi etkilemesin (değişiklikler zaten geri alınır)
+update rate_fetches set processed_at = now() where processed_at is null;
 insert into rate_fetches (request_id, source) values (-101, 'tcmb'), (-102, 'truncgil'), (-103, 'goldapi');
 set role authenticated;
 select save_holding(b.id, 'fx', 'Dolar (otomatik)', 'USD', 10, null, current_date, null, null, null, 'USD')
@@ -559,6 +561,38 @@ select 'kurlar: gün değişince önceki fiyat saklanır, gün içi güncelleme 
 set role authenticated;
 select set_rate_watchlist(array['ZZTEST']);
 select 'kurlar: değişim yüzdesi hesaplanır' t, (select change_pct = 20 from my_rates() where code = 'ZZTEST') ok;
+
+-- ---- kategori ve alt kategori ----
+select add_category(b.id, 'expense', 'Manav', c.id) from budgets b join categories c on c.budget_id = b.id and c.name = 'Market' where b.name = 'Nakit';
+select add_category(b.id, 'expense', 'Evcil hayvan') from budgets b where b.name = 'Nakit';
+select 'kategori: alt kategori eklenir, ağaçta üst kategorisinin hemen altında' t,
+       (select o.depth = 1 and o.parent_id = (select id from categories where name = 'Market' and budget_id = b.id)
+          from category_tree(b.id) o where o.name = 'Manav')
+   and (select array_agg(o.name order by ord) from (select o.name, row_number() over () ord from category_tree(b.id) o) o
+         where o.name in ('Market', 'Manav')) = array['Market', 'Manav']
+   and (select bool_and(kind = 'expense') from (select kind, row_number() over () r from category_tree(b.id)) x where r = 1) ok
+  from budgets b where b.name = 'Nakit';
+select 'kategori: aynı ad, alt kategorinin altı, gelir altına gider reddedilir' t,
+       raises(format('select add_category(%L, ''expense'', ''market'')', b.id))
+   and raises(format('select add_category(%L, ''expense'', ''X'', %L)', b.id, (select id from categories where name = 'Manav' and budget_id = b.id)))
+   and raises(format('select add_category(%L, ''expense'', ''X'', %L)', b.id, (select id from categories where name = 'Maaş' and budget_id = b.id))) ok
+  from budgets b where b.name = 'Nakit';
+select add_transaction(b.id, 'expense', 300, current_date, null, (select id from categories where name = 'Manav' and budget_id = b.id))
+  from budgets b where b.name = 'Nakit';
+select 'kategori: alt kategori harcaması üst kategorinin projeksiyondaki gerçekleşenine girer' t,
+       (select p.estimated_spending >= 300 from budget_projection(b.id, 1) p) ok
+  from budgets b where b.name = 'Nakit';
+select update_category(c.id, 'Manav ve pazar', c.parent_id) from categories c where c.name = 'Manav';
+select move_category(c.id, -1) from categories c join budgets b on b.id = c.budget_id and b.name = 'Nakit' where c.name = 'Evcil hayvan';
+select 'kategori: yeniden adlandırılır, sırası yukarı taşınır' t,
+       exists (select 1 from categories where name = 'Manav ve pazar')
+   and (select c.sort_order < d.sort_order from categories c, categories d
+         where c.name = 'Evcil hayvan' and d.name = 'Diğer' and d.budget_id = c.budget_id) ok;
+select delete_category(c.id, d.id) from categories c join categories d on d.budget_id = c.budget_id and d.name = 'Diğer' and d.kind = 'expense'
+ where c.name = 'Market' and c.budget_id = (select id from budgets where name = 'Nakit');
+select 'kategori: silinince alt kategorileriyle kalkar, harcamalar seçilen kategoriye taşınır' t,
+       not exists (select 1 from budgets b, category_tree(b.id) o where b.name = 'Nakit' and o.name in ('Market', 'Manav ve pazar'))
+   and exists (select 1 from transactions t join categories c on c.id = t.category_id where c.name = 'Diğer' and t.amount = 300) ok;
 
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,

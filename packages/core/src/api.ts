@@ -124,17 +124,23 @@ export async function fetchCards(db: Db, budgetId: string): Promise<CardSummary[
 
 /** Gider kategorileri: tahmin (elle ya da son 3 dönem) ve dönem içinde harcanan */
 export async function fetchCategoryEstimates(db: Db, budgetId: string, periodStart: ISODate, periodEnd: ISODate): Promise<CategoryEstimate[]> {
-  const cats = await unwrap<{ id: string; name: string }[]>(
-    db.from('categories').select('id, name').eq('budget_id', budgetId).eq('kind', 'expense')
-      .eq('include_in_estimate', true).is('deleted_at', null).order('sort_order'),
+  // Tahmin üst kategori düzeyinde; alt kategori harcamaları üst kategoriye toplanır
+  const all = await unwrap<{ id: string; name: string; parent_id: string | null; include_in_estimate: boolean }[]>(
+    db.from('categories').select('id, name, parent_id, include_in_estimate').eq('budget_id', budgetId).eq('kind', 'expense')
+      .is('deleted_at', null).order('sort_order'),
   );
+  const cats = all.filter((c) => !c.parent_id && c.include_in_estimate);
+  const parentOf = new Map(all.map((c) => [c.id, c.parent_id ?? c.id]));
   const tx = await unwrap<{ category_id: string; kind: string; amount_base: number }[]>(
     db.from('transactions').select('category_id, kind, amount_base').eq('budget_id', budgetId)
       .in('kind', ['expense', 'refund']).is('occurrence_id', null).is('deleted_at', null)
       .gte('occurred_on', periodStart).lte('occurred_on', periodEnd),
   );
   const spent = new Map<string, number>();
-  for (const t of tx) spent.set(t.category_id, (spent.get(t.category_id) ?? 0) + (t.kind === 'refund' ? -1 : 1) * Number(t.amount_base));
+  for (const t of tx) {
+    const key = parentOf.get(t.category_id) ?? t.category_id;
+    spent.set(key, (spent.get(key) ?? 0) + (t.kind === 'refund' ? -1 : 1) * Number(t.amount_base));
+  }
   const estimates = await Promise.all(
     cats.map((c) => unwrap<number>(db.rpc('category_estimate', { p_budget: budgetId, p_category: c.id, p_period_start: periodStart }))),
   );

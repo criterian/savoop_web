@@ -1,5 +1,6 @@
 import { fetchCountryMinRate } from "@savoop/core";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { Sidebar } from "@/components/sidebar";
@@ -40,6 +41,13 @@ async function Settings() {
   return (
     <>
       <BudgetForm budgetId={budget.id} name={budget.name} periodStartDay={budget.period_start_day} />
+      <Link href="/settings/categories" className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-5 hover:border-primary">
+        <span className="flex flex-col gap-0.5">
+          <span className="text-sm font-semibold">Kategoriler</span>
+          <span className="text-xs text-muted">Gider ve gelir kategorileri, alt kategoriler: ekle, düzenle, sırala, sil</span>
+        </span>
+        <span aria-hidden className="text-primary">›</span>
+      </Link>
       <MinRateForm budgetId={budget.id} current={budget.min_payment_rate} countryRate={countryRate} />
       <section className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold">Hesap</h2>
