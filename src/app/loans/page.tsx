@@ -56,6 +56,7 @@ async function Loans({ searchParams }: { searchParams: PageProps<"/loans">["sear
                         <span className="block text-xs text-muted">{s.remainingCount} taksit · {money(s.remainingPayments)}</span>
                       </span>
                     )}
+                    {l.closed_on ? null : <Link href={`/transfer?to=loan:${l.id}`} className="min-h-9 rounded-lg bg-primary-soft px-3 text-xs font-semibold leading-9 text-primary-strong hover:bg-primary hover:text-on-primary">Taksit öde</Link>}
                     <Link href={`?edit=${l.id}#duzenle`} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline">Düzenle</Link>
                   </div>
                   {l.closed_on ? null : (

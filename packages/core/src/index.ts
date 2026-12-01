@@ -12,3 +12,4 @@ export * from './loans.ts';
 export * from './planned.ts';
 export * from './savings.ts';
 export * from './categories.ts';
+export * from './transfers.ts';

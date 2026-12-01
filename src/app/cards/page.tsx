@@ -46,6 +46,7 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["sear
                 Son ödeme her ayın {dayOfMonth(c.due_day)} · kesim {c.statement_day ? dayOfMonth(c.statement_day) : "son ödemeden 10 gün önce"}
               </span>
               <span className="flex gap-1">
+                <Link href={`/transfer?to=card:${c.id}`} className="min-h-9 self-start rounded-lg bg-white/15 px-3 text-xs font-semibold leading-9 text-white hover:bg-white/25">Borç öde</Link>
                 <Link href={`?edit=${c.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-white/85">Düzenle</Link>
                 <DeleteButton kind="card" id={c.id} name={c.name} />
               </span>

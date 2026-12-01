@@ -226,7 +226,7 @@ export function entryErrorMessage(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/yetkin yok|row-level security/i.test(m)) return 'Bu bütçeye ekleme yetkin yok.';
   if (/fetch|network/i.test(m)) return 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.';
-  if (/gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez|eklenemez|taşınamaz|bulunamadı/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
+  if (/gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez|eklenemez|taşınamaz|bulunamadı|kalmadı|kapatılmış/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
   return 'Kaydedilemedi. Biraz sonra tekrar dene.';
 }
 

@@ -1,14 +1,14 @@
-import { accountKindLabel, fetchAccounts, fetchCashFlow, fetchLiquidity } from "@savoop/core";
+import { accountKindLabel, fetchAccounts, fetchCashFlow, fetchLiquidity, fetchTransferTargets } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CashFlowTable } from "@/components/cash-flow";
 import { PageShell } from "@/components/page-shell";
+import { TransferPanel } from "@/components/transfer-panel";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
 
 import { AccountForm } from "./account-form";
-import { TransferForm } from "./transfer-form";
 
 export const metadata: Metadata = { title: "Hesaplar · Savoop" };
 const DAYS = 45;
@@ -25,8 +25,9 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/accounts">
   const { edit } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
-  const [rows, flow, liq] = await Promise.all([
+  const [rows, flow, liq, targets] = await Promise.all([
     fetchAccounts(supabase, budget.id, today), fetchCashFlow(supabase, budget.id, today, DAYS), fetchLiquidity(supabase, budget.id, today),
+    fetchTransferTargets(supabase, budget.id, today),
   ]);
   const editing = rows.find((a) => a.id === edit) ?? null;
   return (
@@ -64,7 +65,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/accounts">
         )}
       </section>
       <AccountForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} />
-      {rows.length >= 2 ? <TransferForm accounts={rows} today={today} /> : null}
+      {rows.length ? <TransferPanel targets={targets} today={today} /> : null}
       <CashFlowTable rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={DAYS} />
     </>
   );

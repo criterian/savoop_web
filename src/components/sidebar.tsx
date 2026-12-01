@@ -8,6 +8,7 @@ const nav = [
   { label: "Özet", href: "/" },
   { label: "Projeksiyon", href: "/projection" },
   { label: "Hesaplar", href: "/accounts" },
+  { label: "Transfer / ödeme", href: "/transfer" },
   { label: "Krediler", href: "/loans" },
   { label: "Borç / alacak", href: "/debts" },
   { label: "Birikim ve varlıklar", href: "/wealth" },

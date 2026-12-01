@@ -594,6 +594,47 @@ select 'kategori: silinince alt kategorileriyle kalkar, harcamalar seçilen kate
        not exists (select 1 from budgets b, category_tree(b.id) o where b.name = 'Nakit' and o.name in ('Market', 'Manav ve pazar'))
    and exists (select 1 from transactions t join categories c on c.id = t.category_id where c.name = 'Diğer' and t.amount = 300) ok;
 
+-- ---- transfer ve ödemeler ----
+select add_transaction(b.id, 'expense', 1500, current_date, a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Nakit Kartı' where b.name = 'Nakit';
+create temp table bal_before as
+  select a.name, account_balance(a.id) as bal from accounts a join budgets b on b.id = a.budget_id and b.name = 'Nakit';
+create temp table card_before as
+  select coalesce(sum(t.remaining), 0) as debt from v_statement_totals t join card_statements s on s.id = t.statement_id
+    join accounts a on a.id = s.card_account_id and a.name = 'Nakit Kartı' where s.status <> 'paid';
+select pay_card(a.id, 1000, current_date, c.id)
+  from accounts a join accounts c on c.budget_id = a.budget_id and c.name = 'Cüzdan' where a.name = 'Nakit Kartı';
+select 'transfer: karta ödeme seçilen hesaptan düşer, kart borcu azalır' t,
+       (select account_balance(a.id) from accounts a join budgets b on b.id = a.budget_id and b.name = 'Nakit' where a.name = 'Cüzdan')
+       = (select bal - 1000 from bal_before where name = 'Cüzdan')
+   and (select coalesce(sum(t.remaining), 0) from v_statement_totals t join card_statements s on s.id = t.statement_id
+          join accounts a on a.id = s.card_account_id and a.name = 'Nakit Kartı' where s.status <> 'paid')
+       = (select debt - 1000 from card_before) ok;
+select 'transfer: kart borcundan fazla ödeme reddedilir' t,
+       raises(format('select pay_card(%L, 99999999, current_date, %L)', a.id, c.id)) ok
+  from accounts a join accounts c on c.budget_id = a.budget_id and c.name = 'Cüzdan' where a.name = 'Nakit Kartı';
+select pay_loan_installment(l.id, c.id) from loans l join accounts c on c.budget_id = l.budget_id and c.name = 'Cüzdan' where l.name = 'Taşıt';
+select 'transfer: kredi taksiti seçilen hesaptan ödenir, kredinin hesabından düşmez' t,
+       (select account_balance(a.id) from accounts a join budgets b on b.id = a.budget_id and b.name = 'Nakit' where a.name = 'Cüzdan')
+       = (select bal - 1000 - 15000 from bal_before where name = 'Cüzdan')
+   and (select account_balance(a.id) from accounts a join budgets b on b.id = a.budget_id and b.name = 'Nakit' where a.name = 'Vadesiz')
+       = (select bal from bal_before where name = 'Vadesiz')
+   and exists (select 1 from recurring_occurrences o join loans l on l.recurring_item_id = o.item_id
+                join accounts c on c.id = o.paid_from_account and c.name = 'Cüzdan' where l.name = 'Taşıt' and o.status = 'paid') ok;
+select reset_occurrence(o.id) from recurring_occurrences o join loans l on l.recurring_item_id = o.item_id where l.name = 'Taşıt' and o.paid_from_account is not null;
+select 'transfer: ödendi geri alınınca ödeme hesabı temizlenir' t,
+       not exists (select 1 from recurring_occurrences o join loans l on l.recurring_item_id = o.item_id
+                    where l.name = 'Taşıt' and o.paid_from_account is not null) ok;
+select 'transfer: hedefler hesap, kart, kredi ve kişisel borçları içerir' t,
+       (select count(distinct kind) = 4 from budgets b, transfer_targets(b.id) x where b.name = 'Nakit')
+   and exists (select 1 from budgets b, transfer_targets(b.id) x where b.name = 'Nakit' and x.kind = 'debt' and x.name = 'Ayşe' and x.amount = 1000)
+   and exists (select 1 from budgets b, transfer_targets(b.id) x where b.name = 'Nakit' and x.kind = 'loan' and x.name = 'Taşıt' and x.amount = 15000) ok;
+select 'transfer: kaynak kredi kartı olamaz' t,
+       raises(format('select pay_loan_installment(%L, %L)', l.id, a.id)) ok
+  from loans l join accounts a on a.budget_id = l.budget_id and a.name = 'Nakit Kartı' where l.name = 'Taşıt';
+drop table bal_before;
+drop table card_before;
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,
        raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;

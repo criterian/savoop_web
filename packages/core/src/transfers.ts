@@ -1,0 +1,110 @@
+/**
+ * Tek akışta transfer ve ödeme: bir nakit / vadesiz / vadeli hesaptan
+ * başka bir hesaba, kredi kartına, kredi taksitine ya da kişisel borca.
+ */
+import { addTransfer } from './accounts.ts';
+import type { ISODate } from './dates.ts';
+import { formatDateTR, parseAmount, parseDateTR, type FieldErrors } from './entries.ts';
+import { addDebtPayment } from './loans.ts';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
+type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors: FieldErrors<K> };
+
+export type TransferTargetKind = 'account' | 'card' | 'loan' | 'debt';
+
+export const transferTargetGroup: Record<TransferTargetKind, string> = {
+  account: 'Hesaba aktar',
+  card: 'Kredi kartı borcunu öde',
+  loan: 'Kredi taksiti öde',
+  debt: 'Kişiye borç öde',
+};
+
+export interface TransferTarget {
+  kind: TransferTargetKind;
+  id: string;
+  name: string;
+  detail: string | null;
+  /** hesapta bakiye; kartta en yakın ekstrenin kalanı; kredide sıradaki taksit; borçta kalan */
+  amount: number | null;
+  due_date: ISODate | null;
+}
+
+export const targetKey = (t: Pick<TransferTarget, 'kind' | 'id'>) => `${t.kind}:${t.id}`;
+
+export async function fetchTransferTargets(db: Db, budgetId: string, today: ISODate): Promise<TransferTarget[]> {
+  const { data, error } = await db.rpc('transfer_targets', { p_budget: budgetId, p_today: today });
+  if (error) throw new Error(error.message);
+  return (data as TransferTarget[]).map((t) => ({ ...t, amount: t.amount == null ? null : Number(t.amount) }));
+}
+
+/** Kaynak olabilecek hesaplar (nakit, vadesiz, vadeli) */
+export const transferSources = (targets: TransferTarget[]) => targets.filter((t) => t.kind === 'account');
+
+export interface UnifiedTransferForm {
+  fromId: string | null;
+  target: string | null; // targetKey
+  amount: string;
+  date: string;
+  description: string;
+}
+
+export const emptyUnifiedTransfer = (today: ISODate, fromId: string | null = null, target: string | null = null): UnifiedTransferForm => ({
+  fromId, target, amount: '', date: formatDateTR(today), description: '',
+});
+
+/** Hedef seçilince ödenecek tutar önerilir (hesap transferinde boş kalır) */
+export function suggestAmount(t: TransferTarget | undefined): string {
+  if (!t || t.kind === 'account' || t.amount == null || t.amount <= 0) return '';
+  return String(Math.round(t.amount * 100) / 100).replace('.', ',');
+}
+
+export interface UnifiedTransferInput {
+  fromId: string;
+  target: TransferTarget;
+  /** kredi taksitinde boşsa taksit tutarı */
+  amount: number | null;
+  date: ISODate;
+  description: string | null;
+}
+
+export function validateUnifiedTransfer(f: UnifiedTransferForm, targets: TransferTarget[]): Result<UnifiedTransferInput, keyof UnifiedTransferForm> {
+  const errors: FieldErrors<keyof UnifiedTransferForm> = {};
+  const target = targets.find((t) => targetKey(t) === f.target);
+  if (!f.fromId) errors.fromId = 'Paranın çıktığı hesabı seç.';
+  if (!target) errors.target = 'Paranın gideceği yeri seç.';
+  else if (target.kind === 'account' && target.id === f.fromId) errors.target = 'İki farklı hesap seç.';
+  let amount: number | null = null;
+  if (f.amount.trim()) {
+    amount = parseAmount(f.amount);
+    if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz (ör. 2.000).';
+  } else if (target?.kind !== 'loan') errors.amount = 'Tutarı yaz.';
+  if (target && amount != null && target.kind === 'debt' && target.amount != null && amount > target.amount + 0.005) {
+    errors.amount = 'Kalan borçtan fazla olamaz.';
+  }
+  const date = parseDateTR(f.date);
+  if (!date) errors.date = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { fromId: f.fromId!, target: target!, amount, date: date!, description: f.description.trim() || null } };
+}
+
+/** Hedefe göre doğru işlemi yapar; kullanıcıya gösterilecek kısa sonucu döner */
+export async function executeTransfer(db: Db, t: UnifiedTransferInput): Promise<string> {
+  const { target } = t;
+  if (target.kind === 'account') {
+    await addTransfer(db, { fromId: t.fromId, toId: target.id, amount: t.amount!, date: t.date, description: t.description });
+    return `${target.name} hesabına aktarıldı.`;
+  }
+  if (target.kind === 'card') {
+    const { error } = await db.rpc('pay_card', { p_card: target.id, p_amount: t.amount, p_paid_on: t.date, p_from_account: t.fromId });
+    if (error) throw new Error(error.message);
+    return `${target.name} kartına ödeme işlendi.`;
+  }
+  if (target.kind === 'loan') {
+    const { error } = await db.rpc('pay_loan_installment', { p_loan: target.id, p_from_account: t.fromId, p_paid_on: t.date, p_amount: t.amount });
+    if (error) throw new Error(error.message);
+    return `${target.name} taksiti ödendi olarak işlendi.`;
+  }
+  await addDebtPayment(db, target.id, t.amount!, t.date, t.fromId);
+  return `${target.name} borcuna ödeme işlendi.`;
+}
