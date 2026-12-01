@@ -59,6 +59,7 @@ export const seriesColors = {
   bills: palette.sand,
   installments: '#E0782F',
   estimate: '#5E7E80',
+  planned: '#8A6FB0',
 } as const;
 
 export const fonts = {

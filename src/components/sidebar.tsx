@@ -13,6 +13,7 @@ const nav = [
   { label: "Kartlar", href: "/cards" },
   { label: "Taksitler", href: "/installments" },
   { label: "Gelir ve ödemeler", href: "/recurring" },
+  { label: "Planlı / muhtemel", href: "/planned" },
   { label: "Tahmini bütçe", href: "/budget" },
   { label: "Ayarlar", href: "/settings" },
 ];

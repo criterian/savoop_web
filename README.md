@@ -1,6 +1,6 @@
 # Savoop
 
-Save + Loop: düzenli birikim döngüsü. Kredi kartı, taksit, fatura, gelir, banka hesapları, krediler ve kişisel borçları tek yerde toplayan; dönem sonunda ne kalacağını önceden gösteren kişisel bütçe uygulaması.
+Save + Loop: düzenli birikim döngüsü. Kredi kartı, taksit, fatura, gelir, banka hesapları, krediler, kişisel borçları, yıllık ödemeleri ve muhtemel harcamaları tek yerde toplayan; dönem sonunda ne kalacağını önceden gösteren kişisel bütçe uygulaması.
 
 İki repo:
 

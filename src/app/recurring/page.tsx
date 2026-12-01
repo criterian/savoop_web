@@ -1,4 +1,4 @@
-import { dayOfMonth, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, occurrencePhaseLabel, recurringKindLabel } from "@savoop/core";
+import { dayOfMonth, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, intervalLabel, monthlyEquivalent, occurrencePhaseLabel, recurringKindLabel } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Gelir ve ödemeler · Savoop" };
 
 export default function RecurringPage({ searchParams }: PageProps<"/recurring">) {
   return (
-    <PageShell active="/recurring" title="Gelir ve düzenli ödemeler" eyebrow="Her ay tekrar eden kalemler">
+    <PageShell active="/recurring" title="Gelir ve düzenli ödemeler" eyebrow="Her ay ya da birkaç ayda bir tekrar eden kalemler">
       <Recurring searchParams={searchParams} />
     </PageShell>
   );
@@ -64,9 +64,10 @@ async function Recurring({ searchParams }: { searchParams: PageProps<"/recurring
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-sm font-semibold">{r.name}</span>
                   <span className="text-xs text-muted">
-                    {recurringKindLabel[r.kind]} · her ayın {dayOfMonth(r.day_of_month)}
+                    {recurringKindLabel[r.kind]} · {r.interval_months > 1 ? `${intervalLabel[r.interval_months].toLowerCase()}` : `her ayın ${dayOfMonth(r.day_of_month)}`}
                     {r.account_name ? ` · ${r.account_name}` : ""}
-                    {r.months_count ? ` · ${r.remaining} ay kaldı` : ""}
+                    {r.months_count ? ` · ${r.remaining} ${r.interval_months > 1 ? "kez" : "ay"} kaldı` : ""}
+                    {r.interval_months > 1 && r.kind !== "income" ? ` · aylık karşılığı ${money(monthlyEquivalent(r.amount, r.interval_months))}` : ""}
                     {r.next_due ? ` · sıradaki ${shortDate(r.next_due)}` : ""}
                   </span>
                 </span>
@@ -80,7 +81,7 @@ async function Recurring({ searchParams }: { searchParams: PageProps<"/recurring
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">Maaş, kira, aidat, telefon ya da elektrik gibi her ay tekrar eden kalemleri ekle.</p>
+          <p className="text-sm text-muted">Maaş, kira, aidat, telefon ya da elektrik gibi her ay tekrar eden kalemleri; kasko, MTV, emlak vergisi gibi yılda bir ya da birkaç kez ödenenleri ekle.</p>
         )}
       </section>
       <RecurringForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} cards={cards} accounts={accounts} />

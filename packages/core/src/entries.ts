@@ -119,9 +119,21 @@ export interface RecurringForm {
   dayOfMonth: string;
   monthsCount: string;
   accountId: string | null; // null: banka / nakit
+  /** kaç ayda bir: 1 aylık, 3, 6, 12 (yıllık) */
+  interval: RecurringInterval;
+  /** dönemsel kalemlerde ilk (ya da sıradaki) ödeme tarihi, GG.AA.YYYY; gün buradan alınır */
+  firstDue: string;
 }
+export type RecurringInterval = 1 | 2 | 3 | 4 | 6 | 12;
+export const recurringIntervals: RecurringInterval[] = [1, 3, 6, 12];
+export const intervalLabel: Record<RecurringInterval, string> = {
+  1: 'Her ay', 2: '2 ayda bir', 3: '3 ayda bir', 4: '4 ayda bir', 6: '6 ayda bir', 12: 'Yılda bir',
+};
+/** Dönemsel bir tutarın aylık karşılığı (biriktirme için) */
+export const monthlyEquivalent = (amount: number, interval: number) => Math.round((amount / Math.max(1, interval)) * 100) / 100;
+
 export const emptyRecurringForm = (kind: RecurringKind): RecurringForm => ({
-  kind, name: '', amount: '', dayOfMonth: '', monthsCount: '', accountId: null,
+  kind, name: '', amount: '', dayOfMonth: '', monthsCount: '', accountId: null, interval: 1, firstDue: '',
 });
 
 export interface RecurringInput {
@@ -131,6 +143,9 @@ export interface RecurringInput {
   dayOfMonth: number;
   monthsCount: number | null;
   accountId: string | null;
+  intervalMonths: RecurringInterval;
+  /** dönemsel kalemlerde ilk ödeme tarihi; aylıkta null (bugünden başlar) */
+  startDate: ISODate | null;
 }
 
 export function validateRecurring(f: RecurringForm): Result<RecurringInput, keyof RecurringForm> {
@@ -141,22 +156,36 @@ export function validateRecurring(f: RecurringForm): Result<RecurringInput, keyo
   if (amount == null || amount <= 0) {
     errors.amount = f.kind === 'variable_expense' ? 'Ortalama bir tutar yaz; gerçek faturalar girildikçe güncellenir.' : 'Tutarı rakamla yaz (ör. 22.000).';
   }
-  const dayOfMonth = parseDay(f.dayOfMonth);
-  if (dayOfMonth == null) errors.dayOfMonth = 'Ayın günü 1 ile 31 arasında olmalı.';
+  const periodic = f.interval > 1;
+  let dayOfMonth: number | null = null;
+  let startDate: ISODate | null = null;
+  if (periodic) {
+    startDate = parseDateTR(f.firstDue);
+    if (!startDate) errors.firstDue = 'İlk ödeme tarihini GG.AA.YYYY olarak yaz (ör. 15.03.2027).';
+    else dayOfMonth = Number(startDate.slice(8, 10));
+  } else {
+    dayOfMonth = parseDay(f.dayOfMonth);
+    if (dayOfMonth == null) errors.dayOfMonth = 'Ayın günü 1 ile 31 arasında olmalı.';
+  }
   let monthsCount: number | null = null;
   if (f.monthsCount.trim()) {
     const n = Number(f.monthsCount.trim());
-    if (!Number.isInteger(n) || n < 1 || n > 600) errors.monthsCount = 'Ay sayısı 1 ile 600 arasında olmalı; süresizse boş bırak.';
-    else monthsCount = n;
+    if (!Number.isInteger(n) || n < 1 || n > 600) {
+      errors.monthsCount = periodic ? 'Kaç kez ödeneceğini 1 ile 600 arasında yaz; süresizse boş bırak.' : 'Ay sayısı 1 ile 600 arasında olmalı; süresizse boş bırak.';
+    } else monthsCount = n;
   }
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { kind: f.kind, name, amount: amount!, dayOfMonth: dayOfMonth!, monthsCount, accountId: f.accountId } };
+  return {
+    ok: true,
+    value: { kind: f.kind, name, amount: amount!, dayOfMonth: dayOfMonth!, monthsCount, accountId: f.accountId, intervalMonths: f.interval, startDate },
+  };
 }
 
 export async function addRecurring(db: Db, budgetId: string, r: RecurringInput, startDate?: ISODate): Promise<string> {
   const { data, error } = await db.rpc('add_recurring', {
     p_budget: budgetId, p_kind: r.kind, p_name: r.name, p_amount: r.amount, p_day_of_month: r.dayOfMonth,
-    p_months_count: r.monthsCount, p_account: r.accountId, ...(startDate ? { p_start_date: startDate } : {}),
+    p_months_count: r.monthsCount, p_account: r.accountId, p_interval_months: r.intervalMonths,
+    ...((r.startDate ?? startDate) ? { p_start_date: r.startDate ?? startDate } : {}),
   });
   if (error) throw new Error(error.message);
   return data as string;
@@ -176,9 +205,11 @@ export interface RecurringRow {
   account_id: string | null;
   account_name: string | null;
   months_count: number | null;
+  start_date: ISODate;
   next_due: ISODate | null;
   next_amount: number | null;
   remaining: number;
+  interval_months: RecurringInterval;
 }
 
 export async function fetchRecurring(db: Db, budgetId: string, today: ISODate): Promise<RecurringRow[]> {
@@ -186,6 +217,7 @@ export async function fetchRecurring(db: Db, budgetId: string, today: ISODate): 
   if (error) throw new Error(error.message);
   return (data as RecurringRow[]).map((r) => ({
     ...r, amount: Number(r.amount), next_amount: r.next_amount == null ? null : Number(r.next_amount),
+    interval_months: (Number(r.interval_months) || 1) as RecurringInterval,
   }));
 }
 
@@ -194,7 +226,7 @@ export function entryErrorMessage(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/yetkin yok|row-level security/i.test(m)) return 'Bu bütçeye ekleme yetkin yok.';
   if (/fetch|network/i.test(m)) return 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.';
-  if (/gerekli|olmalı|ait değil/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
+  if (/gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
   return 'Kaydedilemedi. Biraz sonra tekrar dene.';
 }
 
@@ -536,12 +568,14 @@ export async function updateCard(db: Db, cardId: string, c: CardInput): Promise<
 export const recurringFormFrom = (r: RecurringRow): RecurringForm => ({
   kind: r.kind, name: r.name, amount: amountText(r.amount), dayOfMonth: String(r.day_of_month),
   monthsCount: r.months_count ? String(r.months_count) : '', accountId: r.account_id,
+  interval: r.interval_months ?? 1, firstDue: formatDateTR(r.next_due ?? r.start_date),
 });
 
 export async function updateRecurring(db: Db, itemId: string, r: RecurringInput): Promise<void> {
   const { error } = await db.rpc('update_recurring', {
     p_item: itemId, p_name: r.name, p_amount: r.amount, p_day_of_month: r.dayOfMonth,
-    p_months_count: r.monthsCount, p_account: r.accountId,
+    p_months_count: r.monthsCount, p_account: r.accountId, p_interval_months: r.intervalMonths,
+    p_start_date: r.startDate,
   });
   if (error) throw new Error(error.message);
 }

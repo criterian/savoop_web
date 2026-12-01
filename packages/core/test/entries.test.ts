@@ -92,3 +92,13 @@ test('form doldurma ve geri doğrulama aynı değeri verir', async () => {
   const bs = e.validateBudgetSettings({ name: ' Ev ', periodStartDay: '15' });
   assert.ok(bs.ok && bs.value.name === 'Ev' && bs.value.periodStartDay === 15);
 });
+
+test('validateRecurring: dönemsel kalemde gün ilk ödeme tarihinden alınır', () => {
+  const base = { ...emptyRecurringForm('fixed_expense'), name: 'Kasko', amount: '12.000', interval: 12 as const };
+  const bad = validateRecurring(base);
+  assert.ok(!bad.ok && bad.errors.firstDue && !bad.errors.dayOfMonth);
+  const good = validateRecurring({ ...base, firstDue: '15.03.2027', monthsCount: '3' });
+  assert.ok(good.ok && good.value.dayOfMonth === 15 && good.value.startDate === '2027-03-15' && good.value.intervalMonths === 12 && good.value.monthsCount === 3);
+  const monthly = validateRecurring({ ...emptyRecurringForm('fixed_expense'), name: 'Kira', amount: '20.000', dayOfMonth: '5' });
+  assert.ok(monthly.ok && monthly.value.startDate === null && monthly.value.intervalMonths === 1);
+});

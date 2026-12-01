@@ -380,6 +380,59 @@ select 'nakit akışı: bugünkü borç verme ve tahsilat akışta; akış bugü
 select 'borç/alacak: kalandan fazla tahsilat reddedilir' t,
        raises(format('select add_debt_payment(%L, 3500)', d.id)) ok from personal_debts d where d.person = 'Ahmet';
 
+-- ---- Faz 3: dönemsel kalemler ----
+select add_recurring(b.id, 'fixed_expense', 'Araç kaskosu', 12000, 15, current_date + 40, null, null, null, false, 12)
+  from budgets b where b.name = 'Nakit';
+select add_recurring(b.id, 'fixed_expense', 'Aidat (3 aylık)', 1500, 5, current_date, 4, null, null, false, 3)
+  from budgets b where b.name = 'Nakit';
+select 'dönemsel: yıllık araç kaskosu yılda bir, 15inde' t,
+       (select count(*) >= 2 and bool_and(extract(day from o.due_date) = 15)
+               and (array_agg(o.due_date order by o.due_date))[2] = ((array_agg(o.due_date order by o.due_date))[1] + interval '12 months')::date
+               and min(o.due_date) = (date_trunc('month', current_date + 40) + interval '14 days')::date
+          from recurring_occurrences o join recurring_items i on i.id = o.item_id where i.name = 'Araç kaskosu') ok;
+select 'dönemsel: 3 ayda bir, 4 kez' t,
+       (select count(*) = 4 and max(o.due_date) = (min(o.due_date) + interval '9 months')::date
+          from recurring_occurrences o join recurring_items i on i.id = o.item_id where i.name = 'Aidat (3 aylık)') ok;
+select update_recurring(i.id, 'Araç kaskosu', 12000, 15, null, null, 6) from recurring_items i where i.name = 'Araç kaskosu';
+select 'dönemsel: yıllıktan 6 aylığa geçince gelecek tekrarlar yeniden üretilir' t,
+       (select count(*) >= 3 and bool_and(o.due_date >= current_date)
+               and (array_agg(o.due_date order by o.due_date))[2] = ((array_agg(o.due_date order by o.due_date))[1] + interval '6 months')::date
+          from recurring_occurrences o join recurring_items i on i.id = o.item_id where i.name = 'Araç kaskosu') ok;
+select 'dönemsel: liste sıklığı döner, krediler gelir/ödeme listesinde yok' t,
+       exists (select 1 from budgets b, recurring_overview(b.id) r where b.name = 'Nakit' and r.name = 'Araç kaskosu' and r.interval_months = 6)
+   and not exists (select 1 from budgets b, recurring_overview(b.id) r where b.name = 'Nakit' and r.name = 'Taşıt') ok;
+
+-- ---- Faz 3: tek seferlik planlı gider / gelir ----
+select add_planned(b.id, 'expense', 'Kombi bakımı', 3000, current_date + 3) from budgets b where b.name = 'Nakit';
+select add_planned(b.id, 'expense', 'Diş tedavisi', 8000, current_date + 5, 'possible') from budgets b where b.name = 'Nakit';
+select add_planned(b.id, 'income', 'Prim', 10000, current_date + 6) from budgets b where b.name = 'Nakit';
+select 'planlı: beklenen gider nakit akışında ve yaklaşanlarda; "belki" nakit akışında yok' t,
+       exists (select 1 from cash_flow(b.id, current_date, 10) f where f.kind = 'planned_out' and f.title = 'Kombi bakımı' and f.amount = -3000)
+   and exists (select 1 from cash_flow(b.id, current_date, 10) f where f.kind = 'planned_in' and f.amount = 10000)
+   and not exists (select 1 from cash_flow(b.id, current_date, 10) f where f.title = 'Diş tedavisi')
+   and exists (select 1 from upcoming_payments(b.id) u where u.kind = 'planned' and u.title = 'Kombi bakımı' and u.amount = 3000) ok
+  from budgets b where b.name = 'Nakit';
+select 'planlı: projeksiyonda beklenenler net''e dahil, "belki" ayrı' t,
+       (select sum(p.planned_expense) = 3000 and sum(p.planned_income) = 10000 and sum(p.possible_net) = -8000
+               and bool_and(p.net = p.income + p.planned_income - p.fixed - p.variable - p.installments - p.estimated_spending - p.planned_expense)
+          from budget_projection(b.id, 3) p) ok
+  from budgets b where b.name = 'Nakit';
+select complete_planned(p.id, 3200, current_date) from planned_items p where p.name = 'Kombi bakımı';
+select 'planlı: gerçekleşince işlem oluşur, akıştan düşer, projeksiyonda gerçek tutar' t,
+       exists (select 1 from transactions t join planned_items p on p.transaction_id = t.id
+                where p.name = 'Kombi bakımı' and t.amount = 3200 and t.kind = 'expense')
+   and not exists (select 1 from cash_flow(b.id, current_date + 1, 10) f where f.kind = 'planned_out')
+   and (select sum(p.planned_expense) = 3200 from budget_projection(b.id, 3) p) ok
+  from budgets b where b.name = 'Nakit';
+select reopen_planned(p.id) from planned_items p where p.name = 'Kombi bakımı';
+select 'planlı: geri alınca işlem silinir, kalem yeniden planlı' t,
+       (select p.transaction_id is null from planned_items p where p.name = 'Kombi bakımı')
+   and not exists (select 1 from transactions t where t.description = 'Kombi bakımı') ok;
+select 'planlı: gelir kredi kartına yazılamaz, sıfır tutar reddedilir' t,
+       raises(format('select add_planned(%L, ''income'', ''X'', 100, current_date, ''expected'', %L)', b.id, cc.account_id))
+   and raises(format('select add_planned(%L, ''expense'', ''X'', 0, current_date)', b.id)) ok
+  from credit_cards cc join budgets b on b.id = cc.budget_id limit 1;
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,
        raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;

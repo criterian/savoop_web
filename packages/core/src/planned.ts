@@ -1,0 +1,130 @@
+/**
+ * Tek seferlik planlı gider / gelir: muhtemel harcamalar ve düzensiz gelirler.
+ * "Bekleniyor" olanlar projeksiyona ve nakit akışına girer; "belki" olanlar ayrı senaryo olarak gösterilir.
+ */
+import type { ISODate } from './dates.ts';
+import { formatDateTR, parseAmount, parseDateTR, type FieldErrors } from './entries.ts';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
+type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors: FieldErrors<K> };
+
+export type PlannedKind = 'expense' | 'income';
+export type PlannedCertainty = 'expected' | 'possible';
+
+export const plannedKindLabel: Record<PlannedKind, string> = { expense: 'Gider', income: 'Gelir' };
+export const certaintyLabel: Record<PlannedCertainty, string> = { expected: 'Bekleniyor', possible: 'Belki' };
+
+export interface PlannedRow {
+  id: string;
+  kind: PlannedKind;
+  name: string;
+  amount: number;
+  due_date: ISODate;
+  certainty: PlannedCertainty;
+  account_id: string | null;
+  account_name: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  note: string | null;
+  transaction_id: string | null;
+  done_amount: number | null;
+  done_on: ISODate | null;
+}
+
+export async function fetchPlanned(db: Db, budgetId: string, today: ISODate): Promise<PlannedRow[]> {
+  const { data, error } = await db.rpc('planned_overview', { p_budget: budgetId, p_today: today });
+  if (error) throw new Error(error.message);
+  return (data as PlannedRow[]).map((r) => ({
+    ...r, amount: Number(r.amount), done_amount: r.done_amount == null ? null : Number(r.done_amount),
+  }));
+}
+
+/** Henüz gerçekleşmemiş kalemlerin toplamları (önümüzdeki günler için) */
+export function plannedTotals(rows: PlannedRow[]) {
+  const t = { expectedExpense: 0, expectedIncome: 0, possibleExpense: 0, possibleIncome: 0 };
+  for (const r of rows) {
+    if (r.transaction_id) continue;
+    if (r.certainty === 'expected') r.kind === 'expense' ? (t.expectedExpense += r.amount) : (t.expectedIncome += r.amount);
+    else r.kind === 'expense' ? (t.possibleExpense += r.amount) : (t.possibleIncome += r.amount);
+  }
+  return t;
+}
+
+export interface PlannedForm {
+  kind: PlannedKind;
+  name: string;
+  amount: string;
+  dueDate: string; // GG.AA.YYYY
+  certainty: PlannedCertainty;
+  accountId: string | null; // null: varsayılan hesap
+  note: string;
+}
+
+export const emptyPlannedForm = (kind: PlannedKind = 'expense'): PlannedForm => ({
+  kind, name: '', amount: '', dueDate: '', certainty: 'expected', accountId: null, note: '',
+});
+
+export const plannedFormFrom = (r: PlannedRow): PlannedForm => ({
+  kind: r.kind, name: r.name, amount: String(r.amount).replace('.', ','), dueDate: formatDateTR(r.due_date),
+  certainty: r.certainty, accountId: r.account_id, note: r.note ?? '',
+});
+
+export interface PlannedInput {
+  kind: PlannedKind;
+  name: string;
+  amount: number;
+  dueDate: ISODate;
+  certainty: PlannedCertainty;
+  accountId: string | null;
+  note: string | null;
+}
+
+export function validatePlanned(f: PlannedForm): Result<PlannedInput, keyof PlannedForm> {
+  const errors: FieldErrors<keyof PlannedForm> = {};
+  const name = f.name.trim();
+  if (!name) errors.name = f.kind === 'income' ? 'Bir ad ver (ör. Prim, Serbest iş).' : 'Bir ad ver (ör. Kombi bakımı, Tatil).';
+  const amount = parseAmount(f.amount);
+  if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz; emin değilsen tahmini yaz.';
+  const dueDate = parseDateTR(f.dueDate);
+  if (!dueDate) errors.dueDate = 'Tarihi GG.AA.YYYY biçiminde yaz; tam günü bilmiyorsan ayın bir gününü seç.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { kind: f.kind, name, amount: amount!, dueDate: dueDate!, certainty: f.certainty, accountId: f.accountId, note: f.note.trim() || null },
+  };
+}
+
+export async function addPlanned(db: Db, budgetId: string, p: PlannedInput): Promise<string> {
+  const { data, error } = await db.rpc('add_planned', {
+    p_budget: budgetId, p_kind: p.kind, p_name: p.name, p_amount: p.amount, p_due: p.dueDate,
+    p_certainty: p.certainty, p_account: p.accountId, p_note: p.note,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+export async function updatePlanned(db: Db, id: string, p: PlannedInput): Promise<void> {
+  const { error } = await db.rpc('update_planned', {
+    p_item: id, p_name: p.name, p_amount: p.amount, p_due: p.dueDate,
+    p_certainty: p.certainty, p_account: p.accountId, p_note: p.note,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Gerçekleşti: gerçek tutar ve tarihle işlem oluşturur */
+export async function completePlanned(db: Db, id: string, amount: number, on: ISODate, accountId?: string | null): Promise<void> {
+  const { error } = await db.rpc('complete_planned', { p_item: id, p_amount: amount, p_on: on, p_account: accountId ?? null });
+  if (error) throw new Error(error.message);
+}
+
+/** Gerçekleşti işaretini geri alır (oluşan işlem silinir) */
+export async function reopenPlanned(db: Db, id: string): Promise<void> {
+  const { error } = await db.rpc('reopen_planned', { p_item: id });
+  if (error) throw new Error(error.message);
+}
+
+export async function deletePlanned(db: Db, id: string): Promise<void> {
+  const { error } = await db.from('planned_items').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}

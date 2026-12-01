@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  accountChoices, addRecurring, emptyRecurringForm, entryErrorMessage, recurringFormFrom, recurringKindLabel, updateRecurring, validateRecurring,
+  accountChoices, addRecurring, emptyRecurringForm, entryErrorMessage, intervalLabel, monthlyEquivalent, parseAmount, recurringFormFrom, recurringIntervals, recurringKindLabel, updateRecurring, validateRecurring,
   type AccountRow, type CardSummary, type RecurringForm as Form, type RecurringKind, type RecurringRow,
 } from "@savoop/core";
 import Link from "next/link";
@@ -30,7 +30,8 @@ export function RecurringForm({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const t = copy[form.kind];
-  const bind = (k: "name" | "amount" | "dayOfMonth" | "monthsCount") => ({
+  const periodic = form.interval > 1;
+  const bind = (k: "name" | "amount" | "dayOfMonth" | "monthsCount" | "firstDue") => ({
     name: `rec-${k}`,
     value: form[k],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
@@ -86,13 +87,41 @@ export function RecurringForm({
           ))}
         </div>
       </fieldset>
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-semibold">Sıklık</legend>
+        <div className="flex flex-wrap gap-2">
+          {recurringIntervals.map((iv) => (
+            <label
+              key={iv}
+              className={`flex min-h-10 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold has-focus-visible:ring-2 has-focus-visible:ring-primary ${
+                form.interval === iv ? "border-primary bg-primary-soft text-primary-strong" : "border-line"
+              }`}
+            >
+              <input type="radio" name="rec-interval" value={iv} checked={form.interval === iv} className="sr-only"
+                onChange={() => setForm((f) => ({ ...f, interval: iv }))} />
+              {intervalLabel[iv]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Ad" placeholder={t.name} {...bind("name")} />
-        <Field label={t.amount} placeholder="ör. 22.000" inputMode="decimal" hint={t.hint} {...bind("amount")} />
-        <Field label={t.day} placeholder="1–31" inputMode="numeric" maxLength={2} {...bind("dayOfMonth")} />
+        <Field label="Ad" placeholder={periodic ? "ör. Kasko, MTV, emlak vergisi" : t.name} {...bind("name")} />
         <Field
-          label="Kaç ay sürecek? (isteğe bağlı)" placeholder="Süresizse boş bırak" inputMode="numeric" maxLength={3}
-          hint={form.kind === "fixed_expense" ? "Sözleşmeli hat ya da kredi gibi süreli ödemeler için." : undefined}
+          label={periodic ? "Her seferinde tutar (₺)" : t.amount} placeholder="ör. 22.000" inputMode="decimal"
+          hint={periodic && parseAmount(form.amount)
+            ? `Aylık karşılığı ${monthlyEquivalent(parseAmount(form.amount)!, form.interval).toLocaleString("tr-TR")} ₺; her ay bu kadar kenara koyarsan ödeme ayında sıkışmazsın.`
+            : t.hint}
+          {...bind("amount")}
+        />
+        {periodic ? (
+          <Field label={editing ? "Sıradaki ödeme tarihi" : "İlk ödeme tarihi"} placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10}
+            hint="Gün ve ay buradan alınır; sonraki ödemeler aynı günde tekrarlanır." {...bind("firstDue")} />
+        ) : (
+          <Field label={t.day} placeholder="1–31" inputMode="numeric" maxLength={2} {...bind("dayOfMonth")} />
+        )}
+        <Field
+          label={periodic ? "Kaç kez ödenecek? (isteğe bağlı)" : "Kaç ay sürecek? (isteğe bağlı)"} placeholder="Süresizse boş bırak" inputMode="numeric" maxLength={3}
+          hint={form.kind === "fixed_expense" && !periodic ? "Sözleşmeli hat ya da kredi gibi süreli ödemeler için." : undefined}
           {...bind("monthsCount")}
         />
         {(() => {

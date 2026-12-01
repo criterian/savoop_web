@@ -24,12 +24,17 @@ export interface ProjectionRow {
   variable: number;
   installments: number;
   estimated_spending: number;
+  /** beklenen tek seferlik gelir/gider dahil */
   net: number;
+  planned_income: number;
+  planned_expense: number;
+  /** "belki" işaretli kalemlerin net etkisi; net'e dahil değil */
+  possible_net: number;
 }
 
 export interface UpcomingRow {
   due_date: ISODate;
-  kind: 'card_due' | 'card_statement' | 'fixed_expense' | 'variable_expense';
+  kind: 'card_due' | 'card_statement' | 'fixed_expense' | 'variable_expense' | 'debt_in' | 'debt_out' | 'planned';
   title: string;
   account_name: string | null;
   amount: number | null;
@@ -88,6 +93,7 @@ export async function fetchProjection(db: Db, budgetId: string, periods: number,
     ...r,
     income: num(r.income), fixed: num(r.fixed), variable: num(r.variable),
     installments: num(r.installments), estimated_spending: num(r.estimated_spending), net: num(r.net),
+    planned_income: num(r.planned_income), planned_expense: num(r.planned_expense), possible_net: num(r.possible_net),
   }));
 }
 
