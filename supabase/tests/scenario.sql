@@ -497,6 +497,50 @@ select 'net varlık: kesilmemiş ekstrelerdeki gelecek düzenli ödemeler kart b
   from budgets b where exists (select 1 from recurring_items i join credit_cards c on c.account_id = i.account_id where i.budget_id = b.id)
  limit 1;
 
+-- ---- otomatik kurlar (ağ yok: örnek yanıtlar elle işlenir) ----
+reset role;
+select 'kurlar: TCMB XML ayrıştırılır, birimli kur (JPY 100) bölünür, boş kur atlanır' t,
+       (select count(*) = 2 and bool_and(rate_date = '2026-11-30')
+               and max(price) filter (where code = 'USD') = 50.7195
+               and max(price) filter (where code = 'JPY') = 0.316863
+               and max(name) filter (where code = 'USD') = 'Amerikan doları'
+          from parse_tcmb('<?xml version="1.0" encoding="UTF-8"?><Tarih_Date Tarih="30.11.2026" Date="11/30/2026">'
+            || '<Currency Kod="USD" CurrencyCode="USD"><Unit>1</Unit><Isim>ABD DOLARI</Isim><ForexBuying>50.7195</ForexBuying></Currency>'
+            || '<Currency Kod="JPY" CurrencyCode="JPY"><Unit>100</Unit><Isim>JAPON YENİ</Isim><ForexBuying>31.6863</ForexBuying></Currency>'
+            || '<Currency Kod="XDR" CurrencyCode="XDR"><Unit>1</Unit><Isim>ÖZEL ÇEKME HAKKI</Isim><ForexBuying></ForexBuying></Currency>'
+            || '</Tarih_Date>')) ok;
+select 'kurlar: piyasa altın JSON ayrıştırılır, alış yoksa satış kullanılır' t,
+       (select count(*) = 2 and max(price) filter (where code = 'GRAM') = 5968.68
+               and max(price) filter (where code = 'CEYREK') = 10036 and bool_and(rate_date = '2026-12-01')
+          from parse_truncgil('{"Update_Date":"2026-12-01 13:44:01","GRA":{"Buying":5968.68,"Selling":5969.55},'
+            || '"CEYREKALTIN":{"Buying":0,"Selling":10036},"USD":{"Buying":50.8,"Type":"Currency"}}')) ok;
+insert into net._http_response (id, status_code, content) values
+  (-101, 200, '<?xml version="1.0" encoding="UTF-8"?><Tarih_Date Tarih="30.11.2026"><Currency CurrencyCode="USD"><Unit>1</Unit><ForexBuying>51.5</ForexBuying></Currency></Tarih_Date>'),
+  (-102, 200, '{"Update_Date":"2026-12-01 13:44:01","GRA":{"Buying":6000,"Selling":6001}}'),
+  (-103, 500, 'hata');
+insert into rate_fetches (request_id, source) values (-101, 'tcmb'), (-102, 'truncgil'), (-103, 'goldapi');
+set role authenticated;
+select save_holding(b.id, 'fx', 'Dolar (otomatik)', 'USD', 10, null, current_date, null, null, null, 'USD')
+  from budgets b where b.name = 'Nakit';
+select save_holding(b.id, 'gold', 'Gram altın (otomatik)', 'gram', 2, null, current_date, null, null, null, 'GRAM')
+  from budgets b where b.name = 'Nakit';
+reset role;
+select apply_market_rates();
+select 'kurlar: yanıtlar işlenir, otomatik fiyatlı varlıklar güncellenir, hatalı yanıt atlanır' t,
+       (select unit_price = 51.5 and price_on = '2026-11-30' from holdings where name = 'Dolar (otomatik)')
+   and (select unit_price = 6000 from holdings where name = 'Gram altın (otomatik)')
+   and (select unit_price = 42 from holdings where name = 'Dolar')
+   and (select count(*) = 3 and count(*) filter (where ok) = 2 from rate_fetches where request_id < 0) ok;
+set role authenticated;
+select set_holding_price(h.id, 55) from holdings h where h.name = 'Dolar (otomatik)';
+select 'kurlar: elle fiyat girilince otomatik güncelleme kapanır' t,
+       (select price_code is null and unit_price = 55 from holdings where name = 'Dolar (otomatik)') ok;
+select 'kurlar: alınmamış kura bağlanamaz; kurlar herkese okunur, yazılamaz' t,
+       raises(format('select save_holding(%L, ''fx'', ''X'', ''XYZ'', 1, null, current_date, null, null, null, ''XYZ'')', b.id))
+   and exists (select 1 from market_rates where code = 'USD')
+   and raises('insert into market_rates (code, name, kind, unit, price, source, rate_date) values (''Z'', ''Z'', ''fx'', ''Z'', 1, ''x'', current_date)') ok
+  from budgets b where b.name = 'Nakit';
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,
        raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;

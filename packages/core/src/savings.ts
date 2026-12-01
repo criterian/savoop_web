@@ -160,6 +160,32 @@ export interface HoldingRow {
   price_on: ISODate;
   cost_total: number | null;
   note: string | null;
+  /** bağlı olduğu kur (null: fiyat elle girilir) */
+  price_code: string | null;
+}
+
+/** Otomatik çekilen kur: döviz TCMB'den, altın piyasa fiyatlarından */
+export interface MarketRate {
+  code: string;
+  name: string;
+  kind: 'fx' | 'gold';
+  unit: string;
+  price: number;
+  source: string;
+  rate_date: ISODate;
+  fetched_at: string;
+}
+
+/** Sık kullanılanlar önce */
+const rateOrder = ['USD', 'EUR', 'GBP', 'CHF', 'GRAM', 'CEYREK', 'YARIM', 'TAM', 'CUMHURIYET', 'AYAR22', 'HAS', 'ATA', 'RESAT', 'GUMUS', 'ONS'];
+
+export async function fetchMarketRates(db: Db): Promise<MarketRate[]> {
+  const { data, error } = await db.from('market_rates').select('*');
+  if (error) throw new Error(error.message);
+  const rank = (c: string) => (rateOrder.includes(c) ? rateOrder.indexOf(c) : 100);
+  return (data as MarketRate[])
+    .map((r) => ({ ...r, price: num(r.price) }))
+    .sort((a, b) => rank(a.code) - rank(b.code) || a.name.localeCompare(b.name, 'tr'));
 }
 
 export const holdingValue = (h: Pick<HoldingRow, 'quantity' | 'unit_price'>) => round2(h.quantity * h.unit_price);
@@ -171,6 +197,7 @@ export async function fetchHoldings(db: Db, budgetId: string): Promise<HoldingRo
   if (error) throw new Error(error.message);
   return (data as HoldingRow[]).map((h) => ({
     ...h, quantity: num(h.quantity), unit_price: num(h.unit_price), cost_total: h.cost_total == null ? null : num(h.cost_total),
+    price_code: h.price_code ?? null,
   }));
 }
 
@@ -182,15 +209,22 @@ export interface HoldingForm {
   unitPrice: string;
   costTotal: string;
   note: string;
+  /** seçilen otomatik kur (null: elle fiyat) */
+  priceCode: string | null;
 }
 
 export const emptyHoldingForm = (kind: HoldingKind = 'fx'): HoldingForm => ({
   kind, name: holdingDefaults[kind].name, unit: holdingDefaults[kind].unit, quantity: '', unitPrice: '', costTotal: '', note: '',
+  priceCode: kind === 'fx' ? 'USD' : kind === 'gold' ? 'GRAM' : null,
 });
+
+/** Kur seçilince ad, birim ve fiyat kurdan dolar */
+export const applyRate = (f: HoldingForm, r: MarketRate | null): HoldingForm =>
+  r ? { ...f, priceCode: r.code, name: r.name, unit: r.unit, unitPrice: decimalText(r.price) } : { ...f, priceCode: null };
 
 export const holdingFormFrom = (h: HoldingRow): HoldingForm => ({
   kind: h.kind, name: h.name, unit: h.unit, quantity: decimalText(h.quantity), unitPrice: decimalText(h.unit_price),
-  costTotal: h.cost_total == null ? '' : decimalText(h.cost_total), note: h.note ?? '',
+  costTotal: h.cost_total == null ? '' : decimalText(h.cost_total), note: h.note ?? '', priceCode: h.price_code,
 });
 
 export interface HoldingInput {
@@ -201,6 +235,7 @@ export interface HoldingInput {
   unitPrice: number;
   costTotal: number | null;
   note: string | null;
+  priceCode: string | null;
 }
 
 export function validateHolding(f: HoldingForm): Result<HoldingInput, keyof HoldingForm> {
@@ -209,7 +244,7 @@ export function validateHolding(f: HoldingForm): Result<HoldingInput, keyof Hold
   if (!name) errors.name = 'Bir ad ver (ör. Dolar, Gram altın, THYAO).';
   const quantity = parseDecimal(f.quantity);
   if (quantity == null) errors.quantity = 'Miktarı rakamla yaz (ör. 100 ya da 12,5).';
-  const unitPrice = parseDecimal(f.unitPrice);
+  const unitPrice = f.priceCode ? (parseDecimal(f.unitPrice) ?? 0) : parseDecimal(f.unitPrice);
   if (unitPrice == null) errors.unitPrice = '1 birimin bugünkü TL karşılığını yaz.';
   let costTotal: number | null = null;
   if (f.costTotal.trim()) {
@@ -219,20 +254,20 @@ export function validateHolding(f: HoldingForm): Result<HoldingInput, keyof Hold
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    value: { kind: f.kind, name, unit: f.unit.trim() || 'adet', quantity: quantity!, unitPrice: unitPrice!, costTotal, note: f.note.trim() || null },
+    value: { kind: f.kind, name, unit: f.unit.trim() || 'adet', quantity: quantity!, unitPrice: unitPrice!, costTotal, note: f.note.trim() || null, priceCode: f.priceCode },
   };
 }
 
 export async function saveHolding(db: Db, budgetId: string, h: HoldingInput, id?: string | null, priceOn?: ISODate): Promise<string> {
   const { data, error } = await db.rpc('save_holding', {
     p_budget: budgetId, p_kind: h.kind, p_name: h.name, p_unit: h.unit, p_quantity: h.quantity, p_unit_price: h.unitPrice,
-    ...(priceOn ? { p_price_on: priceOn } : {}), p_cost_total: h.costTotal, p_note: h.note, p_holding: id ?? null,
+    ...(priceOn ? { p_price_on: priceOn } : {}), p_cost_total: h.costTotal, p_note: h.note, p_holding: id ?? null, p_price_code: h.priceCode,
   });
   if (error) throw new Error(error.message);
   return data as string;
 }
 
-/** Fiyatı günceller; döviz ve altında aynı birimdeki tüm kayıtlar birlikte güncellenir */
+/** Fiyatı elle günceller (otomatik güncelleme kapanır); döviz ve altında aynı birimdeki elle fiyatlı kayıtlar birlikte güncellenir */
 export async function setHoldingPrice(db: Db, id: string, unitPrice: number, on?: ISODate): Promise<void> {
   const { error } = await db.rpc('set_holding_price', { p_holding: id, p_unit_price: unitPrice, ...(on ? { p_price_on: on } : {}) });
   if (error) throw new Error(error.message);

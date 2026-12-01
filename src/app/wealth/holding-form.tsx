@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  deleteHolding, emptyHoldingForm, entryErrorMessage, holdingDefaults, holdingFormFrom, holdingKindLabel, holdingKinds, saveHolding,
-  validateHolding, type HoldingForm as Form, type HoldingKind, type HoldingRow,
+  applyRate, deleteHolding, emptyHoldingForm, entryErrorMessage, holdingFormFrom, holdingKindLabel, holdingKinds, saveHolding,
+  validateHolding, type HoldingForm as Form, type HoldingKind, type HoldingRow, type MarketRate,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,11 +10,19 @@ import { useState, type FormEvent } from "react";
 
 import { Button, Field, Notice } from "@/components/form";
 import { Pills } from "@/components/pills";
+import { shortDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 
-export function HoldingForm({ budgetId, editing }: { budgetId: string; editing?: HoldingRow | null }) {
+export function HoldingForm({ budgetId, editing, rates }: { budgetId: string; editing?: HoldingRow | null; rates: MarketRate[] }) {
   const router = useRouter();
-  const [form, setForm] = useState<Form>(() => (editing ? holdingFormFrom(editing) : emptyHoldingForm()));
+  const byCode = (code: string | null) => rates.find((r) => r.code === code) ?? null;
+  const fresh = (kind: HoldingKind) => {
+    const f = emptyHoldingForm(kind);
+    return applyRate(f, byCode(f.priceCode));
+  };
+  const [form, setForm] = useState<Form>(() => (editing ? holdingFormFrom(editing) : fresh("fx")));
+  const kindRates = rates.filter((r) => r.kind === form.kind);
+  const rate = byCode(form.priceCode);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
@@ -30,7 +38,7 @@ export function HoldingForm({ budgetId, editing }: { budgetId: string; editing?:
       await fn();
       if (editing) router.push("/wealth");
       else {
-        setForm(emptyHoldingForm(form.kind));
+        setForm(fresh(form.kind));
         setMsg({ text: done, tone: "info" });
       }
       router.refresh();
@@ -54,12 +62,27 @@ export function HoldingForm({ budgetId, editing }: { budgetId: string; editing?:
       <h2 className="text-sm font-semibold">{editing ? `${editing.name} · düzenle` : "Döviz, altın ya da yatırım ekle"}</h2>
       <Pills<HoldingKind> legend="Tür" name="hold-kind" value={form.kind}
         options={holdingKinds.map((k) => ({ value: k, label: holdingKindLabel[k] }))}
-        onChange={(kind) => setForm((f) => ({ ...f, kind, ...(editing ? {} : holdingDefaults[kind]) }))} />
+        onChange={(kind) => setForm((f) => (editing ? { ...f, kind } : fresh(kind)))} />
+      {kindRates.length ? (
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-semibold">Fiyat</span>
+          <select name="hold-rate" value={form.priceCode ?? ""} onChange={(e) => setForm((f) => applyRate(f, byCode(e.target.value || null)))}
+            className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
+            {kindRates.map((r) => <option key={r.code} value={r.code}>{r.name} · otomatik ({r.price.toLocaleString("tr-TR")} ₺)</option>)}
+            <option value="">Fiyatı elle gireceğim</option>
+          </select>
+          <span className="text-xs text-muted">
+            {rate
+              ? `${rate.source === "TCMB" ? "TCMB döviz alış kuru" : rate.source === "Piyasa" ? "Piyasa alış fiyatı" : rate.source} · ${shortDate(rate.rate_date)}. Saatte bir güncellenir.`
+              : "Fiyat otomatik güncellenmez; değiştikçe kendin girersin."}
+          </span>
+        </label>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Ad" placeholder="ör. Dolar, Çeyrek altın, THYAO" {...bind("name")} />
         <Field label="Birim" placeholder="ör. USD, gram, adet" {...bind("unit")} />
         <Field label="Miktar" placeholder="ör. 100" inputMode="decimal" {...bind("quantity")} />
-        <Field label="1 birimin fiyatı (₺)" placeholder="ör. 42,35" inputMode="decimal" hint="Bugünkü kur ya da satış fiyatı." {...bind("unitPrice")} />
+        {rate ? null : <Field label="1 birimin fiyatı (₺)" placeholder="ör. 42,35" inputMode="decimal" hint="Bugünkü kur ya da satış fiyatı." {...bind("unitPrice")} />}
         <Field label="Toplam maliyet (₺, isteğe bağlı)" placeholder="Kâr / zarar için" inputMode="decimal" {...bind("costTotal")} />
         <Field label="Not (isteğe bağlı)" placeholder="ör. Kasada, banka hesabında" {...bind("note")} />
       </div>

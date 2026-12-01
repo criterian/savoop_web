@@ -1,5 +1,5 @@
 import {
-  fetchAccounts, fetchDeposits, fetchGoals, fetchHoldings, fetchNetWorth, goalProgress, holdingGain, holdingKindLabel, holdingValue,
+  fetchAccounts, fetchDeposits, fetchGoals, fetchHoldings, fetchMarketRates, fetchNetWorth, goalProgress, holdingGain, holdingKindLabel, holdingValue,
   netWorthLabel,
 } from "@savoop/core";
 import type { Metadata } from "next";
@@ -33,10 +33,11 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/wealth">["se
   const { edit } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
-  const [nw, deposits, holdings, goals, accounts] = await Promise.all([
+  const [nw, deposits, holdings, goals, accounts, rates] = await Promise.all([
     fetchNetWorth(supabase, budget.id, today), fetchDeposits(supabase, budget.id, today), fetchHoldings(supabase, budget.id),
-    fetchGoals(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today),
+    fetchGoals(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today), fetchMarketRates(supabase),
   ]);
+  const ticker = rates.filter((r) => ["USD", "EUR", "GBP", "GRAM", "CEYREK"].includes(r.code));
   const [editKind, editId] = typeof edit === "string" ? edit.split(":") : [];
   const editingDeposit = editKind === "deposit" ? deposits.find((d) => d.id === editId) ?? null : null;
   const editingHolding = editKind === "holding" ? holdings.find((h) => h.id === editId) ?? null : null;
@@ -97,6 +98,11 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/wealth">["se
           <h2 className="text-sm font-semibold">Döviz, altın ve yatırımlar</h2>
           {holdings.length ? <span className="text-sm font-semibold tabular-nums">{money(holdingsTotal)}</span> : null}
         </div>
+        {ticker.length ? (
+          <p className="text-xs text-muted tabular-nums">
+            {ticker.map((r) => `${r.code === "GRAM" ? "Gram altın" : r.code === "CEYREK" ? "Çeyrek" : r.code} ${r.price.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺`).join(" · ")}
+          </p>
+        ) : null}
         {holdings.length ? (
           <ul className="flex flex-col divide-y divide-line">
             {holdings.map((h) => {
@@ -106,22 +112,22 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/wealth">["se
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="text-sm font-semibold">{h.name}</span>
                     <span className="text-xs text-muted">
-                      {holdingKindLabel[h.kind]} · {h.quantity.toLocaleString("tr-TR")} {h.unit} × {h.unit_price.toLocaleString("tr-TR")} ₺ · fiyat {shortDate(h.price_on)}
+                      {holdingKindLabel[h.kind]} · {h.quantity.toLocaleString("tr-TR")} {h.unit} × {h.unit_price.toLocaleString("tr-TR")} ₺ · {h.price_code ? "otomatik" : "elle"}, {shortDate(h.price_on)}
                       {gain != null ? <span className={gain < 0 ? "text-accent-text" : "text-primary"}> · {gain >= 0 ? "+" : ""}{money(gain)}</span> : null}
                     </span>
                   </span>
                   <span className="text-sm font-semibold tabular-nums">{money(holdingValue(h))}</span>
-                  <HoldingPrice holding={h} />
+                  {h.price_code ? null : <HoldingPrice holding={h} />}
                   <Link href={`?edit=holding:${h.id}#varlik`} className={editLink}>Düzenle</Link>
                 </li>
               );
             })}
           </ul>
         ) : (
-          <p className="text-sm text-muted">Elindeki dövizi, altını, hisse ya da fonu ekle; fiyatı güncelledikçe TL karşılığı ve net varlığın yenilenir.</p>
+          <p className="text-sm text-muted">Elindeki dövizi, altını, hisse ya da fonu ekle. Döviz ve altının fiyatı saatte bir otomatik güncellenir; hisse ve fonda fiyatı sen girersin.</p>
         )}
       </section>
-      <HoldingForm key={editingHolding?.id ?? "new-holding"} budgetId={budget.id} editing={editingHolding} />
+      <HoldingForm key={editingHolding?.id ?? "new-holding"} budgetId={budget.id} editing={editingHolding} rates={rates} />
 
       <section className={card}>
         <h2 className="text-sm font-semibold">Birikim hedefleri</h2>

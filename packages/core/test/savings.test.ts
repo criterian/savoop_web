@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { LoanRow } from '../src/loans.ts';
 import {
-  depositInterest, emptyDepositForm, emptyGoalForm, emptyHoldingForm, holdingGain, holdingValue, netWorthFrom, parseDecimal,
+  applyRate, depositInterest, emptyDepositForm, emptyGoalForm, emptyHoldingForm, holdingGain, holdingValue, netWorthFrom, parseDecimal,
   validateDeposit, validateGoal, validateHolding, type HoldingRow,
 } from '../src/savings.ts';
 
@@ -49,4 +49,14 @@ test('netWorthFrom: krediler ve KMH borç tarafında', () => {
   assert.equal(nw.assets, 19300);
   assert.equal(nw.liabilities, -8400);
   assert.equal(nw.total, 10900);
+});
+
+test('otomatik kur: seçilince ad, birim, fiyat dolar; fiyat zorunlu değil', () => {
+  const f = applyRate(emptyHoldingForm('gold'), { code: 'CEYREK', name: 'Çeyrek altın', kind: 'gold', unit: 'adet', price: 9876, source: 'Piyasa', rate_date: '2026-12-01', fetched_at: '' });
+  assert.equal(f.priceCode, 'CEYREK');
+  assert.equal(f.unit, 'adet');
+  const r = validateHolding({ ...f, quantity: '3', unitPrice: '' });
+  assert.ok(r.ok && r.value.priceCode === 'CEYREK' && r.value.quantity === 3);
+  const manual = validateHolding({ ...applyRate(f, null), quantity: '3', unitPrice: '' });
+  assert.ok(!manual.ok && manual.errors.unitPrice);
 });
