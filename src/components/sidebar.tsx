@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Logo } from "@/components/logo";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const nav = [
   { label: "Özet", href: "/" },
@@ -45,7 +46,8 @@ export function Sidebar({ active }: { active: string }) {
           ),
         )}
       </nav>
-      <div className="mt-auto hidden md:block">
+      <div className="mt-auto hidden flex-col gap-3 md:flex">
+        <ThemeToggle compact />
         <SignOutButton />
       </div>
     </aside>

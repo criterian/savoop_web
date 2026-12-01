@@ -91,7 +91,7 @@ export function RatesCard({ rates, all }: { rates: WatchedRate[]; all: MarketRat
             </fieldset>
           ))}
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" disabled={busy} onClick={save} className="min-h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-white disabled:opacity-60">Kaydet</button>
+            <button type="button" disabled={busy} onClick={save} className="min-h-10 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:opacity-60">Kaydet</button>
             <span className="text-xs text-muted">{codes.length}/12 seçili · seçtiğin sırayla gösterilir.</span>
           </div>
           {error ? <p role="alert" className="text-sm text-accent-text">{error}</p> : null}

@@ -42,7 +42,7 @@ export function OccurrenceActions({ o }: { o: OccurrenceRow }) {
           placeholder={o.expected_amount != null ? `~${money(o.expected_amount)}` : "Tutar"}
           className="min-h-9 w-28 rounded-lg border border-line bg-surface px-2 text-right text-sm tabular-nums outline-none focus:ring-2 focus:ring-primary"
         />
-        <button type="button" disabled={busy} className={`${btn} bg-primary-soft text-primary-strong hover:bg-primary hover:text-white`}
+        <button type="button" disabled={busy} className={`${btn} bg-primary-soft text-primary-strong hover:bg-primary hover:text-on-primary`}
           onClick={() => {
             const v = parseAmount(amount);
             if (v == null) return setError("Tutarı rakamla yaz.");

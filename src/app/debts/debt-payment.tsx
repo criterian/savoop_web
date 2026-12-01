@@ -19,7 +19,7 @@ export function DebtPayment({ debt, accounts, today }: { debt: DebtRow; accounts
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-white">
+      <button type="button" onClick={() => setOpen(true)} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
         {lent ? "Tahsil et" : "Öde"}
       </button>
     );
@@ -51,7 +51,7 @@ export function DebtPayment({ debt, accounts, today }: { debt: DebtRow; accounts
         <option value="">Hesaba yansımasın</option>
         {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select>
-      <button type="button" disabled={busy} onClick={save} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-white disabled:opacity-60">Kaydet</button>
+      <button type="button" disabled={busy} onClick={save} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary disabled:opacity-60">Kaydet</button>
       <button type="button" onClick={() => setOpen(false)} className="font-semibold text-primary">Vazgeç</button>
       {error ? <span role="alert" className="w-full text-accent-text">{error}</span> : null}
     </div>

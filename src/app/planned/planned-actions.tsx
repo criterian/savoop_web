@@ -41,7 +41,7 @@ export function PlannedActions({ item, today }: { item: PlannedRow; today: strin
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-white">
+      <button type="button" onClick={() => setOpen(true)} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
         {income ? "Geldi" : "Ödendi"}
       </button>
     );
@@ -60,7 +60,7 @@ export function PlannedActions({ item, today }: { item: PlannedRow; today: strin
           if (!a || !d) return setError("Tutarı ve tarihi kontrol et.");
           run(() => completePlanned(createClient(), item.id, a, d));
         }}
-        className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-white disabled:opacity-60">
+        className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary disabled:opacity-60">
         Kaydet
       </button>
       <button type="button" onClick={() => setOpen(false)} className="font-semibold text-primary">Vazgeç</button>

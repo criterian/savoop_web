@@ -52,7 +52,7 @@ export function StatementActions({ s, today, accounts }: { s: StatementRow; toda
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)}
-        className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-white">
+        className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
         Ödendi işaretle
       </button>
     );

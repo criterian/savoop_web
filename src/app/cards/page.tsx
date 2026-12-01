@@ -20,7 +20,7 @@ export default function CardsPage({ searchParams }: PageProps<"/cards">) {
   );
 }
 
-const cardBg = ["bg-primary", "bg-hero", "bg-accent-text"];
+const cardBg = ["bg-teal", "bg-deep-teal", "bg-ember-deep"];
 
 async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["searchParams"] }) {
   const { edit } = await searchParams;

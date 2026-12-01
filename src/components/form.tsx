@@ -22,7 +22,7 @@ export function Button({ busy, variant = "primary", children, ...props }: Button
       aria-busy={busy || undefined}
       disabled={busy || props.disabled}
       className={`min-h-12 rounded-xl px-5 text-sm font-semibold transition disabled:opacity-60 ${
-        variant === "primary" ? "bg-primary text-white hover:bg-primary-strong dark:text-[#0a0f14]" : "text-primary hover:bg-primary-soft"
+        variant === "primary" ? "bg-primary text-on-primary hover:bg-primary-strong" : "text-primary hover:bg-primary-soft"
       }`}
       {...props}
     >

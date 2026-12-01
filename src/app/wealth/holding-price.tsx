@@ -16,7 +16,7 @@ export function HoldingPrice({ holding }: { holding: HoldingRow }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-white">
+      <button type="button" onClick={() => setOpen(true)} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
         Fiyat
       </button>
     );
@@ -45,7 +45,7 @@ export function HoldingPrice({ holding }: { holding: HoldingRow }) {
       <input aria-label="Birim fiyat" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
         className="min-h-9 w-28 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:ring-2 focus:ring-primary" />
       <span>₺</span>
-      <button type="button" disabled={busy} onClick={save} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-white disabled:opacity-60">Kaydet</button>
+      <button type="button" disabled={busy} onClick={save} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary disabled:opacity-60">Kaydet</button>
       <button type="button" onClick={() => setOpen(false)} className="font-semibold text-primary">Vazgeç</button>
       {shared ? <span className="w-full">Aynı birimdeki ({holding.unit}) bütün kayıtların fiyatı birlikte güncellenir.</span> : null}
       {error ? <span role="alert" className="w-full text-accent-text">{error}</span> : null}

@@ -25,7 +25,7 @@ export function DepositMature({ deposit, accounts, today }: { deposit: DepositRo
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)}
-        className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${due ? "bg-primary text-white" : "bg-primary-soft text-primary-strong hover:bg-primary hover:text-white"}`}>
+        className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${due ? "bg-primary text-on-primary" : "bg-primary-soft text-primary-strong hover:bg-primary hover:text-on-primary"}`}>
         Vade sonu
       </button>
     );
@@ -78,7 +78,7 @@ export function DepositMature({ deposit, accounts, today }: { deposit: DepositRo
         </select>
       )}
       <div className="flex items-center gap-3">
-        <button type="button" disabled={busy} onClick={save} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-white disabled:opacity-60">Kaydet</button>
+        <button type="button" disabled={busy} onClick={save} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary disabled:opacity-60">Kaydet</button>
         <button type="button" onClick={() => setOpen(false)} className="font-semibold text-primary">Vazgeç</button>
       </div>
       {error ? <span role="alert" className="text-accent-text">{error}</span> : null}

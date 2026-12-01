@@ -1,38 +1,66 @@
 @import "tailwindcss";
 
-/* Savoop token'ları — packages/core/src/theme.ts ile aynı değerler */
+/*
+ * Savoop paleti: #0A0F14 mürekkep · #0F3D3E koyu teal · #2E6F73 teal · #7FB3B8 sis · #EADCC8 kum · #C6601F kor
+ * Açık tema kum zemin üzerinde teal; koyu tema mürekkep zemin üzerinde sis ve kum.
+ */
 :root {
-  --background: #f6f0e7;
-  --surface: #ffffff;
-  --surface-alt: #f0e7da;
-  --border: #e5d9c7;
+  color-scheme: light;
+  --background: #f3ece1;
+  --surface: #fffcf7;
+  --surface-alt: #efe4d4;
+  --border: #e0d1bb;
   --text: #0a0f14;
-  --text-secondary: #4e5a62;
+  --text-secondary: #46555b;
   --primary: #2e6f73;
   --primary-strong: #0f3d3e;
-  --primary-soft: #ddebec;
+  --primary-soft: #d7e8e9;
+  --on-primary: #ffffff;
   --accent: #c6601f;
-  --accent-text: #9c4716;
-  --accent-soft: #f7e3d3;
+  --accent-text: #9e4914;      /* açık zeminde 4.5:1 */
+  --accent-soft: #f6e0cd;
   --hero: #0f3d3e;
-  --hero-muted: #a9c9cb;
+  --hero-muted: #7fb3b8;
 }
 
+/* Koyu değerler iki yerde: sistem koyu ve seçim yoksa, ya da koyu seçildiyse */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --background: #0a0f14;
-    --surface: #121a20;
-    --surface-alt: #18232a;
-    --border: #22313a;
-    --text: #f3ebdf;
-    --text-secondary: #a3b1b6;
+    --surface: #111a20;
+    --surface-alt: #172429;
+    --border: #233539;
+    --text: #eadcc8;
+    --text-secondary: #9fb4b7;
     --primary: #7fb3b8;
-    --primary-strong: #a9cdd1;
-    --primary-soft: #16302f;
-    --accent: #e0782f;
-    --accent-text: #f0a06a;
-    --accent-soft: #3a2112;
+    --primary-strong: #a8ced2;
+    --primary-soft: #0f3d3e;
+    --on-primary: #0a0f14;
+    --accent: #c6601f;
+    --accent-text: #e8894a;    /* koyu zeminde 4.5:1 */
+    --accent-soft: #3a1f10;
+    --hero: #0f3d3e;
+    --hero-muted: #7fb3b8;
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0a0f14;
+  --surface: #111a20;
+  --surface-alt: #172429;
+  --border: #233539;
+  --text: #eadcc8;
+  --text-secondary: #9fb4b7;
+  --primary: #7fb3b8;
+  --primary-strong: #a8ced2;
+  --primary-soft: #0f3d3e;
+  --on-primary: #0a0f14;
+  --accent: #c6601f;
+  --accent-text: #e8894a;
+  --accent-soft: #3a1f10;
+  --hero: #0f3d3e;
+  --hero-muted: #7fb3b8;
 }
 
 @theme inline {
@@ -45,11 +73,16 @@
   --color-primary: var(--primary);
   --color-primary-strong: var(--primary-strong);
   --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
   --color-hero: var(--hero);
   --color-hero-muted: var(--hero-muted);
+  /* temadan bağımsız palet renkleri (kart yüzleri gibi her iki temada aynı kalanlar) */
+  --color-teal: #2e6f73;
+  --color-deep-teal: #0f3d3e;
+  --color-ember-deep: #a14c15;
   --font-sans: var(--font-inter);
   --font-display: var(--font-space-grotesk);
 }

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { Sidebar } from "@/components/sidebar";
 import { SignOutButton } from "@/components/sign-out-button";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { requireBudget } from "@/lib/data";
 
 import { BudgetForm } from "./budget-form";
@@ -17,6 +18,13 @@ export default function SettingsPage() {
       <Sidebar active="/settings" />
       <main className="flex min-w-0 max-w-2xl flex-1 flex-col gap-5 px-4 py-6 md:px-8 md:py-7">
         <h1 className="font-display text-2xl font-semibold">Ayarlar</h1>
+        <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+          <div className="flex flex-col gap-0.5">
+            <h2 className="text-sm font-semibold">Görünüm</h2>
+            <p className="text-xs text-muted">Sistem seçiliyse cihazının açık / koyu ayarı izlenir. Seçim bu tarayıcıda saklanır.</p>
+          </div>
+          <div className="max-w-sm"><ThemeToggle /></div>
+        </section>
         <Suspense fallback={<p className="text-sm text-muted">Yükleniyor…</p>}>
           <Settings />
         </Suspense>
