@@ -541,6 +541,25 @@ select 'kurlar: alınmamış kura bağlanamaz; kurlar herkese okunur, yazılamaz
    and raises('insert into market_rates (code, name, kind, unit, price, source, rate_date) values (''Z'', ''Z'', ''fx'', ''Z'', 1, ''x'', current_date)') ok
   from budgets b where b.name = 'Nakit';
 
+-- ---- özet ekranı kurları ----
+select 'kurlar: seçim yoksa varsayılan liste (dolar, euro, gram, çeyrek)' t,
+       (select array_agg(code order by ord) from (select code, row_number() over () ord from my_rates()) x)
+       = (select array_agg(c order by o) from unnest(array['USD', 'EUR', 'GRAM', 'CEYREK']) with ordinality u(c, o)
+           where exists (select 1 from market_rates m where m.code = u.c))
+   and (select bool_and(is_default) from my_rates()) ok;
+select set_rate_watchlist(array['GRAM', 'USD', 'YOK']);
+select 'kurlar: seçilen liste sırasıyla döner, bilinmeyen kod atlanır' t,
+       (select array_agg(code) from my_rates()) = array['GRAM', 'USD'] and not (select bool_or(is_default) from my_rates()) ok;
+reset role;
+select upsert_market_rate('ZZTEST', 'Deneme', 'fx', 'ZZ', 10, 'x', current_date - 1);
+select upsert_market_rate('ZZTEST', 'Deneme', 'fx', 'ZZ', 11, 'x', current_date);
+select upsert_market_rate('ZZTEST', 'Deneme', 'fx', 'ZZ', 12, 'x', current_date);
+select 'kurlar: gün değişince önceki fiyat saklanır, gün içi güncelleme önceki günü bozmaz' t,
+       (select prev_price = 10 and prev_date = current_date - 1 and price = 12 from market_rates where code = 'ZZTEST') ok;
+set role authenticated;
+select set_rate_watchlist(array['ZZTEST']);
+select 'kurlar: değişim yüzdesi hesaplanır' t, (select change_pct = 20 from my_rates() where code = 'ZZTEST') ok;
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,
        raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;

@@ -402,3 +402,41 @@ export async function fetchNetWorth(db: Db, budgetId: string, today: ISODate): P
   if (error) throw new Error(error.message);
   return netWorthFrom(data as { part: string; amount: number }[], loans);
 }
+
+// ---------------------------------------------------------------- özet ekranı kurları
+
+export interface WatchedRate extends MarketRate {
+  prev_price: number | null;
+  /** önceki güne göre % değişim; önceki gün yoksa null */
+  change_pct: number | null;
+  /** kullanıcı seçim yapmadıysa varsayılan listedir */
+  is_default: boolean;
+}
+
+/** Kısa gösterim adı (kart başlığı) */
+export const rateShortName = (r: Pick<MarketRate, 'code' | 'name' | 'kind'>) => (r.kind === 'fx' ? r.code : r.name);
+
+/** Kur fiyatı: küçük kurlarda daha çok ondalık */
+export const rateText = (price: number) =>
+  `${price.toLocaleString('tr-TR', { minimumFractionDigits: price < 1 ? 4 : 2, maximumFractionDigits: price < 1 ? 4 : 2 })} ₺`;
+
+export async function fetchMyRates(db: Db): Promise<WatchedRate[]> {
+  const { data, error } = await db.rpc('my_rates');
+  if (error) throw new Error(error.message);
+  return (data as WatchedRate[]).map((r) => ({
+    ...r, price: num(r.price), prev_price: r.prev_price == null ? null : num(r.prev_price),
+    change_pct: r.change_pct == null ? null : num(r.change_pct),
+  }));
+}
+
+/** Özet ekranındaki kur listesini verilen sırayla kaydeder (en fazla 12) */
+export async function setRateWatchlist(db: Db, codes: string[]): Promise<void> {
+  const { error } = await db.rpc('set_rate_watchlist', { p_codes: codes });
+  if (error) throw new Error(error.message);
+}
+
+/** Seçime ekle / çıkar (sıra korunur, en fazla 12) */
+export function toggleCode(codes: string[], code: string): string[] {
+  if (codes.includes(code)) return codes.filter((c) => c !== code);
+  return codes.length >= 12 ? codes : [...codes, code];
+}

@@ -60,3 +60,14 @@ test('otomatik kur: seçilince ad, birim, fiyat dolar; fiyat zorunlu değil', ()
   const manual = validateHolding({ ...applyRate(f, null), quantity: '3', unitPrice: '' });
   assert.ok(!manual.ok && manual.errors.unitPrice);
 });
+
+test('özet kurları: seçim ve gösterim', async () => {
+  const { toggleCode, rateText, rateShortName } = await import('../src/savings.ts');
+  assert.deepEqual(toggleCode(['USD', 'EUR'], 'EUR'), ['USD']);
+  assert.deepEqual(toggleCode(['USD'], 'GRAM'), ['USD', 'GRAM']);
+  assert.equal(toggleCode(Array.from({ length: 12 }, (_, i) => `C${i}`), 'X').length, 12);
+  assert.equal(rateText(50.7195), '50,72 ₺');
+  assert.equal(rateText(0.316863), '0,3169 ₺');
+  assert.equal(rateShortName({ code: 'USD', name: 'Amerikan doları', kind: 'fx' }), 'USD');
+  assert.equal(rateShortName({ code: 'GRAM', name: 'Gram altın', kind: 'gold' }), 'Gram altın');
+});

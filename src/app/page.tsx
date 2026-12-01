@@ -1,7 +1,8 @@
-import { budgetPeriod, fetchCashFlow, fetchLiquidity, fetchNetWorth, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
+import { budgetPeriod, fetchCashFlow, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchNetWorth, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
 import { Suspense } from "react";
 
 import { CashSummary } from "@/components/cash-flow";
+import { RatesCard } from "@/components/rates-card";
 import { Sidebar } from "@/components/sidebar";
 import { requireBudget } from "@/lib/data";
 import { money, shiftNote, shortDate, todayISO } from "@/lib/format";
@@ -24,12 +25,14 @@ async function Overview() {
   // Not: sunucu saat dilimi; kullanıcı saat dilimi profiles.timezone'dan okunacak.
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [projection, upcoming, flow, liq, nw] = await Promise.all([
+  const [projection, upcoming, flow, liq, nw, myRates, allRates] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today),
     fetchUpcoming(supabase, budget.id, today, 30),
     fetchCashFlow(supabase, budget.id, today, 45),
     fetchLiquidity(supabase, budget.id, today),
     fetchNetWorth(supabase, budget.id, today),
+    fetchMyRates(supabase),
+    fetchMarketRates(supabase),
   ]);
   const p = projection[0];
   const load = p.fixed + p.variable + p.installments + p.estimated_spending + p.planned_expense;
@@ -81,6 +84,8 @@ async function Overview() {
       </section>
 
       <CashSummary rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={45} />
+
+      <RatesCard rates={myRates} all={allRates} />
 
       {nw.parts.some((x) => x.amount !== 0 && x.part !== "liquid") ? (
         <a href="/wealth" className="flex items-baseline justify-between gap-3 rounded-2xl border border-line bg-surface p-5 hover:border-primary">
