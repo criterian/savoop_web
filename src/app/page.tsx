@@ -1,6 +1,7 @@
-import { budgetPeriod, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
+import { budgetPeriod, fetchCashFlow, fetchLiquidity, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
 import { Suspense } from "react";
 
+import { CashSummary } from "@/components/cash-flow";
 import { Sidebar } from "@/components/sidebar";
 import { requireBudget } from "@/lib/data";
 import { money, shiftNote, shortDate, todayISO } from "@/lib/format";
@@ -23,9 +24,11 @@ async function Overview() {
   // Not: sunucu saat dilimi; kullanıcı saat dilimi profiles.timezone'dan okunacak.
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [projection, upcoming] = await Promise.all([
+  const [projection, upcoming, flow, liq] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today),
     fetchUpcoming(supabase, budget.id, today, 30),
+    fetchCashFlow(supabase, budget.id, today, 45),
+    fetchLiquidity(supabase, budget.id, today),
   ]);
   const p = projection[0];
   const load = p.fixed + p.variable + p.installments + p.estimated_spending;
@@ -73,6 +76,8 @@ async function Overview() {
           )}
         </div>
       </section>
+
+      <CashSummary rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={45} />
 
       {load === 0 && p.income === 0 ? (
         <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">

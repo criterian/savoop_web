@@ -436,10 +436,11 @@ export async function fetchStatements(db: Db, budgetId: string, today: ISODate):
   }));
 }
 
-/** amount null: kalanın tamamı */
-export async function payStatement(db: Db, statementId: string, amount: number | null, paidOn?: ISODate): Promise<void> {
+/** amount null: kalanın tamamı; fromAccountId null: varsayılan banka/nakit hesabı */
+export async function payStatement(db: Db, statementId: string, amount: number | null, paidOn?: ISODate, fromAccountId?: string | null): Promise<void> {
   const { error } = await db.rpc('pay_statement', {
     p_statement: statementId, p_amount: amount, ...(paidOn ? { p_paid_on: paidOn } : {}),
+    ...(fromAccountId ? { p_from_account: fromAccountId } : {}),
   });
   if (error) throw new Error(error.message);
 }

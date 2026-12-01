@@ -6,6 +6,7 @@ import { SignOutButton } from "@/components/sign-out-button";
 const nav = [
   { label: "Özet", href: "/" },
   { label: "Projeksiyon", href: "/projection" },
+  { label: "Hesaplar", href: "/accounts" },
   { label: "Harcamalar", href: "/spending" },
   { label: "Kartlar", href: "/cards" },
   { label: "Taksitler", href: "/installments" },

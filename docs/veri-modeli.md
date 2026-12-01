@@ -1,6 +1,6 @@
 # Veri modeli
 
-Supabase (Postgres) üzerinde çalışır. Şema: [`supabase/migrations/20261130000000_init.sql`](../supabase/migrations/20261130000000_init.sql) ve [`20261130120000_app.sql`](../supabase/migrations/20261130120000_app.sql) (bütçe oluşturma, yaklaşan ödemeler, üyelik kuralı düzeltmesi) [`20261201000000_entries.sql`](../supabase/migrations/20261201000000_entries.sql) (kart, gelir ve fatura girişi) [`20261201120000_spending.sql`](../supabase/migrations/20261201120000_spending.sql) (taksit ve harcama girişi) [`20261202000000_statement_payments.sql`](../supabase/migrations/20261202000000_statement_payments.sql) (ekstre ödemesi) [`20261202120000_occurrence_amounts.sql`](../supabase/migrations/20261202120000_occurrence_amounts.sql) (fatura tutarı) [`20261203000000_edits.sql`](../supabase/migrations/20261203000000_edits.sql) (düzenleme) ve [`20261203120000_server_push.sql`](../supabase/migrations/20261203120000_server_push.sql) (sunucu push), tatil verisi: [`supabase/seed.sql`](../supabase/seed.sql), testler: [`supabase/tests/`](../supabase/tests/).
+Supabase (Postgres) üzerinde çalışır. Şema: [`supabase/migrations/20261130000000_init.sql`](../supabase/migrations/20261130000000_init.sql) ve [`20261130120000_app.sql`](../supabase/migrations/20261130120000_app.sql) (bütçe oluşturma, yaklaşan ödemeler, üyelik kuralı düzeltmesi) [`20261201000000_entries.sql`](../supabase/migrations/20261201000000_entries.sql) (kart, gelir ve fatura girişi) [`20261201120000_spending.sql`](../supabase/migrations/20261201120000_spending.sql) (taksit ve harcama girişi) [`20261202000000_statement_payments.sql`](../supabase/migrations/20261202000000_statement_payments.sql) (ekstre ödemesi) [`20261202120000_occurrence_amounts.sql`](../supabase/migrations/20261202120000_occurrence_amounts.sql) (fatura tutarı) [`20261203000000_edits.sql`](../supabase/migrations/20261203000000_edits.sql) (düzenleme) [`20261203120000_server_push.sql`](../supabase/migrations/20261203120000_server_push.sql) (sunucu push) ve [`20261204000000_accounts.sql`](../supabase/migrations/20261204000000_accounts.sql) (hesaplar ve nakit akışı), tatil verisi: [`supabase/seed.sql`](../supabase/seed.sql), testler: [`supabase/tests/`](../supabase/tests/).
 
 ## Varlıklar
 
@@ -92,6 +92,12 @@ Gelen faturanın / ödemenin / gelirin gerçek tutarı girilir ve ödendi (gelir
 **Düzenleme** — `update_card`, `update_recurring`, `update_transaction`, `update_installment_plan`, `update_budget_settings`
 Kartın son ödeme ya da kesim günü değişirse `relink_card` karttaki harcamaları, taksitleri ve faturaları yeni ekstrelere yeniden bağlar; boş kalan eski ekstreler silinir. Düzenli kalemin günü, süresi ya da hesabı değişirse bugünden sonraki planlı (tutarı girilmemiş) tekrarlar yeniden üretilir; geçmiş ve tutarı girilmiş tekrarlar korunur (`generate_occurrences`'ın `p_from` sınırı). Taksit planı düzenlenince taksitler yeniden üretilir. Kartın kendi asgari ödeme oranı da buradan girilir.
 
+**Nakit ve vadesiz hesaplar** — `account_balance`, `account_overview`, `add_account`, `update_account`, `set_account_balance`, `add_transfer`
+Bakiye = açılış bakiyesi + hesaptaki gelir/iade − harcama − kart ödemesi ± transferler + o hesaba bağlı "ödendi/geldi" işaretli düzenli kalemler. Hesabı boş kalemler ve işlemler bütçenin varsayılan hesabına (ilk nakit/vadesiz) sayılır. "Bakiyeyi güncelle" açılış bakiyesini kaydırarak bankadaki rakama eşitler; geçmiş işlemler korunur. Vadesiz hesapta KMH limiti ve aylık faizi tutulur. Gelir kredi kartına yatamaz; transfer yalnızca nakit/vadesiz hesaplar arasında yapılır (karta ödeme ekstre ödemesidir).
+
+**Günlük nakit akışı** — `cash_flow`, `liquidity`
+Nakit + vadesiz hesapların dünkü toplam bakiyesinden başlar; önümüzdeki günlerdeki düzenli giriş/çıkışlar (kartta olmayanlar; erken "ödendi" işaretlenenler de vade gününde), kart ekstrelerinin kalan tutarı (son ödeme günü) ve ileri tarihli işlemlerle gün gün yürüyen bakiye üretir. Kategori bazlı tahmini harcamalar günü belli olmadığı için dahil değildir. Uygulama bu akıştan "eksiye düşüyor / KMH kullanılacak / KMH limitini aşıyor" uyarısını üretir (`cashFlowAlert`).
+
 **Kart ödemesi harcama değildir.** `card_payment` türü yalnızca bankadan karta para aktarır; harcamalar kart tarafında bir kez sayılır.
 
 ## Çoklu para birimi
@@ -113,10 +119,10 @@ Her tabloda `budget_id` bulunur. Okuma bütçe üyelerine, yazma owner/editor'a 
 - Yıllık: bir sonraki yılın tatil takvimini ekle (dini bayramlar Diyanet takvimine göre).
 
 ## Testler
-`supabase/tests/scenario.sql`, tasarımlardaki örnek verilerle 65 kontrol çalıştırır: tarih kaydırma, döngüler, üç taksit modu, kuruş farkı, erteleme, iptal, kategori ortalaması, değişken fatura tahmini, projeksiyon, asgari ödeme oranı, kart/gelir/fatura/taksit/harcama girişi, ekstre ödemesi, fatura tutarı, düzenleme, push hatırlatma seçimi ve RLS. Hata yakalayan testler (`raises`) PGlite'ta çalışmadığı için tam set sunucuda çalıştırılır.
+`supabase/tests/scenario.sql`, tasarımlardaki örnek verilerle 71 kontrol çalıştırır: tarih kaydırma, döngüler, üç taksit modu, kuruş farkı, erteleme, iptal, kategori ortalaması, değişken fatura tahmini, projeksiyon, asgari ödeme oranı, kart/gelir/fatura/taksit/harcama girişi, ekstre ödemesi, fatura tutarı, düzenleme, push hatırlatma seçimi, hesaplar ve nakit akışı ve RLS. Hata yakalayan testler (`raises`) PGlite'ta çalışmadığı için tam set sunucuda çalıştırılır.
 
 ```bash
-cd supabase/tests && npm i @electric-sql/pglite@0.3.3 && node run.mjs supabase_stub.sql ../migrations/20261130000000_init.sql ../migrations/20261130120000_app.sql ../migrations/20261201000000_entries.sql ../migrations/20261201120000_spending.sql ../migrations/20261202000000_statement_payments.sql ../migrations/20261202120000_occurrence_amounts.sql ../migrations/20261203000000_edits.sql ../migrations/20261203120000_server_push.sql ../seed.sql scenario.sql
+cd supabase/tests && npm i @electric-sql/pglite@0.3.3 && node run.mjs supabase_stub.sql ../migrations/20261130000000_init.sql ../migrations/20261130120000_app.sql ../migrations/20261201000000_entries.sql ../migrations/20261201120000_spending.sql ../migrations/20261202000000_statement_payments.sql ../migrations/20261202120000_occurrence_amounts.sql ../migrations/20261203000000_edits.sql ../migrations/20261203120000_server_push.sql ../migrations/20261204000000_accounts.sql ../seed.sql scenario.sql
 ```
 
 Aynı senaryo gerçek sunucuda da çalıştırılabilir; her şey sonunda geri alınır, veri bırakmaz. `supabase/.env` içinde `SUPABASE_URL` ve `SUPABASE_SERVICE_ROLE_KEY` gerekir (bu dosya git dışındadır):

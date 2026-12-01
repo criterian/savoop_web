@@ -1,4 +1,4 @@
-import { dayOfMonth, fetchCards, fetchOccurrences, fetchRecurring, occurrencePhaseLabel, recurringKindLabel } from "@savoop/core";
+import { dayOfMonth, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, occurrencePhaseLabel, recurringKindLabel } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -24,8 +24,9 @@ async function Recurring({ searchParams }: { searchParams: PageProps<"/recurring
   const { edit } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
-  const [rows, cards, occurrences] = await Promise.all([
+  const [rows, cards, occurrences, accounts] = await Promise.all([
     fetchRecurring(supabase, budget.id, today), fetchCards(supabase, budget.id), fetchOccurrences(supabase, budget.id, today),
+    fetchAccounts(supabase, budget.id, today),
   ]);
   const editing = rows.find((r) => r.id === edit) ?? null;
   return (
@@ -82,7 +83,7 @@ async function Recurring({ searchParams }: { searchParams: PageProps<"/recurring
           <p className="text-sm text-muted">Maaş, kira, aidat, telefon ya da elektrik gibi her ay tekrar eden kalemleri ekle.</p>
         )}
       </section>
-      <RecurringForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} cards={cards.map((c) => ({ id: c.id, name: c.name }))} />
+      <RecurringForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} cards={cards} accounts={accounts} />
     </>
   );
 }

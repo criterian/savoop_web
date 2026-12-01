@@ -1,4 +1,4 @@
-import { dayOfMonth, fetchCards, fetchStatements, shiftNote, statementPhaseLabel } from "@savoop/core";
+import { dayOfMonth, fetchAccounts, fetchCards, fetchStatements, shiftNote, statementPhaseLabel } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -26,7 +26,9 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["sear
   const { edit } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
-  const [cards, statements] = await Promise.all([fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today)]);
+  const [cards, statements, accounts] = await Promise.all([
+    fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today),
+  ]);
   const editing = cards.find((c) => c.id === edit) ?? null;
   return (
     <>
@@ -81,7 +83,7 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["sear
                     </span>
                   ) : null}
                 </span>
-                <StatementActions s={st} today={today} />
+                <StatementActions s={st} today={today} accounts={accounts} />
               </li>
             ))}
           </ul>

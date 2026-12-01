@@ -1,4 +1,4 @@
-import { budgetPeriod, fetchCards, fetchExpenseCategories, fetchTransactions } from "@savoop/core";
+import { budgetPeriod, fetchAccounts, fetchCards, fetchExpenseCategories, fetchTransactions } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -24,16 +24,17 @@ async function Spending({ searchParams }: { searchParams: PageProps<"/spending">
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [rows, cards, categories] = await Promise.all([
+  const [rows, cards, categories, accounts] = await Promise.all([
     fetchTransactions(supabase, budget.id, start, end),
     fetchCards(supabase, budget.id),
     fetchExpenseCategories(supabase, budget.id),
+    fetchAccounts(supabase, budget.id, today),
   ]);
   const editing = rows.find((r) => r.id === edit) ?? null;
   const total = rows.reduce((s, r) => s + (r.kind === "refund" ? -r.amount : r.amount), 0);
   return (
     <>
-      <ExpenseForm key={editing?.id ?? "new"} editing={editing} budgetId={budget.id} today={today} cards={cards.map((c) => ({ id: c.id, name: c.name }))} categories={categories} />
+      <ExpenseForm key={editing?.id ?? "new"} editing={editing} budgetId={budget.id} today={today} cards={cards} accounts={accounts} categories={categories} />
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold">{shortDate(start)} – {shortDate(end)}</h2>

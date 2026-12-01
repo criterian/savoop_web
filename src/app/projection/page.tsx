@@ -1,6 +1,7 @@
-import { fetchProjection, seriesColors } from "@savoop/core";
+import { fetchCashFlow, fetchLiquidity, fetchProjection, seriesColors } from "@savoop/core";
 import type { Metadata } from "next";
 
+import { CashFlowTable } from "@/components/cash-flow";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
@@ -24,7 +25,10 @@ const parts = [
 
 async function Projection() {
   const { supabase, budget } = await requireBudget();
-  const rows = await fetchProjection(supabase, budget.id, 6, todayISO());
+  const today = todayISO();
+  const [rows, flow, liq] = await Promise.all([
+    fetchProjection(supabase, budget.id, 6, today), fetchCashFlow(supabase, budget.id, today, 45), fetchLiquidity(supabase, budget.id, today),
+  ]);
   const max = Math.max(1, ...rows.map((r) => Math.max(r.income, r.fixed + r.variable + r.installments + r.estimated_spending)));
   return (
     <>
@@ -65,6 +69,7 @@ async function Projection() {
           );
         })}
       </ul>
+      <CashFlowTable rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={45} />
       <p className="text-xs text-muted">
         Nakit bakışı: karttan ödenen faturalar ve taksitler, kartın son ödeme gününün düştüğü döneme yazılır.
       </p>

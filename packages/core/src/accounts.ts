@@ -1,0 +1,226 @@
+/**
+ * Nakit ve vadesiz hesaplar, KMH, transfer, bakiye düzeltme ve günlük nakit akışı.
+ */
+import type { CardSummary } from './api.ts';
+import type { ISODate } from './dates.ts';
+import { formatDateTR, parseAmount, parseDateTR, parsePercent, type FieldErrors } from './entries.ts';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
+type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors: FieldErrors<K> };
+
+export type LiquidKind = 'bank' | 'cash';
+export const accountKindLabel: Record<LiquidKind, string> = { bank: 'Vadesiz hesap', cash: 'Nakit' };
+
+export interface AccountRow {
+  id: string;
+  kind: LiquidKind;
+  name: string;
+  currency: string;
+  balance: number;
+  overdraft_limit: number;
+  overdraft_rate: number | null;
+  balance_checked_on: ISODate | null;
+  is_default: boolean;
+}
+
+const n = (v: unknown) => (v == null ? 0 : Number(v));
+
+export async function fetchAccounts(db: Db, budgetId: string, today: ISODate): Promise<AccountRow[]> {
+  const { data, error } = await db.rpc('account_overview', { p_budget: budgetId, p_today: today });
+  if (error) throw new Error(error.message);
+  return (data as AccountRow[]).map((a) => ({
+    ...a, balance: n(a.balance), overdraft_limit: n(a.overdraft_limit),
+    overdraft_rate: a.overdraft_rate == null ? null : Number(a.overdraft_rate),
+  }));
+}
+
+/** "-1.250,50" gibi eksi bakiyeleri de kabul eder (KMH kullanımı) */
+export function parseSignedAmount(raw: string): number | null {
+  const s = raw.trim();
+  const neg = /^[-−]/.test(s);
+  const v = parseAmount(neg ? s.slice(1) : s);
+  return v == null ? null : neg ? -v : v;
+}
+
+// ---------------------------------------------------------------- hesap formu
+
+export interface AccountForm {
+  kind: LiquidKind;
+  name: string;
+  balance: string;
+  overdraftLimit: string;
+  overdraftRate: string; // aylık %, isteğe bağlı
+}
+export const emptyAccountForm = (kind: LiquidKind = 'bank'): AccountForm => ({
+  kind, name: '', balance: '', overdraftLimit: '', overdraftRate: '',
+});
+
+const txt = (v: number | null) => (v == null || v === 0 ? '' : String(v).replace('.', ','));
+export const accountFormFrom = (a: AccountRow): AccountForm => ({
+  kind: a.kind, name: a.name, balance: String(a.balance).replace('.', ','),
+  overdraftLimit: txt(a.overdraft_limit),
+  overdraftRate: a.overdraft_rate == null ? '' : String(Math.round(a.overdraft_rate * 10000) / 100).replace('.', ','),
+});
+
+export interface AccountInput {
+  kind: LiquidKind;
+  name: string;
+  balance: number;
+  overdraftLimit: number;
+  overdraftRate: number | null;
+}
+
+export function validateAccount(f: AccountForm): Result<AccountInput, keyof AccountForm> {
+  const errors: FieldErrors<keyof AccountForm> = {};
+  const name = f.name.trim();
+  if (!name) errors.name = f.kind === 'cash' ? 'Bir ad ver (ör. Cüzdan).' : 'Bir ad ver (ör. Garanti vadesiz).';
+  let balance = 0;
+  if (f.balance.trim()) {
+    const b = parseSignedAmount(f.balance);
+    if (b == null) errors.balance = 'Bakiyeyi rakamla yaz (eksideyse başına - koy).';
+    else balance = b;
+  }
+  let overdraftLimit = 0;
+  let overdraftRate: number | null = null;
+  if (f.kind === 'bank') {
+    if (f.overdraftLimit.trim()) {
+      const l = parseAmount(f.overdraftLimit);
+      if (l == null) errors.overdraftLimit = 'KMH limitini rakamla yaz; yoksa boş bırak.';
+      else overdraftLimit = l;
+    }
+    const r = parsePercent(f.overdraftRate);
+    if (Number.isNaN(r)) errors.overdraftRate = 'Faiz oranı 0 ile 100 arasında olmalı.';
+    else overdraftRate = r;
+  }
+  if (f.kind === 'cash' && balance < 0) errors.balance = 'Nakit bakiye eksi olamaz.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { kind: f.kind, name, balance, overdraftLimit, overdraftRate } };
+}
+
+export async function addAccount(db: Db, budgetId: string, a: AccountInput): Promise<string> {
+  const { data, error } = await db.rpc('add_account', {
+    p_budget: budgetId, p_kind: a.kind, p_name: a.name, p_balance: a.balance,
+    p_overdraft_limit: a.overdraftLimit, p_overdraft_rate: a.overdraftRate,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
+
+/** Ad ve KMH; bakiye değiştiyse "bakiyeyi güncelle" ayrıca çağrılır */
+export async function updateAccount(db: Db, account: AccountRow, a: AccountInput): Promise<void> {
+  const { error } = await db.rpc('update_account', {
+    p_account: account.id, p_name: a.name, p_overdraft_limit: a.overdraftLimit, p_overdraft_rate: a.overdraftRate,
+  });
+  if (error) throw new Error(error.message);
+  if (Math.abs(a.balance - account.balance) >= 0.005) await setAccountBalance(db, account.id, a.balance);
+}
+
+export async function setAccountBalance(db: Db, accountId: string, balance: number): Promise<void> {
+  const { error } = await db.rpc('set_account_balance', { p_account: accountId, p_balance: balance });
+  if (error) throw new Error(error.message);
+}
+
+/** Hesabı ve hesaptaki işlemleri siler; düzenli kalemler varsayılan hesaba düşer */
+export async function deleteAccount(db: Db, accountId: string): Promise<void> {
+  const { error } = await db.from('accounts').delete().eq('id', accountId);
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------- transfer
+
+export interface TransferForm {
+  fromId: string | null;
+  toId: string | null;
+  amount: string;
+  date: string;
+  description: string;
+}
+export const emptyTransferForm = (today: ISODate): TransferForm => ({
+  fromId: null, toId: null, amount: '', date: formatDateTR(today), description: '',
+});
+
+export function validateTransfer(f: TransferForm): Result<{ fromId: string; toId: string; amount: number; date: ISODate; description: string | null }, keyof TransferForm> {
+  const errors: FieldErrors<keyof TransferForm> = {};
+  if (!f.fromId) errors.fromId = 'Paranın çıktığı hesabı seç.';
+  if (!f.toId) errors.toId = 'Paranın gittiği hesabı seç.';
+  if (f.fromId && f.toId && f.fromId === f.toId) errors.toId = 'İki farklı hesap seç.';
+  const amount = parseAmount(f.amount);
+  if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz.';
+  const date = parseDateTR(f.date);
+  if (!date) errors.date = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { fromId: f.fromId!, toId: f.toId!, amount: amount!, date: date!, description: f.description.trim() || null } };
+}
+
+export async function addTransfer(db: Db, t: { fromId: string; toId: string; amount: number; date: ISODate; description: string | null }): Promise<void> {
+  const { error } = await db.rpc('add_transfer', {
+    p_from: t.fromId, p_to: t.toId, p_amount: t.amount, p_occurred_on: t.date, p_description: t.description,
+  });
+  if (error) throw new Error(error.message);
+}
+
+// ---------------------------------------------------------------- hesap seçimi (formlar)
+
+/**
+ * Formlardaki "Nereden ödendi / nereye yattı" seçenekleri. Varsayılan hesap `null` değeriyle temsil edilir
+ * (sunucu null'u varsayılan hesaba yazar), böylece eski kayıtlar ve yeni bütçeler aynı çalışır.
+ */
+export function accountChoices(
+  liquid: AccountRow[], cards: CardSummary[] = [], opts: { cards?: boolean } = { cards: true },
+): { value: string | null; label: string }[] {
+  const base = liquid.length
+    ? liquid.map((a) => ({ value: a.is_default ? null : a.id, label: a.name }))
+    : [{ value: null, label: 'Banka / nakit' }];
+  return opts.cards ? [...base, ...cards.map((c) => ({ value: c.id as string | null, label: c.name }))] : base;
+}
+
+// ---------------------------------------------------------------- nakit akışı
+
+export interface CashFlowRow {
+  day: ISODate;
+  kind: string;
+  title: string;
+  amount: number;
+  balance: number;
+}
+
+export async function fetchCashFlow(db: Db, budgetId: string, from: ISODate, days = 45): Promise<CashFlowRow[]> {
+  const { data, error } = await db.rpc('cash_flow', { p_budget: budgetId, p_from: from, p_days: days });
+  if (error) throw new Error(error.message);
+  return (data as CashFlowRow[]).map((r) => ({ ...r, amount: n(r.amount), balance: n(r.balance) }));
+}
+
+export async function fetchLiquidity(db: Db, budgetId: string, today: ISODate): Promise<{ balance: number; overdraftLimit: number }> {
+  const { data, error } = await db.rpc('liquidity', { p_budget: budgetId, p_today: today });
+  if (error) throw new Error(error.message);
+  const r = (data as { balance: number; overdraft_limit: number }[])[0];
+  return { balance: n(r?.balance), overdraftLimit: n(r?.overdraft_limit) };
+}
+
+export type CashAlertLevel = 'ok' | 'overdraft' | 'over_limit';
+
+export interface CashAlert {
+  level: CashAlertLevel;
+  /** En düşük bakiye ve günü (akış boşsa başlangıç bakiyesi) */
+  minBalance: number;
+  minDay: ISODate | null;
+  /** İlk eksiye düşülen gün */
+  firstNegativeDay: ISODate | null;
+}
+
+/** Nakit akışına göre uyarı: eksiye düşüyor mu, KMH limitini aşıyor mu */
+export function cashFlowAlert(rows: CashFlowRow[], startBalance: number, overdraftLimit: number): CashAlert {
+  let minBalance = startBalance;
+  let minDay: ISODate | null = null;
+  let firstNegativeDay: ISODate | null = null;
+  for (const r of rows) {
+    if (r.balance < minBalance) {
+      minBalance = r.balance;
+      minDay = r.day;
+    }
+    if (r.balance < 0 && !firstNegativeDay) firstNegativeDay = r.day;
+  }
+  const level: CashAlertLevel = minBalance < -overdraftLimit ? 'over_limit' : minBalance < 0 ? 'overdraft' : 'ok';
+  return { level, minBalance, minDay, firstNegativeDay };
+}

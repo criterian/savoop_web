@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  addExpense, emptyExpenseForm, entryErrorMessage, expenseFormFrom, updateExpense, validateExpense,
-  type CategoryOption, type ExpenseForm as Form, type TransactionRow,
+  accountChoices, addExpense, emptyExpenseForm, entryErrorMessage, expenseFormFrom, updateExpense, validateExpense,
+  type AccountRow, type CardSummary, type CategoryOption, type ExpenseForm as Form, type TransactionRow,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,8 +15,8 @@ const selectCls = (err?: string) =>
   `min-h-12 rounded-xl border bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary ${err ? "border-accent" : "border-line"}`;
 
 export function ExpenseForm({
-  budgetId, today, cards, categories, editing,
-}: { budgetId: string; today: string; cards: { id: string; name: string }[]; categories: CategoryOption[]; editing?: TransactionRow | null }) {
+  budgetId, today, cards, accounts, categories, editing,
+}: { budgetId: string; today: string; cards: CardSummary[]; accounts: AccountRow[]; categories: CategoryOption[]; editing?: TransactionRow | null }) {
   const router = useRouter();
   const [form, setForm] = useState<Form>(() => (editing ? expenseFormFrom(editing) : emptyExpenseForm(today)));
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
@@ -85,10 +85,9 @@ export function ExpenseForm({
           <span className="text-sm font-semibold">{form.kind === "refund" ? "Hangi hesaba?" : "Nereden ödendi?"}</span>
           <select name="exp-account" value={form.accountId ?? ""} className={selectCls()}
             onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}>
-            <option value="">Banka / nakit</option>
-            {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            {accountChoices(accounts, cards).map((o) => <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>)}
           </select>
-          {form.accountId ? <span className="text-xs text-muted">Kart harcaması ekstreye eklenir; ödemesi son ödeme gününde düşer.</span> : null}
+          {cards.some((c) => c.id === form.accountId) ? <span className="text-xs text-muted">Kart harcaması ekstreye eklenir; ödemesi son ödeme gününde düşer.</span> : null}
         </label>
         <Field label="Tarih" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} {...bind("occurredOn")} />
         <Field label="Not (isteğe bağlı)" placeholder="ör. Migros" {...bind("description")} />

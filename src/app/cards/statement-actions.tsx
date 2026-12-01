@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  entryErrorMessage, formatDateTR, money, parseAmount, parseDateTR, paymentOptions, payStatement, undoStatementPayment,
-  type StatementRow,
+  accountChoices, entryErrorMessage, formatDateTR, money, parseAmount, parseDateTR, paymentOptions, payStatement, undoStatementPayment,
+  type AccountRow, type StatementRow,
 } from "@savoop/core";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -10,13 +10,14 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 /** Ekstre satırındaki işlemler: tamamını / asgariyi / başka tutarı öde, ödemeyi geri al */
-export function StatementActions({ s, today }: { s: StatementRow; today: string }) {
+export function StatementActions({ s, today, accounts }: { s: StatementRow; today: string; accounts: AccountRow[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(formatDateTR(today));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fromId, setFromId] = useState<string>("");
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
@@ -36,7 +37,7 @@ export function StatementActions({ s, today }: { s: StatementRow; today: string 
   const pay = (value: number | null) => {
     const paidOn = parseDateTR(date);
     if (!paidOn) return setError("Tarihi GG.AA.YYYY biçiminde yaz.");
-    run(() => payStatement(createClient(), s.id, value, paidOn));
+    run(() => payStatement(createClient(), s.id, value, paidOn, fromId || null));
   };
 
   if (s.phase === "paid") {
@@ -85,7 +86,13 @@ export function StatementActions({ s, today }: { s: StatementRow; today: string 
           <input aria-label="Ödeme tarihi" inputMode="numeric" maxLength={10} value={date} onChange={(e) => setDate(e.target.value)}
             className="min-h-8 w-28 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:ring-2 focus:ring-primary" />
         </label>
-        <span>· banka / nakit hesabından</span>
+        <label className="flex items-center gap-1">
+          hesap
+          <select aria-label="Ödemenin çıktığı hesap" value={fromId} onChange={(e) => setFromId(e.target.value)}
+            className="min-h-8 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:ring-2 focus:ring-primary">
+            {accountChoices(accounts, [], { cards: false }).map((o) => <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>)}
+          </select>
+        </label>
         <button type="button" onClick={() => setOpen(false)} className="ml-auto font-semibold text-primary">Vazgeç</button>
       </div>
       {error ? <p role="alert" className="text-xs text-accent-text">{error}</p> : null}

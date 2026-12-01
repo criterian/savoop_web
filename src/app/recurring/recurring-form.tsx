@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  addRecurring, emptyRecurringForm, entryErrorMessage, recurringFormFrom, recurringKindLabel, updateRecurring, validateRecurring,
-  type RecurringForm as Form, type RecurringKind, type RecurringRow,
+  accountChoices, addRecurring, emptyRecurringForm, entryErrorMessage, recurringFormFrom, recurringKindLabel, updateRecurring, validateRecurring,
+  type AccountRow, type CardSummary, type RecurringForm as Form, type RecurringKind, type RecurringRow,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,8 +22,8 @@ const copy: Record<RecurringKind, { name: string; amount: string; day: string; h
 };
 
 export function RecurringForm({
-  budgetId, cards, editing,
-}: { budgetId: string; cards: { id: string; name: string }[]; editing?: RecurringRow | null }) {
+  budgetId, cards, accounts, editing,
+}: { budgetId: string; cards: CardSummary[]; accounts: AccountRow[]; editing?: RecurringRow | null }) {
   const router = useRouter();
   const [form, setForm] = useState<Form>(() => (editing ? recurringFormFrom(editing) : emptyRecurringForm("income")));
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
@@ -39,7 +39,7 @@ export function RecurringForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const r = validateRecurring(form.kind === "income" ? { ...form, accountId: null } : form);
+    const r = validateRecurring(form);
     if (!r.ok) {
       setErrors(r.errors);
       return;
@@ -95,25 +95,28 @@ export function RecurringForm({
           hint={form.kind === "fixed_expense" ? "Sözleşmeli hat ya da kredi gibi süreli ödemeler için." : undefined}
           {...bind("monthsCount")}
         />
-        {form.kind !== "income" ? (
+        {(() => {
+          const income = form.kind === "income";
+          const onCard = cards.some((c) => c.id === form.accountId);
+          return (
           <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold">Nereden ödeniyor?</span>
+            <span className="text-sm font-semibold">{income ? "Hangi hesaba yatıyor?" : "Nereden ödeniyor?"}</span>
             <select
               name="rec-account"
-              value={form.accountId ?? ""}
+              value={income && onCard ? "" : form.accountId ?? ""}
               onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
               className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary"
             >
-              <option value="">Banka / nakit</option>
-              {cards.map((c) => (
-                <option key={c.id} value={c.id}>{c.name}</option>
+              {accountChoices(accounts, cards, { cards: !income }).map((o) => (
+                <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>
               ))}
             </select>
-            {form.accountId ? (
+            {!income && onCard ? (
               <span className="text-xs text-muted">Karttan ödenen gider kartın ekstresine eklenir ve son ödeme gününde görünür.</span>
             ) : null}
           </label>
-        ) : null}
+          );
+        })()}
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       {editing ? (

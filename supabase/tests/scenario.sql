@@ -287,6 +287,49 @@ select 'kart silinince taksit ve harcamaları da silinir' t,
    and not exists (select 1 from installment_plans p where p.description = 'Telefon cihazı')
    and (select count(*) from transactions t where t.budget_id = b.id and t.kind = 'expense') = 1 ok
   from budgets b where b.name = 'Yeni';
+-- ---- Faz 1: hesaplar, transfer, bakiye, nakit akışı (ayrı bütçe) ----
+select create_budget('Nakit', 1);
+select add_account(b.id, 'bank', 'Vadesiz', 10000, 5000, 0.0425) from budgets b where b.name = 'Nakit';
+select add_account(b.id, 'cash', 'Cüzdan', 500) from budgets b where b.name = 'Nakit';
+select add_transaction(b.id, 'expense', 300, current_date, a.id, c.id, 'Simit')
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Cüzdan'
+  join categories c on c.budget_id = b.id and c.name = 'Yeme-içme' where b.name = 'Nakit';
+select add_transfer(v.id, c.id, 2000, current_date, 'ATM')
+  from budgets b join accounts v on v.budget_id = b.id and v.name = 'Vadesiz' join accounts c on c.budget_id = b.id and c.name = 'Cüzdan'
+ where b.name = 'Nakit';
+select 'hesap: açılış, harcama ve transfer bakiyeye yansır' t,
+       (select o.balance = 8000 and o.overdraft_limit = 5000 and o.is_default from account_overview(b.id) o where o.name = 'Vadesiz')
+   and (select o.balance = 2200 and o.kind = 'cash' from account_overview(b.id) o where o.name = 'Cüzdan') ok
+  from budgets b where b.name = 'Nakit';
+select set_account_balance(a.id, 7500) from accounts a join budgets b on b.id = a.budget_id and b.name = 'Nakit' where a.name = 'Vadesiz';
+select 'hesap: bakiyeyi güncelle bankadaki rakama eşitler' t,
+       account_balance(a.id) = 7500 and a.balance_checked_on = current_date ok
+  from accounts a join budgets b on b.id = a.budget_id and b.name = 'Nakit' where a.name = 'Vadesiz';
+select add_recurring(b.id, 'fixed_expense', 'Kira', 12000, extract(day from current_date + 3)::int, current_date, null, a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Vadesiz' where b.name = 'Nakit';
+select add_recurring(b.id, 'income', 'Maaş', 6000, extract(day from current_date + 10)::int, current_date, null, a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Vadesiz' where b.name = 'Nakit';
+select 'nakit akışı: kira günü -2.300 (KMH), maaşla 3.700' t,
+       (select f.balance = -2300 from cash_flow(b.id, current_date, 20) f where f.title = 'Kira' and f.day = current_date + 3)
+   and (select f.balance = 3700 from cash_flow(b.id, current_date, 20) f where f.title = 'Maaş' and f.day = current_date + 10)
+   and (select l.balance = 9700 and l.overdraft_limit = 5000 from liquidity(b.id) l) ok
+  from budgets b where b.name = 'Nakit';
+select set_occurrence_amount(o.id, 12000) from recurring_occurrences o join recurring_items i on i.id = o.item_id and i.name = 'Kira'
+  join budgets b on b.id = i.budget_id and b.name = 'Nakit' where o.due_date = current_date + 3;
+select 'nakit akışı: erken ödendi işaretlenen kira yine vade gününde sayılır' t,
+       (select f.balance = -2300 from cash_flow(b.id, current_date, 20) f where f.title = 'Kira') ok
+  from budgets b where b.name = 'Nakit';
+select 'hesap: ödenen kira vade gününde bakiyeden düşer' t,
+       account_balance(a.id, current_date + 3) = 7500 - 12000 ok
+  from accounts a join budgets b on b.id = a.budget_id and b.name = 'Nakit' where a.name = 'Vadesiz';
+select add_card(b.id, 'Nakit Kartı', 5) from budgets b where b.name = 'Nakit';
+select 'gelir kredi kartına yatamaz, aynı hesaba transfer olmaz' t,
+       raises(format('select add_recurring(%L, ''income'', ''X'', 100, 1, current_date, null, %L)', b.id, k.id))
+   and raises(format('select add_transfer(%L, %L, 10)', a.id, a.id))
+   and raises(format('select add_transfer(%L, %L, 10)', a.id, k.id)) ok
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Vadesiz'
+  join accounts k on k.budget_id = b.id and k.name = 'Nakit Kartı' where b.name = 'Nakit';
+
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
 select 'add_card: yabancı bütçeye yazamaz' t,
        raises('select add_card(''10000000-0000-0000-0000-000000000001'', ''X'', 5)') ok;
