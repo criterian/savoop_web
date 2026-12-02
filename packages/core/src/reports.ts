@@ -4,7 +4,7 @@
  * hazır tarih aralıkları, URL'ye yazma ve günlere göre gruplama.
  */
 import { addDays, budgetPeriod, type ISODate } from './dates.ts';
-import { parseAmount, parseDateTR } from './entries.ts';
+import { formatDateTR, parseAmount, parseDateTR } from './entries.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any };
@@ -278,4 +278,94 @@ export function filterFromQuery(q: Record<string, string | string[] | undefined>
     accounts: list('hesap'), categories: list('kat'),
     search: one('ara'), min: one('min'), max: one('max'), member: one('kisi') || null,
   };
+}
+
+// ---------------------------------------------------------------- Pro: kayıtlı filtreler
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type TableDb = Db & { from: (table: string) => any };
+
+export interface SavedFilter { id: string; name: string; filter: TransactionFilter }
+
+export const SAVED_FILTER_MAX = 20;
+export const savedFilterMessage: Record<string, string> = {
+  pro_required: 'Kayıtlı filtreler Pro üyelikte.',
+  saved_filter_limit: `En çok ${SAVED_FILTER_MAX} filtre kaydedebilirsin; önce birini sil.`,
+};
+const savedFilterError = (m: string) => new Error(savedFilterMessage[m] ?? m);
+
+/** Kullanıcının bu bütçedeki kayıtlı filtreleri (ada göre) */
+export async function fetchSavedFilters(db: TableDb, budgetId: string): Promise<SavedFilter[]> {
+  const { data, error } = await db.from('saved_filters').select('id, name, query').eq('budget_id', budgetId).order('name');
+  if (error) throw new Error(error.message);
+  return (data as { id: string; name: string; query: Record<string, string> }[])
+    .map((r) => ({ id: r.id, name: r.name, filter: filterFromQuery(r.query ?? {}) }));
+}
+
+/** Aynı ad varsa üzerine yazar */
+export async function saveTransactionFilter(db: Db, budgetId: string, name: string, f: TransactionFilter): Promise<string> {
+  const { data, error } = await db.rpc('save_transaction_filter', { p_budget: budgetId, p_name: name.trim(), p_query: filterToQuery(f) });
+  if (error) throw savedFilterError(error.message);
+  return data as string;
+}
+
+export async function deleteSavedFilter(db: TableDb, id: string): Promise<void> {
+  const { error } = await db.from('saved_filters').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+/** Şu anki filtre kayıtlı olanlardan biriyle aynı mı (çip vurgusu için) */
+export const sameFilter = (a: TransactionFilter, b: TransactionFilter) =>
+  JSON.stringify(filterToQuery(a)) === JSON.stringify(filterToQuery(b));
+
+// ---------------------------------------------------------------- Pro: CSV / Excel dışa aktarma
+
+export const EXPORT_MAX = 10_000;
+
+/** Filtreye uyan bütün işlemler (sayfa sayfa, en çok EXPORT_MAX) */
+export async function fetchAllTransactions(
+  db: Db, budgetId: string, f: TransactionFilter, periodStartDay: number, today: ISODate,
+): Promise<TransactionListRow[]> {
+  const out: TransactionListRow[] = [];
+  const page = 1000;
+  while (out.length < EXPORT_MAX) {
+    const rows = await fetchTransactionList(db, budgetId, f, periodStartDay, today, out.length, page);
+    out.push(...rows);
+    if (rows.length < page) break;
+  }
+  return out.slice(0, EXPORT_MAX);
+}
+
+const csvNumber = (n: number) => n.toFixed(2).replace('.', ',');
+/** Metin alanı: ; " ve satır sonu varsa tırnakla; = + - @ ile başlıyorsa formül sanılmasın diye ' ekle */
+function csvText(v: string | null | undefined): string {
+  let s = (v ?? '').replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t]/.test(s)) s = `'${s}`;
+  return /[";]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/**
+ * Excel'in Türkçe ayarlarıyla doğrudan açılan CSV: UTF-8 BOM, ; ayraç, virgüllü ondalık, CRLF.
+ * Tutar (TL) bütçeye etkisiyle işaretli: harcama −, gelir ve iade +; transfer ve kart ödemesi işaretsiz.
+ */
+export function transactionsCsv(rows: TransactionListRow[], opts: { withMember?: boolean } = {}): string {
+  const head = ['Tarih', 'Saat', 'Tür', 'Açıklama', 'Kategori', 'Hesap', 'Karşı hesap', 'Tutar (TL)', 'Tutar', 'Para birimi'];
+  if (opts.withMember) head.push('Giren');
+  const lines = [head.join(';')];
+  for (const r of rows) {
+    const tl = r.kind === 'expense' ? -r.amount_base : r.amount_base;
+    const cells = [
+      formatDateTR(r.occurred_on), r.occurred_time ?? '', txnKindLabel[r.kind], csvText(r.description), csvText(r.category),
+      csvText(r.account), csvText(r.counter_account), csvNumber(tl), csvNumber(r.amount), r.currency,
+    ];
+    if (opts.withMember) cells.push(csvText(r.created_by_name));
+    lines.push(cells.join(';'));
+  }
+  return '\uFEFF' + lines.join('\r\n') + '\r\n';
+}
+
+/** savoop-islemler-2026-11-15_2026-12-14.csv; aralık yoksa "tumu" */
+export function exportFileName(from: ISODate | null, to: ISODate | null): string {
+  const part = from || to ? `${from ?? 'bas'}_${to ?? 'bugun'}` : 'tumu';
+  return `savoop-islemler-${part}.csv`;
 }

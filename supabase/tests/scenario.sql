@@ -969,3 +969,26 @@ select 'işlemler: hesaba göre gider toplamı gidere eşit' t,
        = (transaction_summary(b.id) ->> 'expense')::numeric ok
   from budgets b where b.name = 'Nakit';
 reset role;
+-- işlemler: kayıtlı filtreler (Pro)
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select save_transaction_filter(b.id, 'Market', '{"kat":"x","donem":"month"}') from budgets b where b.name = 'Nakit';
+select save_transaction_filter(b.id, ' Market ', '{"donem":"year"}') from budgets b where b.name = 'Nakit';
+select 'kayıtlı filtre: aynı ad üzerine yazar, sahibi görür' t,
+       (select count(*) from saved_filters where name = 'Market') = 1
+   and (select query ->> 'donem' from saved_filters where name = 'Market') = 'year' ok;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select 'kayıtlı filtre: başkası göremez' t, not exists (select 1 from saved_filters) ok;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+reset role;
+update subscriptions set status = 'canceled' where user_id = '00000000-0000-0000-0000-000000000001';
+set role authenticated;
+select 'kayıtlı filtre: Pro olmayan kaydedemez' t,
+       error_of(format('select save_transaction_filter(%L, %L, %L)', b.id, 'X', '{}')) = 'pro_required' ok
+  from budgets b where b.name = 'Nakit';
+reset role;
+update subscriptions set status = 'active' where user_id = '00000000-0000-0000-0000-000000000001';
+set role authenticated;
+delete from saved_filters where name = 'Market';
+select 'kayıtlı filtre: sahibi silebilir' t, not exists (select 1 from saved_filters where name = 'Market') ok;
+reset role;

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  activeFilterCount, emptyTransactionFilter, filterFromQuery, filterToQuery, groupByDay, presetRange, transactionTitle,
+  activeFilterCount, emptyTransactionFilter, exportFileName, sameFilter, transactionsCsv, filterFromQuery, filterToQuery, groupByDay, presetRange, transactionTitle,
 } from '../src/reports.ts';
 
 test('hazır tarih aralıkları (devir günü 15)', () => {
@@ -48,4 +48,28 @@ test('zaman dilimi, önceki aralık ve yüzde değişim', async () => {
   assert.equal(pctChange(50, 0), null);
   assert.equal(bucketLabel('2026-12-07', 'week'), '7 Ara');
   assert.equal(bucketLabel('2027-01-01', 'month', true), 'Oca 27');
+});
+
+test('CSV: Türkçe Excel biçimi, işaret, kaçış ve formül koruması', () => {
+  const base = {
+    occurred_time: null, currency: 'TRY', counter_amount: null, category_id: null, account_id: 'a', account_kind: 'bank',
+    counter_account: null, created_by_name: 'Ali', refund_of: null, occurrence_id: null,
+  };
+  const csv = transactionsCsv([
+    { ...base, id: '1', kind: 'expense', occurred_on: '2026-12-02', occurred_time: '13:05', amount: 1234.5, amount_base: 1234.5, description: 'Migros; "büyük" alışveriş', category: 'Market › Gıda', account: 'TEB' },
+    { ...base, id: '2', kind: 'income', occurred_on: '2026-12-01', amount: 100, amount_base: 3500, currency: 'USD', description: '=HYPERLINK("x")', category: null, account: 'Dolar' },
+  ], { withMember: true });
+  assert.ok(csv.startsWith('\uFEFFTarih;Saat;Tür;'));
+  const lines = csv.split('\r\n');
+  assert.equal(lines.length, 4);
+  assert.equal(lines[1], '02.12.2026;13:05;Harcama;"Migros; ""büyük"" alışveriş";Market › Gıda;TEB;;-1234,50;1234,50;TRY;Ali');
+  assert.equal(lines[2], '01.12.2026;;Gelir;"\'=HYPERLINK(""x"")";;Dolar;;3500,00;100,00;USD;Ali');
+  assert.equal(exportFileName('2026-11-15', '2026-12-14'), 'savoop-islemler-2026-11-15_2026-12-14.csv');
+  assert.equal(exportFileName(null, null), 'savoop-islemler-tumu.csv');
+});
+
+test('kayıtlı filtre eşleşmesi adres biçimine göre', () => {
+  const a = { ...emptyTransactionFilter(), kinds: ['expense' as const], search: ' migros ' };
+  assert.ok(sameFilter(a, { ...a, search: 'migros' }));
+  assert.ok(!sameFilter(a, emptyTransactionFilter()));
 });

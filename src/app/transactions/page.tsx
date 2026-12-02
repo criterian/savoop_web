@@ -1,5 +1,5 @@
 import {
-  fetchAccounts, fetchCards, fetchCategoryTree, fetchMembers, fetchTransactionComparison, fetchTransactionList, fetchTransactionSummary,
+  fetchAccounts, fetchCards, fetchCategoryTree, fetchMembers, fetchSavedFilters, fetchTransactionComparison, fetchTransactionList, fetchTransactionSummary,
   fetchTransactionTrend, filterFromQuery, pctChange,
   filterToQuery, groupByDay, presetRange, TRANSACTION_PAGE, transactionTitle, txnKindLabel,
 } from "@savoop/core";
@@ -7,10 +7,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageShell } from "@/components/page-shell";
+import { getAccount } from "@/lib/account";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO, weekday } from "@/lib/format";
 
 import { TransactionFilters, type FilterChoices } from "./filters";
+import { SavedFilters } from "./saved-filters";
 import { TrendChart } from "./trend-chart";
 
 export const metadata: Metadata = { title: "İşlemler · Savoop" };
@@ -30,13 +32,14 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/transa
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const range = presetRange(filter, budget.period_start_day, today);
-  const [rows, summary, trend, prev, accounts, cards, cats, members] = await Promise.all([
+  const [rows, summary, trend, prev, accounts, cards, cats, members, saved, me] = await Promise.all([
     fetchTransactionList(supabase, budget.id, filter, budget.period_start_day, today, 0, shown),
     fetchTransactionSummary(supabase, budget.id, filter, budget.period_start_day, today),
     fetchTransactionTrend(supabase, budget.id, filter, budget.period_start_day, today),
     fetchTransactionComparison(supabase, budget.id, filter, budget.period_start_day, today),
     fetchAccounts(supabase, budget.id, today), fetchCards(supabase, budget.id),
     fetchCategoryTree(supabase, budget.id), fetchMembers(supabase, budget.id).catch(() => []),
+    fetchSavedFilters(supabase, budget.id).catch(() => []), getAccount(),
   ]);
   const names = new Map(cats.map((c) => [c.id, c.name]));
   const choices: FilterChoices = {
@@ -55,6 +58,7 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/transa
   return (
     <>
       <TransactionFilters filter={filter} choices={choices} from={range.from} to={range.to} />
+      <SavedFilters budgetId={budget.id} filter={filter} saved={saved} isPro={me.isPro} count={summary.count} />
 
       <section aria-label="Özet" className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
         <div className="flex items-baseline justify-between gap-3">
