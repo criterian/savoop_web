@@ -781,3 +781,43 @@ select 'hesap silme: kendi bütçesi silinir, ortak bütçe ve diğer üyeler ka
    and not exists (select 1 from budgets where name = 'Silinecek')
    and exists (select 1 from budgets where id = '10000000-0000-0000-0000-000000000001')
    and not exists (select 1 from budget_members where user_id = '00000000-0000-0000-0000-000000000003') ok;
+-- ortak bütçe: davet, roller, ayrılma
+create temp table inv (code text);
+grant all on inv to public;
+insert into inv values (null);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+update inv set code = (select c.code from create_budget_invite('10000000-0000-0000-0000-000000000001', 'viewer') c);
+select 'davet: sahip okunaklı kod üretir ve açık davetlerde görür' t,
+       (select code from inv) ~ '^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$'
+   and exists (select 1 from inv, list_budget_invites('10000000-0000-0000-0000-000000000001') l where l.code = inv.code) ok;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select 'davet: sahip olmayan davet oluşturamaz, açık davetleri göremez' t,
+       raises('select create_budget_invite(''10000000-0000-0000-0000-000000000001'')')
+   and not exists (select 1 from list_budget_invites('10000000-0000-0000-0000-000000000001')) ok;
+select 'davet önizleme: küçük harf ve boşlukla yazılan kod da bulunur' t,
+       exists (select 1 from inv, invite_preview(lower(replace(inv.code, '-', ' '))) p
+                where p.budget_name = 'Ev' and p.state = 'valid' and p.role = 'viewer') ok;
+select accept_budget_invite((select code from inv));
+select 'davet kabul: izleyen olarak katılır, bütçeyi görür ama yazamaz' t,
+       exists (select 1 from my_budgets() where id = '10000000-0000-0000-0000-000000000001' and role = 'viewer')
+   and (select count(*) from transactions where budget_id = '10000000-0000-0000-0000-000000000001') = 4
+   and raises('insert into accounts (budget_id, kind, name) values (''10000000-0000-0000-0000-000000000001'', ''bank'', ''X'')') ok;
+select 'davet tek kullanımlık; izleyen rolleri değiştiremez' t,
+       raises(format('select accept_budget_invite(%L)', (select code from inv)))
+   and raises('select set_member_role(''10000000-0000-0000-0000-000000000001'', ''00000000-0000-0000-0000-000000000002'', ''owner'')')
+   and exists (select 1 from budget_members_overview('10000000-0000-0000-0000-000000000001') o where o.is_me and o.role = 'viewer') ok;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select set_member_role('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002', 'editor');
+select 'roller: sahip rolü değiştirir; son sahip kendini düşüremez ya da ayrılamaz' t,
+       exists (select 1 from budget_members_overview('10000000-0000-0000-0000-000000000001') o
+                where o.user_id = '00000000-0000-0000-0000-000000000002' and o.role = 'editor')
+   and raises('select set_member_role(''10000000-0000-0000-0000-000000000001'', ''00000000-0000-0000-0000-000000000001'', ''editor'')')
+   and raises('select remove_budget_member(''10000000-0000-0000-0000-000000000001'', ''00000000-0000-0000-0000-000000000001'')') ok;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select remove_budget_member('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002');
+select 'ayrılma: üye kendi isteğiyle ayrılır ve bütçeyi artık görmez' t,
+       not exists (select 1 from my_budgets() where id = '10000000-0000-0000-0000-000000000001')
+   and (select count(*) from transactions where budget_id = '10000000-0000-0000-0000-000000000001') = 0 ok;
+reset role;
+drop table inv;

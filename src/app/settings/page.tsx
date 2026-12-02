@@ -1,4 +1,4 @@
-import { fetchCountryMinRate } from "@savoop/core";
+import { fetchCountryMinRate, fetchInvites, fetchMembers, fetchMyBudgets, type BudgetInvite } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -14,12 +14,14 @@ import { DeleteAccount, EmailForm, PasswordForm, ProfileForm, SignOutEverywhere 
 import { BudgetForm } from "./budget-form";
 import { MembershipPanel } from "./membership-panel";
 import { MinRateForm } from "./min-rate-form";
+import { BudgetSwitcher, SharingPanel } from "./sharing-panel";
 
 export const metadata: Metadata = { title: "Ayarlar · Savoop" };
 
 const sections = [
   { id: "profil", label: "Profil" },
   { id: "uyelik", label: "Üyelik" },
+  { id: "ortak", label: "Ortak bütçe" },
   { id: "guvenlik", label: "Giriş ve güvenlik" },
   { id: "butce", label: "Bütçe" },
   { id: "gorunum", label: "Görünüm" },
@@ -69,7 +71,11 @@ const card = "flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5"
 
 async function Settings() {
   const [{ supabase, budget }, me] = await Promise.all([requireBudget(), getAccount()]);
-  const countryRate = await fetchCountryMinRate(supabase, budget.country);
+  const [countryRate, members, budgets] = await Promise.all([
+    fetchCountryMinRate(supabase, budget.country), fetchMembers(supabase, budget.id), fetchMyBudgets(supabase),
+  ]);
+  const myRole = budgets.find((b) => b.id === budget.id)?.role ?? null;
+  const invites: BudgetInvite[] = myRole === "owner" ? await fetchInvites(supabase, budget.id) : [];
   const a = me.account;
 
   return (
@@ -98,6 +104,23 @@ async function Settings() {
         <div className={card}>
           <MembershipPanel isPro={me.isPro} status={a?.status ?? "active"} periodEnd={a?.current_period_end ?? null} />
         </div>
+      </Section>
+
+      <Section id="ortak" title="Ortak bütçe" description="Eşin ya da ailenle aynı bütçeyi birlikte takip edin. Üyeler aynı hesapları, ödemeleri ve projeksiyonu görür; hatırlatmalar herkese gider.">
+        {budgets.length > 1 ? (
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">Açık bütçe</h3>
+            <BudgetSwitcher budgets={budgets} currentId={budget.id} />
+          </div>
+        ) : null}
+        <SharingPanel budgetId={budget.id} budgetName={budget.name} members={members} invites={invites} myRole={myRole} />
+        <Link href="/join" className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-5 hover:border-primary">
+          <span className="flex flex-col gap-0.5">
+            <span className="text-sm font-semibold">Davet koduyla katıl</span>
+            <span className="text-xs text-muted">Biri seni bütçesine davet ettiyse kodu ya da bağlantıyı buraya gir</span>
+          </span>
+          <span aria-hidden className="text-primary">›</span>
+        </Link>
       </Section>
 
       <Section id="guvenlik" title="Giriş ve güvenlik" description="E-posta adresin, şifren ve açık oturumların.">

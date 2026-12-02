@@ -68,16 +68,15 @@ async function unwrap<T>(p: PromiseLike<{ data: T; error: { message: string } | 
 
 const num = (v: unknown) => (v == null ? 0 : Number(v));
 
-/** Kullanıcının ilk (şimdilik tek) bütçesi; yoksa null */
-export async function fetchBudget(db: Db): Promise<Budget | null> {
+/** Seçili bütçe (preferredId üyesi olunan bir bütçeyse), yoksa ilk bütçe; hiç yoksa null */
+export async function fetchBudget(db: Db, preferredId?: string | null): Promise<Budget | null> {
   const rows = await unwrap<Budget[]>(
     db.from('budgets')
       .select('id, name, period_start_day, country, base_currency, min_payment_rate')
       .is('deleted_at', null)
-      .order('created_at')
-      .limit(1),
+      .order('created_at'),
   );
-  const b = rows[0];
+  const b = rows.find((r) => r.id === preferredId) ?? rows[0];
   return b ? { ...b, min_payment_rate: b.min_payment_rate == null ? null : Number(b.min_payment_rate) } : null;
 }
 

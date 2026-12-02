@@ -14,3 +14,4 @@ export * from './savings.ts';
 export * from './categories.ts';
 export * from './transfers.ts';
 export * from './membership.ts';
+export * from './sharing.ts';

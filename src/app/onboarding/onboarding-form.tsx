@@ -1,6 +1,7 @@
 "use client";
 
 import { createBudget } from "@savoop/core";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -49,6 +50,7 @@ export function OnboardingForm() {
         hint="Maaşın ayın 15'inde yatıyorsa 15 yaz. Sonradan Ayarlar'dan değiştirebilirsin."
       />
       <Button type="submit" busy={busy}>Bütçeyi oluştur</Button>
+      <Link href="/join" className="self-center text-sm font-semibold text-primary hover:underline">Davet kodum var, ortak bütçeye katıl</Link>
     </form>
   );
 }
