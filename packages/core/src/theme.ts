@@ -62,6 +62,15 @@ export const seriesColors = {
   planned: '#8A6FB0',
 } as const;
 
+/**
+ * Varlık / borç grafiği: iki seri, her temada kendi zeminine göre doğrulandı
+ * (açıklık bandı, doygunluk, renk körlüğü ayrımı, kontrast).
+ */
+export const chartColors = {
+  light: { assets: '#00897B', debts: '#C6601F' },
+  dark: { assets: '#16A3AC', debts: '#D9692A' },
+} as const;
+
 export const fonts = {
   body: 'Inter',
   display: 'Space Grotesk',

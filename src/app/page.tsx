@@ -2,6 +2,8 @@ import { budgetPeriod, fetchCashFlow, fetchLiquidity, fetchMarketRates, fetchMyR
 import { Suspense } from "react";
 
 import { CashSummary } from "@/components/cash-flow";
+import { NetWorthChart } from "@/components/net-worth-chart";
+import { QuickAddFab } from "@/components/quick-add-fab";
 import { RatesCard } from "@/components/rates-card";
 import { Sidebar } from "@/components/sidebar";
 import { requireBudget } from "@/lib/data";
@@ -11,11 +13,12 @@ export default function OverviewPage() {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar active="/" />
-      <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 py-6 md:px-8 md:py-7">
+      <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 pb-28 pt-6 md:px-8 md:pb-28 md:pt-7">
         <Suspense fallback={<p className="text-sm text-muted">Yükleniyor…</p>}>
           <Overview />
         </Suspense>
       </main>
+      <QuickAddFab />
     </div>
   );
 }
@@ -85,17 +88,9 @@ async function Overview() {
 
       <CashSummary rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={45} />
 
-      <RatesCard rates={myRates} all={allRates} />
+      <NetWorthChart nw={nw} />
 
-      {nw.parts.some((x) => x.amount !== 0 && x.part !== "liquid") ? (
-        <a href="/wealth" className="flex items-baseline justify-between gap-3 rounded-2xl border border-line bg-surface p-5 hover:border-primary">
-          <span className="flex flex-col">
-            <span className="text-sm font-semibold">Net varlık</span>
-            <span className="text-xs text-muted">Varlıklar {money(nw.assets)} · borçlar {money(Math.abs(nw.liabilities))}</span>
-          </span>
-          <span className={`font-display text-xl font-semibold tabular-nums ${nw.total < 0 ? "text-accent-text" : ""}`}>{money(nw.total)}</span>
-        </a>
-      ) : null}
+      <RatesCard rates={myRates} all={allRates} />
 
       {load === 0 && income === 0 ? (
         <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">

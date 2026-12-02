@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { LoanRow } from '../src/loans.ts';
 import {
-  applyRate, depositInterest, emptyDepositForm, emptyGoalForm, emptyHoldingForm, holdingGain, holdingValue, netWorthFrom, parseDecimal,
+  applyRate, depositInterest, emptyDepositForm, emptyGoalForm, emptyHoldingForm, holdingGain, holdingValue, netWorthFrom, netWorthSides, parseDecimal,
   validateDeposit, validateGoal, validateHolding, type HoldingRow,
 } from '../src/savings.ts';
 
@@ -49,6 +49,14 @@ test('netWorthFrom: krediler ve KMH borç tarafında', () => {
   assert.equal(nw.assets, 19300);
   assert.equal(nw.liabilities, -8400);
   assert.equal(nw.total, 10900);
+  const { assets, debts, scale } = netWorthSides(nw);
+  assert.deepEqual(assets.items.map((i) => i.part), ['deposits', 'holdings', 'receivables']);
+  assert.equal(assets.total, 19300);
+  assert.deepEqual(debts.items.map((i) => [i.label, i.amount]), [
+    ['Kredi kartı borcu', 4500], ['Eksi bakiye (KMH)', 2000], ['Kişilere borçlar', 1000], ['Kredi borcu (kalan anapara)', 900],
+  ]);
+  assert.equal(debts.total, 8400);
+  assert.equal(scale, 19300);
 });
 
 test('otomatik kur: seçilince ad, birim, fiyat dolar; fiyat zorunlu değil', () => {

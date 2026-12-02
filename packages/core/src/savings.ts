@@ -410,6 +410,33 @@ export async function fetchNetWorth(db: Db, budgetId: string, today: ISODate): P
   return netWorthFrom(data as { part: string; amount: number }[], loans);
 }
 
+export interface NetWorthSide {
+  total: number;
+  /** büyükten küçüğe; tutar her zaman pozitif */
+  items: { part: NetWorthPart; label: string; amount: number }[];
+}
+
+/**
+ * Ana sayfa grafiği için: varlıklar ve borçlar iki taraf, ölçek ikisinin büyüğü.
+ * Eksi nakit (KMH kullanımı) borç tarafında "Eksi bakiye (KMH)" olarak görünür.
+ */
+export function netWorthSides(nw: NetWorth): { assets: NetWorthSide; debts: NetWorthSide; scale: number } {
+  const side = (sign: 1 | -1): NetWorthSide => {
+    const items = nw.parts
+      .filter((p) => p.amount * sign > 0.004)
+      .map((p) => ({
+        part: p.part,
+        label: p.part === 'liquid' && sign < 0 ? 'Eksi bakiye (KMH)' : netWorthLabel[p.part],
+        amount: round2(Math.abs(p.amount)),
+      }))
+      .sort((a, b) => b.amount - a.amount);
+    return { total: round2(items.reduce((s, i) => s + i.amount, 0)), items };
+  };
+  const assets = side(1);
+  const debts = side(-1);
+  return { assets, debts, scale: Math.max(assets.total, debts.total, 1) };
+}
+
 // ---------------------------------------------------------------- özet ekranı kurları
 
 export interface WatchedRate extends MarketRate {

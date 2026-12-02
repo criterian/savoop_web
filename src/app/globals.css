@@ -21,6 +21,8 @@
   --accent-soft: #f6e0cd;
   --hero: #0f3d3e;
   --hero-muted: #7fb3b8;
+  --chart-assets: #00897b;
+  --chart-debts: #c6601f;
 }
 
 /* Koyu değerler iki yerde: sistem koyu ve seçim yoksa, ya da koyu seçildiyse */
@@ -42,6 +44,8 @@
     --accent-soft: #3a1f10;
     --hero: #0f3d3e;
     --hero-muted: #7fb3b8;
+    --chart-assets: #16a3ac;
+    --chart-debts: #d9692a;
   }
 }
 :root[data-theme="dark"] {
@@ -61,6 +65,8 @@
   --accent-soft: #3a1f10;
   --hero: #0f3d3e;
   --hero-muted: #7fb3b8;
+  --chart-assets: #16a3ac;
+  --chart-debts: #d9692a;
 }
 
 @theme inline {
@@ -79,6 +85,8 @@
   --color-accent-soft: var(--accent-soft);
   --color-hero: var(--hero);
   --color-hero-muted: var(--hero-muted);
+  --color-chart-assets: var(--chart-assets);
+  --color-chart-debts: var(--chart-debts);
   /* temadan bağımsız palet renkleri (kart yüzleri gibi her iki temada aynı kalanlar) */
   --color-teal: #2e6f73;
   --color-deep-teal: #0f3d3e;
