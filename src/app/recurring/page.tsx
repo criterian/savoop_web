@@ -1,4 +1,4 @@
-import { dayOfMonth, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, intervalLabel, monthlyEquivalent, occurrencePhaseLabel, recurringKindLabel } from "@savoop/core";
+import { dayOfMonth, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, intervalLabel, monthlyEquivalent, occurrencePhaseLabel, recurringTypeLabel } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -64,8 +64,9 @@ async function Recurring({ searchParams }: { searchParams: PageProps<"/recurring
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-sm font-semibold">{r.name}</span>
                   <span className="text-xs text-muted">
-                    {recurringKindLabel[r.kind]} · {r.interval_months > 1 ? `${intervalLabel[r.interval_months].toLowerCase()}` : `her ayın ${dayOfMonth(r.day_of_month)}`}
+                    {recurringTypeLabel(r)} · {r.interval_months > 1 ? `${intervalLabel[r.interval_months].toLowerCase()}` : `her ayın ${dayOfMonth(r.day_of_month)}`}
                     {r.account_name ? ` · ${r.account_name}` : ""}
+                    {r.on_card && r.charge_day ? ` · karttan ${dayOfMonth(r.charge_day)} çekilir` : ""}
                     {r.months_count ? ` · ${r.remaining} ${r.interval_months > 1 ? "kez" : "ay"} kaldı` : ""}
                     {r.interval_months > 1 && r.kind !== "income" ? ` · aylık karşılığı ${money(monthlyEquivalent(r.amount, r.interval_months))}` : ""}
                     {r.next_due ? ` · sıradaki ${shortDate(r.next_due)}` : ""}

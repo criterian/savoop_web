@@ -106,3 +106,15 @@ test('validateRecurring: dönemsel kalemde gün ilk ödeme tarihinden alınır',
   const monthly = validateRecurring({ ...emptyRecurringForm('fixed_expense'), name: 'Kira', amount: '20.000', dayOfMonth: '5' });
   assert.ok(monthly.ok && monthly.value.startDate === null && monthly.value.intervalMonths === 1);
 });
+
+test('validateRecurring: abonelik yalnızca sabit giderde, çekim günü 1-31', async () => {
+  const { recurringTypeLabel } = await import('../src/entries.ts');
+  const sub = validateRecurring({ ...emptyRecurringForm('fixed_expense', true), name: 'Netflix', amount: '230', dayOfMonth: '15' });
+  assert.ok(sub.ok && sub.value.isSubscription && sub.value.chargeDay === null);
+  const bill = validateRecurring({ ...emptyRecurringForm('variable_expense', true), name: 'Elektrik', amount: '800', dayOfMonth: '20', chargeDay: '3' });
+  assert.ok(bill.ok && !bill.value.isSubscription && bill.value.chargeDay === 3);
+  const bad = validateRecurring({ ...emptyRecurringForm('variable_expense'), name: 'Su', amount: '300', dayOfMonth: '10', chargeDay: '40' });
+  assert.ok(!bad.ok && bad.errors.chargeDay);
+  assert.equal(recurringTypeLabel({ kind: 'fixed_expense', is_subscription: true }), 'Abonelik');
+  assert.equal(recurringTypeLabel({ kind: 'variable_expense' }), 'Fatura');
+});

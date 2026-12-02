@@ -742,6 +742,23 @@ select 'döviz kredi: dolar hesabından 500 USD, TL hesabından güncel karşıl
    and (select account_balance(id) from accounts where name = 'Vadesiz' and budget_id = (select id from budgets where name = 'Nakit'))
          = (select tl from loan_before) - round(500 * (select price from market_rates where code = 'USD'), 2) ok;
 drop table loan_before;
+-- abonelik ve fatura, karttan çekim günü
+select add_recurring(b.id, 'variable_expense', 'Kart elektriği', 800, 20, p_account => k.id, p_charge_day => 3)
+  from budgets b join accounts k on k.budget_id = b.id and k.name = 'Nakit Kartı' where b.name = 'Nakit';
+select add_recurring(b.id, 'fixed_expense', 'Netflix', 230, 15, p_account => k.id, p_is_subscription => true)
+  from budgets b join accounts k on k.budget_id = b.id and k.name = 'Nakit Kartı' where b.name = 'Nakit';
+select 'fatura: karta bağlıysa tekrar çekim gününde oluşur ve ekstreye girer, son ödeme günü korunur' t,
+       not exists (select 1 from recurring_occurrences o join recurring_items i on i.id = o.item_id
+                    where i.name = 'Kart elektriği' and (extract(day from o.due_date) <> 3 or o.statement_id is null))
+   and exists (select 1 from recurring_items where name = 'Kart elektriği' and day_of_month = 20 and charge_day = 3) ok;
+select 'abonelik: listede abonelik ve kart bilgisiyle, faturada abonelik işaretlenemez' t,
+       exists (select 1 from budgets b, recurring_overview(b.id) r where b.name = 'Nakit' and r.name = 'Netflix' and r.is_subscription and r.on_card)
+   and raises(format('select add_recurring(%L, ''variable_expense'', ''Su'', 300, 10, p_is_subscription => true)', b.id)) ok
+  from budgets b where b.name = 'Nakit';
+select update_recurring(i.id, 'Kart elektriği', 800, 20, null, i.account_id, null, null, null, 7) from recurring_items i where i.name = 'Kart elektriği';
+select 'fatura: çekim günü değişince planlı tekrarlar yeni güne taşınır' t,
+       not exists (select 1 from recurring_occurrences o join recurring_items i on i.id = o.item_id
+                    where i.name = 'Kart elektriği' and o.status = 'planned' and o.due_date >= current_date and extract(day from o.due_date) <> 7) ok;
 drop table liq_before;
 drop table vad_before;
 reset role;

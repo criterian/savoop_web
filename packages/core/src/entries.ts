@@ -13,8 +13,12 @@ export type RecurringKind = 'income' | 'fixed_expense' | 'variable_expense';
 export const recurringKindLabel: Record<RecurringKind, string> = {
   income: 'Gelir',
   fixed_expense: 'Sabit gider',
-  variable_expense: 'Değişken fatura',
+  variable_expense: 'Fatura',
 };
+
+/** Listelerde görünen tür: sabit giderlerden abonelik işaretliler "Abonelik" */
+export const recurringTypeLabel = (r: { kind: RecurringKind; is_subscription?: boolean }) =>
+  r.is_subscription ? 'Abonelik' : recurringKindLabel[r.kind];
 
 /** "12.500", "12500,75", "1.250,5 ₺" → sayı; geçersizse null */
 export function parseAmount(raw: string): number | null {
@@ -123,6 +127,10 @@ export interface RecurringForm {
   interval: RecurringInterval;
   /** dönemsel kalemlerde ilk (ya da sıradaki) ödeme tarihi, GG.AA.YYYY; gün buradan alınır */
   firstDue: string;
+  /** sabit tutarlı abonelik (Netflix, Spotify); yalnızca sabit giderde */
+  isSubscription: boolean;
+  /** kredi kartına bağlıysa karttan çekildiği gün (fatura kesimi); boşsa ödeme günü */
+  chargeDay: string;
 }
 export type RecurringInterval = 1 | 2 | 3 | 4 | 6 | 12;
 export const recurringIntervals: RecurringInterval[] = [1, 3, 6, 12];
@@ -132,8 +140,9 @@ export const intervalLabel: Record<RecurringInterval, string> = {
 /** Dönemsel bir tutarın aylık karşılığı (biriktirme için) */
 export const monthlyEquivalent = (amount: number, interval: number) => Math.round((amount / Math.max(1, interval)) * 100) / 100;
 
-export const emptyRecurringForm = (kind: RecurringKind): RecurringForm => ({
+export const emptyRecurringForm = (kind: RecurringKind, isSubscription = false): RecurringForm => ({
   kind, name: '', amount: '', dayOfMonth: '', monthsCount: '', accountId: null, interval: 1, firstDue: '',
+  isSubscription: kind === 'fixed_expense' && isSubscription, chargeDay: '',
 });
 
 export interface RecurringInput {
@@ -146,6 +155,8 @@ export interface RecurringInput {
   intervalMonths: RecurringInterval;
   /** dönemsel kalemlerde ilk ödeme tarihi; aylıkta null (bugünden başlar) */
   startDate: ISODate | null;
+  isSubscription: boolean;
+  chargeDay: number | null;
 }
 
 export function validateRecurring(f: RecurringForm): Result<RecurringInput, keyof RecurringForm> {
@@ -174,10 +185,18 @@ export function validateRecurring(f: RecurringForm): Result<RecurringInput, keyo
       errors.monthsCount = periodic ? 'Kaç kez ödeneceğini 1 ile 600 arasında yaz; süresizse boş bırak.' : 'Ay sayısı 1 ile 600 arasında olmalı; süresizse boş bırak.';
     } else monthsCount = n;
   }
+  let chargeDay: number | null = null;
+  if (f.chargeDay.trim()) {
+    chargeDay = parseDay(f.chargeDay);
+    if (chargeDay == null) errors.chargeDay = 'Çekim günü 1 ile 31 arasında olmalı; bilmiyorsan boş bırak.';
+  }
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    value: { kind: f.kind, name, amount: amount!, dayOfMonth: dayOfMonth!, monthsCount, accountId: f.accountId, intervalMonths: f.interval, startDate },
+    value: {
+      kind: f.kind, name, amount: amount!, dayOfMonth: dayOfMonth!, monthsCount, accountId: f.accountId, intervalMonths: f.interval, startDate,
+      isSubscription: f.kind === 'fixed_expense' && f.isSubscription, chargeDay,
+    },
   };
 }
 
@@ -185,6 +204,7 @@ export async function addRecurring(db: Db, budgetId: string, r: RecurringInput, 
   const { data, error } = await db.rpc('add_recurring', {
     p_budget: budgetId, p_kind: r.kind, p_name: r.name, p_amount: r.amount, p_day_of_month: r.dayOfMonth,
     p_months_count: r.monthsCount, p_account: r.accountId, p_interval_months: r.intervalMonths,
+    p_is_subscription: r.isSubscription, p_charge_day: r.chargeDay,
     ...((r.startDate ?? startDate) ? { p_start_date: r.startDate ?? startDate } : {}),
   });
   if (error) throw new Error(error.message);
@@ -210,6 +230,11 @@ export interface RecurringRow {
   next_amount: number | null;
   remaining: number;
   interval_months: RecurringInterval;
+  is_subscription: boolean;
+  /** karttan çekim günü (yalnızca kartta anlamlı) */
+  charge_day: number | null;
+  /** kredi kartına bağlı mı */
+  on_card: boolean;
 }
 
 export async function fetchRecurring(db: Db, budgetId: string, today: ISODate): Promise<RecurringRow[]> {
@@ -226,7 +251,7 @@ export function entryErrorMessage(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/yetkin yok|row-level security/i.test(m)) return 'Bu bütçeye ekleme yetkin yok.';
   if (/fetch|network/i.test(m)) return 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.';
-  if (/gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez|eklenemez|taşınamaz|bulunamadı|kalmadı|kapatılmış/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
+  if (/gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez|eklenemez|taşınamaz|bulunamadı|kalmadı|kapatılmış|kullanılamaz|ödenebilir|ödenemez|kapatılabilir|desteklenmiyor|yapılmalı|tutarını yaz/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
   return 'Kaydedilemedi. Biraz sonra tekrar dene.';
 }
 
@@ -596,13 +621,14 @@ export const recurringFormFrom = (r: RecurringRow): RecurringForm => ({
   kind: r.kind, name: r.name, amount: amountText(r.amount), dayOfMonth: String(r.day_of_month),
   monthsCount: r.months_count ? String(r.months_count) : '', accountId: r.account_id,
   interval: r.interval_months ?? 1, firstDue: formatDateTR(r.next_due ?? r.start_date),
+  isSubscription: !!r.is_subscription, chargeDay: r.charge_day ? String(r.charge_day) : '',
 });
 
 export async function updateRecurring(db: Db, itemId: string, r: RecurringInput): Promise<void> {
   const { error } = await db.rpc('update_recurring', {
     p_item: itemId, p_name: r.name, p_amount: r.amount, p_day_of_month: r.dayOfMonth,
     p_months_count: r.monthsCount, p_account: r.accountId, p_interval_months: r.intervalMonths,
-    p_start_date: r.startDate,
+    p_start_date: r.startDate, p_is_subscription: r.isSubscription, p_charge_day: r.chargeDay,
   });
   if (error) throw new Error(error.message);
 }
