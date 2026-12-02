@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, CurrencySelect, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 
 export function AccountForm({ budgetId, editing }: { budgetId: string; editing?: AccountRow | null }) {
@@ -24,6 +24,7 @@ export function AccountForm({ budgetId, editing }: { budgetId: string; editing?:
     error: errors[k],
   });
   const bank = form.kind === "bank";
+  const cur = form.currency === "TRY" ? "₺" : form.currency;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -79,11 +80,13 @@ export function AccountForm({ budgetId, editing }: { budgetId: string; editing?:
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Ad" placeholder={bank ? "ör. Garanti vadesiz" : "ör. Cüzdan"} {...bind("name")} />
-        <Field label="Güncel bakiye (₺)" placeholder="ör. 12.500" inputMode="decimal" {...bind("balance")}
+        <CurrencySelect name="acc-currency" value={form.currency} onChange={(currency) => setForm((f) => ({ ...f, currency }))}
+          hint={editing ? "Hareketi olan hesabın para birimi değişmez." : "Döviz hesabının bakiyesi toplamlara TCMB kuruyla TL olarak eklenir."} />
+        <Field label={`Güncel bakiye (${cur})`} placeholder="ör. 12.500" inputMode="decimal" {...bind("balance")}
           hint={bank ? "Banka uygulamandaki rakam. KMH kullanıyorsan başına - koy." : "Şu an elindeki nakit."} />
         {bank ? (
           <>
-            <Field label="KMH limiti (isteğe bağlı, ₺)" placeholder="Kredili mevduat yoksa boş bırak" inputMode="decimal" {...bind("overdraftLimit")} />
+            <Field label={`KMH limiti (isteğe bağlı, ${cur})`} placeholder="Kredili mevduat yoksa boş bırak" inputMode="decimal" {...bind("overdraftLimit")} />
             <Field label="KMH aylık faizi (isteğe bağlı, %)" placeholder="ör. 4,25" inputMode="decimal" maxLength={6} {...bind("overdraftRate")} />
           </>
         ) : null}

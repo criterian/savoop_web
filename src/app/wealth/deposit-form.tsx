@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, CurrencySelect, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 
 export function DepositForm({ budgetId, today, accounts, editing }: { budgetId: string; today: string; accounts: AccountRow[]; editing?: DepositRow | null }) {
@@ -59,7 +59,11 @@ export function DepositForm({ budgetId, today, accounts, editing }: { budgetId: 
       <h2 className="text-sm font-semibold">{editing ? `${editing.name} · düzenle` : "Vadeli hesap ekle"}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Ad (isteğe bağlı)" placeholder="ör. Garanti 32 gün" {...bind("name")} />
-        {editing ? null : <Field label="Yatırılan tutar (₺)" placeholder="ör. 100.000" inputMode="decimal" {...bind("amount")} />}
+        {editing ? null : (
+          <CurrencySelect name="dep-currency" value={form.currency} hint="Döviz mevduatı toplamlara TCMB kuruyla TL olarak eklenir."
+            onChange={(currency) => setForm((f) => ({ ...f, currency, fromAccountId: accounts.find((a) => a.id === f.fromAccountId)?.currency === currency ? f.fromAccountId : null }))} />
+        )}
+        {editing ? null : <Field label={`Yatırılan tutar (${form.currency === "TRY" ? "₺" : form.currency})`} placeholder="ör. 100.000" inputMode="decimal" {...bind("amount")} />}
         <Field label="Yıllık faiz (%, brüt)" placeholder="ör. 45" inputMode="decimal" maxLength={6} {...bind("rate")} />
         <Field label="Stopaj (%, isteğe bağlı)" placeholder="ör. 15" inputMode="decimal" maxLength={5} hint="Bankanın faizden kestiği vergi oranı." {...bind("withholding")} />
         <Field label="Başlangıç" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} {...bind("start")} />
@@ -70,12 +74,12 @@ export function DepositForm({ budgetId, today, accounts, editing }: { budgetId: 
             <select name="dep-from" value={form.fromAccountId ?? ""} onChange={(ev) => setForm((f) => ({ ...f, fromAccountId: ev.target.value || null }))}
               className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
               <option value="">Zaten vadelide (bakiye olarak gir)</option>
-              {accounts.map((ac) => <option key={ac.id} value={ac.id}>{ac.name} hesabından aktar</option>)}
+              {accounts.filter((ac) => ac.currency === form.currency).map((ac) => <option key={ac.id} value={ac.id}>{ac.name} hesabından aktar</option>)}
             </select>
           </label>
         )}
       </div>
-      {preview != null ? <p className="text-sm text-muted">Vade sonunda beklenen net faiz yaklaşık <span className="font-semibold text-primary">{money(preview)}</span>.</p> : null}
+      {preview != null ? <p className="text-sm text-muted">Vade sonunda beklenen net faiz yaklaşık <span className="font-semibold text-primary">{money(preview, form.currency)}</span>.</p> : null}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="flex items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>

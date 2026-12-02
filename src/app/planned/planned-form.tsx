@@ -76,7 +76,7 @@ export function PlannedForm({ budgetId, accounts, cards, editing }: { budgetId: 
           <span className="text-sm font-semibold">{income ? "Hangi hesaba girecek?" : "Nereden ödenecek?"}</span>
           <select name="planned-account" value={form.accountId ?? ""} onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
             className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
-            {accountChoices(accounts, cards, { cards: !income }).map((o) => <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>)}
+            {accountChoices(accounts, cards, { cards: !income, baseOnly: true }).map((o) => <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>)}
           </select>
           {onCard ? <span className="text-xs text-muted">Karttan ödenecek gider projeksiyonda kartın son ödeme gününün dönemine yazılır.</span> : null}
         </label>

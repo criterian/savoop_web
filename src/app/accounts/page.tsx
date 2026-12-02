@@ -45,13 +45,15 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/accounts">
                   <span className="text-sm font-semibold">{a.name}</span>
                   <span className="text-xs text-muted">
                     {accountKindLabel[a.kind]}
-                    {a.overdraft_limit > 0 ? ` · KMH ${money(a.overdraft_limit)}` : ""}
+                    {a.currency !== "TRY" ? ` · ${a.currency}` : ""}
+                    {a.overdraft_limit > 0 ? ` · KMH ${money(a.overdraft_limit, a.currency)}` : ""}
                     {a.is_default ? " · varsayılan" : ""}
                     {a.balance_checked_on ? ` · ${shortDate(a.balance_checked_on)} güncellendi` : ""}
                   </span>
                 </span>
                 <span className="text-right">
-                  <span className={`block text-sm font-semibold tabular-nums ${a.balance < 0 ? "text-accent-text" : ""}`}>{money(a.balance)}</span>
+                  <span className={`block text-sm font-semibold tabular-nums ${a.balance < 0 ? "text-accent-text" : ""}`}>{money(a.balance, a.currency)}</span>
+                  {a.currency !== "TRY" && a.balance_base != null ? <span className="block text-xs text-muted tabular-nums">≈ {money(a.balance_base)}</span> : null}
                   {a.balance < 0 ? <span className="block text-xs text-accent-text">KMH kullanılıyor</span> : null}
                 </span>
                 <Link href={`?edit=${a.id}#duzenle`} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline">

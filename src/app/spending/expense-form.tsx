@@ -18,10 +18,12 @@ export function ExpenseForm({
   budgetId, today, cards, accounts, categories, editing,
 }: { budgetId: string; today: string; cards: CardSummary[]; accounts: AccountRow[]; categories: CategoryOption[]; editing?: TransactionRow | null }) {
   const router = useRouter();
-  const [form, setForm] = useState<Form>(() => (editing ? expenseFormFrom(editing) : emptyExpenseForm(today)));
+  const [form, setForm] = useState<Form>(() => (editing ? expenseFormFrom(editing, accounts.find((a) => a.is_default)?.id) : emptyExpenseForm(today)));
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
+  // Seçili hesabın para birimi (null: varsayılan TL hesap)
+  const cur = accounts.find((x) => x.id === form.accountId)?.currency ?? "TRY";
   const bind = (k: "amount" | "occurredOn" | "occurredTime" | "description") => ({
     name: `exp-${k}`,
     value: form[k],
@@ -71,7 +73,8 @@ export function ExpenseForm({
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Tutar (₺)" placeholder="ör. 450" inputMode="decimal" {...bind("amount")} />
+        <Field label={`Tutar (${cur === "TRY" ? "₺" : cur})`} placeholder="ör. 450" inputMode="decimal" {...bind("amount")}
+          hint={cur !== "TRY" ? `${cur} hesabından: kategori toplamına TCMB kuruyla TL olarak eklenir.` : undefined} />
         <label className="flex flex-col gap-1.5">
           <span className="text-sm font-semibold">Kategori</span>
           <select name="exp-category" value={form.categoryId ?? ""} aria-invalid={errors.categoryId ? true : undefined} className={selectCls(errors.categoryId)}

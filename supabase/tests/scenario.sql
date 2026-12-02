@@ -663,3 +663,62 @@ select 'push: son gün hatırlatması ayrı (14 Ara 09:05)' t,
 update notification_prefs set enabled = false;
 select 'push: kapalıysa gönderim yok' t, not exists (select 1 from pending_push_reminders('2026-12-14 06:05:00+00')) ok;
 select 'tr_money' t, tr_money(17705.4) = '17.705 ₺' and tr_money(950) = '950 ₺' ok;
+
+-- ---- para birimi: döviz hesapları ve borçlar ----
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+create temp table liq_before as select l.balance from budgets b, liquidity(b.id) l where b.name = 'Nakit';
+select add_account(b.id, 'bank', 'Dolar', 1000, p_currency => 'USD') from budgets b where b.name = 'Nakit';
+select 'döviz: hesap kendi para biriminde, TL karşılığı kurla' t,
+       exists (select 1 from budgets b, account_overview(b.id) o
+                where b.name = 'Nakit' and o.name = 'Dolar' and o.currency = 'USD' and o.balance = 1000
+                  and o.balance_base = round(1000 * (select price from market_rates where code = 'USD'), 2)) ok;
+select 'döviz: likit bakiyeye TL karşılığıyla eklenir' t,
+       (select l.balance from budgets b, liquidity(b.id) l where b.name = 'Nakit')
+         = (select balance from liq_before) + round(1000 * (select price from market_rates where code = 'USD'), 2) ok;
+select add_transaction(b.id, 'expense', 10, current_date, a.id)
+  from budgets b join accounts a on a.budget_id = b.id and a.name = 'Dolar' where b.name = 'Nakit';
+select 'döviz: harcama hesabın para biriminde, kategori için TL karşılığı saklanır' t,
+       exists (select 1 from transactions t join accounts a on a.id = t.account_id and a.name = 'Dolar'
+                where t.kind = 'expense' and t.amount = 10 and t.currency = 'USD'
+                  and t.amount_base = round(10 * (select price from market_rates where code = 'USD'), 2))
+   and (select account_balance(id) from accounts where name = 'Dolar') = 990 ok;
+select 'döviz: farklı para birimine transferde alınan tutar zorunlu' t,
+       raises(format('select add_transfer(%L, %L, 5000)', v.id, d.id)) ok
+  from accounts v join accounts d on d.budget_id = v.budget_id and d.name = 'Dolar'
+ where v.name = 'Vadesiz' and v.budget_id = (select id from budgets where name = 'Nakit');
+create temp table vad_before as select account_balance(id) bal from accounts where name = 'Vadesiz' and budget_id = (select id from budgets where name = 'Nakit');
+select add_transfer(v.id, d.id, 5000, current_date, 'Döviz alımı', 100)
+  from accounts v join accounts d on d.budget_id = v.budget_id and d.name = 'Dolar'
+ where v.name = 'Vadesiz' and v.budget_id = (select id from budgets where name = 'Nakit');
+select 'döviz: TL → USD transferi iki hesaba kendi tutarıyla yansır' t,
+       (select account_balance(id) from accounts where name = 'Dolar') = 1090
+   and (select account_balance(id) from accounts where name = 'Vadesiz' and budget_id = (select id from budgets where name = 'Nakit'))
+         = (select bal from vad_before) - 5000
+   and exists (select 1 from transactions where description = 'Döviz alımı' and amount_base = 5000 and counter_amount = 100) ok;
+select 'döviz: düzenli kalem ve kart ödemesi döviz hesabına bağlanamaz' t,
+       raises(format('select add_recurring(%L, ''fixed_expense'', ''Kira'', 100, 5, p_account => %L)', b.id, d.id))
+   and raises(format('select pay_card(%L, 100, current_date, %L)', k.id, d.id)) ok
+  from budgets b join accounts d on d.budget_id = b.id and d.name = 'Dolar'
+  join accounts k on k.budget_id = b.id and k.name = 'Nakit Kartı' where b.name = 'Nakit';
+select 'döviz: desteklenmeyen para birimi reddedilir' t,
+       raises(format('select add_account(%L, ''bank'', ''X'', 0, p_currency => ''XYZ'')', b.id)) ok from budgets b where b.name = 'Nakit';
+select 'döviz: borcun hesabı aynı para biriminde olmalı' t,
+       raises(format('select add_debt(%L, ''John'', ''borrowed'', 200, p_account => %L, p_currency => ''USD'')', b.id, v.id)) ok
+  from budgets b join accounts v on v.budget_id = b.id and v.name = 'Vadesiz' where b.name = 'Nakit';
+select add_debt(b.id, 'John', 'borrowed', 200, p_account => d.id, p_currency => 'USD')
+  from budgets b join accounts d on d.budget_id = b.id and d.name = 'Dolar' where b.name = 'Nakit';
+select 'döviz: USD borç hesaba USD girer, özet TL karşılığını verir' t,
+       (select account_balance(id) from accounts where name = 'Dolar') = 1290
+   and exists (select 1 from budgets b, debt_overview(b.id) o where b.name = 'Nakit' and o.person = 'John' and o.currency = 'USD'
+                 and o.remaining = 200 and o.remaining_base = round(200 * (select price from market_rates where code = 'USD'), 2)) ok;
+select update_account(add_account(b.id, 'cash', 'Kasa', 0), 'Kasa', p_currency => 'EUR') from budgets b where b.name = 'Nakit';
+select 'döviz: hareketi olan hesabın para birimi değişmez, boş hesabınki değişir' t,
+       raises(format('select update_account(%L, ''Dolar'', p_currency => ''EUR'')', d.id))
+   and exists (select 1 from accounts where name = 'Kasa' and currency = 'EUR') ok
+  from accounts d where d.name = 'Dolar';
+select 'döviz: varsayılan hesap ana para biriminde kalır' t,
+       (select currency from accounts where id = find_default_cash_account(b.id)) = 'TRY' ok from budgets b where b.name = 'Nakit';
+drop table liq_before;
+drop table vad_before;
+reset role;

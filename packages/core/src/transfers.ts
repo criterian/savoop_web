@@ -5,6 +5,7 @@
 import { addTransfer } from './accounts.ts';
 import type { ISODate } from './dates.ts';
 import { formatDateTR, parseAmount, parseDateTR, type FieldErrors } from './entries.ts';
+import { BASE_CURRENCY } from './format.ts';
 import { addDebtPayment } from './loans.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,6 +29,8 @@ export interface TransferTarget {
   /** hesapta bakiye; kartta en yakın ekstrenin kalanı; kredide sıradaki taksit; borçta kalan */
   amount: number | null;
   due_date: ISODate | null;
+  /** hesap ve kişisel borçta döviz olabilir; kart ve kredi TL */
+  currency: string;
 }
 
 export const targetKey = (t: Pick<TransferTarget, 'kind' | 'id'>) => `${t.kind}:${t.id}`;
@@ -45,13 +48,20 @@ export interface UnifiedTransferForm {
   fromId: string | null;
   target: string | null; // targetKey
   amount: string;
+  /** para birimleri farklı hesaplar arasında: karşı hesaba geçen tutar */
+  counterAmount: string;
   date: string;
   description: string;
 }
 
 export const emptyUnifiedTransfer = (today: ISODate, fromId: string | null = null, target: string | null = null): UnifiedTransferForm => ({
-  fromId, target, amount: '', date: formatDateTR(today), description: '',
+  fromId, target, amount: '', counterAmount: '', date: formatDateTR(today), description: '',
 });
+
+/** Kaynak ile hedefin para birimi farklıysa (yalnızca hesaplar arası transferde) karşı tutar istenir */
+export function needsCounterAmount(from: TransferTarget | undefined, target: TransferTarget | undefined): boolean {
+  return !!from && !!target && target.kind === 'account' && from.currency !== target.currency;
+}
 
 /** Hedef seçilince ödenecek tutar önerilir (hesap transferinde boş kalır) */
 export function suggestAmount(t: TransferTarget | undefined): string {
@@ -64,6 +74,8 @@ export interface UnifiedTransferInput {
   target: TransferTarget;
   /** kredi taksitinde boşsa taksit tutarı */
   amount: number | null;
+  /** farklı para birimli hesaba transferde karşı hesaba geçen tutar */
+  counterAmount: number | null;
   date: ISODate;
   description: string | null;
 }
@@ -71,9 +83,20 @@ export interface UnifiedTransferInput {
 export function validateUnifiedTransfer(f: UnifiedTransferForm, targets: TransferTarget[]): Result<UnifiedTransferInput, keyof UnifiedTransferForm> {
   const errors: FieldErrors<keyof UnifiedTransferForm> = {};
   const target = targets.find((t) => targetKey(t) === f.target);
+  const from = targets.find((t) => t.kind === 'account' && t.id === f.fromId);
   if (!f.fromId) errors.fromId = 'Paranın çıktığı hesabı seç.';
   if (!target) errors.target = 'Paranın gideceği yeri seç.';
   else if (target.kind === 'account' && target.id === f.fromId) errors.target = 'İki farklı hesap seç.';
+  else if (from && (target.kind === 'card' || target.kind === 'loan') && from.currency !== BASE_CURRENCY) {
+    errors.fromId = target.kind === 'card' ? 'Kart borcu TL hesabından ödenir.' : 'Kredi taksiti TL hesabından ödenir.';
+  } else if (from && target.kind === 'debt' && from.currency !== target.currency) {
+    errors.fromId = `Bu borç ${target.currency}; aynı para biriminde bir hesap seç.`;
+  }
+  let counterAmount: number | null = null;
+  if (needsCounterAmount(from, target)) {
+    counterAmount = parseAmount(f.counterAmount);
+    if (counterAmount == null || counterAmount <= 0) errors.counterAmount = `${target!.name} hesabına geçen ${target!.currency} tutarını yaz.`;
+  }
   let amount: number | null = null;
   if (f.amount.trim()) {
     amount = parseAmount(f.amount);
@@ -85,14 +108,14 @@ export function validateUnifiedTransfer(f: UnifiedTransferForm, targets: Transfe
   const date = parseDateTR(f.date);
   if (!date) errors.date = 'Tarihi GG.AA.YYYY biçiminde yaz.';
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { fromId: f.fromId!, target: target!, amount, date: date!, description: f.description.trim() || null } };
+  return { ok: true, value: { fromId: f.fromId!, target: target!, amount, counterAmount, date: date!, description: f.description.trim() || null } };
 }
 
 /** Hedefe göre doğru işlemi yapar; kullanıcıya gösterilecek kısa sonucu döner */
 export async function executeTransfer(db: Db, t: UnifiedTransferInput): Promise<string> {
   const { target } = t;
   if (target.kind === 'account') {
-    await addTransfer(db, { fromId: t.fromId, toId: target.id, amount: t.amount!, date: t.date, description: t.description });
+    await addTransfer(db, { fromId: t.fromId, toId: target.id, amount: t.amount!, date: t.date, description: t.description, counterAmount: t.counterAmount });
     return `${target.name} hesabına aktarıldı.`;
   }
   if (target.kind === 'card') {

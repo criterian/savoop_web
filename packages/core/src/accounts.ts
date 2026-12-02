@@ -4,6 +4,7 @@
 import type { CardSummary } from './api.ts';
 import type { ISODate } from './dates.ts';
 import { formatDateTR, parseAmount, parseDateTR, parsePercent, type FieldErrors } from './entries.ts';
+import { BASE_CURRENCY } from './format.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -17,7 +18,10 @@ export interface AccountRow {
   kind: LiquidKind;
   name: string;
   currency: string;
+  /** hesabın kendi para biriminde */
   balance: number;
+  /** TL karşılığı (kur yoksa null) */
+  balance_base: number | null;
   overdraft_limit: number;
   overdraft_rate: number | null;
   balance_checked_on: ISODate | null;
@@ -30,7 +34,7 @@ export async function fetchAccounts(db: Db, budgetId: string, today: ISODate): P
   const { data, error } = await db.rpc('account_overview', { p_budget: budgetId, p_today: today });
   if (error) throw new Error(error.message);
   return (data as AccountRow[]).map((a) => ({
-    ...a, balance: n(a.balance), overdraft_limit: n(a.overdraft_limit),
+    ...a, balance: n(a.balance), balance_base: a.balance_base == null ? null : Number(a.balance_base), overdraft_limit: n(a.overdraft_limit),
     overdraft_rate: a.overdraft_rate == null ? null : Number(a.overdraft_rate),
   }));
 }
@@ -51,9 +55,10 @@ export interface AccountForm {
   balance: string;
   overdraftLimit: string;
   overdraftRate: string; // aylık %, isteğe bağlı
+  currency: string;
 }
 export const emptyAccountForm = (kind: LiquidKind = 'bank'): AccountForm => ({
-  kind, name: '', balance: '', overdraftLimit: '', overdraftRate: '',
+  kind, name: '', balance: '', overdraftLimit: '', overdraftRate: '', currency: BASE_CURRENCY,
 });
 
 const txt = (v: number | null) => (v == null || v === 0 ? '' : String(v).replace('.', ','));
@@ -61,6 +66,7 @@ export const accountFormFrom = (a: AccountRow): AccountForm => ({
   kind: a.kind, name: a.name, balance: String(a.balance).replace('.', ','),
   overdraftLimit: txt(a.overdraft_limit),
   overdraftRate: a.overdraft_rate == null ? '' : String(Math.round(a.overdraft_rate * 10000) / 100).replace('.', ','),
+  currency: a.currency,
 });
 
 export interface AccountInput {
@@ -69,6 +75,7 @@ export interface AccountInput {
   balance: number;
   overdraftLimit: number;
   overdraftRate: number | null;
+  currency: string;
 }
 
 export function validateAccount(f: AccountForm): Result<AccountInput, keyof AccountForm> {
@@ -95,22 +102,23 @@ export function validateAccount(f: AccountForm): Result<AccountInput, keyof Acco
   }
   if (f.kind === 'cash' && balance < 0) errors.balance = 'Nakit bakiye eksi olamaz.';
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { kind: f.kind, name, balance, overdraftLimit, overdraftRate } };
+  return { ok: true, value: { kind: f.kind, name, balance, overdraftLimit, overdraftRate, currency: f.currency || BASE_CURRENCY } };
 }
 
 export async function addAccount(db: Db, budgetId: string, a: AccountInput): Promise<string> {
   const { data, error } = await db.rpc('add_account', {
     p_budget: budgetId, p_kind: a.kind, p_name: a.name, p_balance: a.balance,
-    p_overdraft_limit: a.overdraftLimit, p_overdraft_rate: a.overdraftRate,
+    p_overdraft_limit: a.overdraftLimit, p_overdraft_rate: a.overdraftRate, p_currency: a.currency,
   });
   if (error) throw new Error(error.message);
   return data as string;
 }
 
-/** Ad ve KMH; bakiye değiştiyse "bakiyeyi güncelle" ayrıca çağrılır */
+/** Ad, KMH ve para birimi (yalnızca hareketsiz hesapta); bakiye değiştiyse "bakiyeyi güncelle" ayrıca çağrılır */
 export async function updateAccount(db: Db, account: AccountRow, a: AccountInput): Promise<void> {
   const { error } = await db.rpc('update_account', {
     p_account: account.id, p_name: a.name, p_overdraft_limit: a.overdraftLimit, p_overdraft_rate: a.overdraftRate,
+    p_currency: a.currency === account.currency ? null : a.currency,
   });
   if (error) throw new Error(error.message);
   if (Math.abs(a.balance - account.balance) >= 0.005) await setAccountBalance(db, account.id, a.balance);
@@ -153,9 +161,12 @@ export function validateTransfer(f: TransferForm): Result<{ fromId: string; toId
   return { ok: true, value: { fromId: f.fromId!, toId: f.toId!, amount: amount!, date: date!, description: f.description.trim() || null } };
 }
 
-export async function addTransfer(db: Db, t: { fromId: string; toId: string; amount: number; date: ISODate; description: string | null }): Promise<void> {
+export async function addTransfer(
+  db: Db, t: { fromId: string; toId: string; amount: number; date: ISODate; description: string | null; counterAmount?: number | null },
+): Promise<void> {
   const { error } = await db.rpc('add_transfer', {
     p_from: t.fromId, p_to: t.toId, p_amount: t.amount, p_occurred_on: t.date, p_description: t.description,
+    p_counter_amount: t.counterAmount ?? null,
   });
   if (error) throw new Error(error.message);
 }
@@ -167,12 +178,14 @@ export async function addTransfer(db: Db, t: { fromId: string; toId: string; amo
  * (sunucu null'u varsayılan hesaba yazar), böylece eski kayıtlar ve yeni bütçeler aynı çalışır.
  */
 export function accountChoices(
-  liquid: AccountRow[], cards: CardSummary[] = [], opts: { cards?: boolean } = { cards: true },
-): { value: string | null; label: string }[] {
-  const base = liquid.length
-    ? liquid.map((a) => ({ value: a.is_default ? null : a.id, label: a.name }))
-    : [{ value: null, label: 'Banka / nakit' }];
-  return opts.cards ? [...base, ...cards.map((c) => ({ value: c.id as string | null, label: c.name }))] : base;
+  liquid: AccountRow[], cards: CardSummary[] = [], opts: { cards?: boolean; baseOnly?: boolean } = { cards: true },
+): { value: string | null; label: string; currency: string }[] {
+  // Düzenli kalem, kredi ve planlı kalemler yalnızca TL hesaplarla çalışır
+  const pool = opts.baseOnly ? liquid.filter((a) => a.currency === BASE_CURRENCY) : liquid;
+  const base = pool.length
+    ? pool.map((a) => ({ value: a.is_default ? null : a.id, label: a.currency === BASE_CURRENCY ? a.name : `${a.name} (${a.currency})`, currency: a.currency }))
+    : [{ value: null, label: 'Banka / nakit', currency: BASE_CURRENCY }];
+  return opts.cards ? [...base, ...cards.map((c) => ({ value: c.id as string | null, label: c.name, currency: BASE_CURRENCY }))] : base;
 }
 
 // ---------------------------------------------------------------- nakit akışı

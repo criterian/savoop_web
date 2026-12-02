@@ -416,33 +416,37 @@ export interface TransactionRow {
   occurred_on: ISODate;
   /** SS:DD; eski kayıtlarda boş */
   occurred_time: string | null;
+  /** TL karşılığı (toplamlar bununla) */
   amount: number;
+  /** hesabın para biriminde girilen tutar */
+  original_amount: number;
+  currency: string;
   description: string | null;
   category: string | null;
   account: string;
   is_card: boolean;
   category_id: string | null;
-  /** Kart ise kart hesabı; banka/nakit ise null (formda "Banka / nakit") */
+  /** Harcamanın yapıldığı hesap (kart, banka ya da nakit) */
   account_id: string | null;
 }
 
 /** Bir tarih aralığındaki harcama ve iadeler, yeniden eskiye */
 export async function fetchTransactions(db: Db, budgetId: string, from: ISODate, to: ISODate): Promise<TransactionRow[]> {
   const { data, error } = await db.from('transactions')
-    .select('id, kind, occurred_on, occurred_time, amount_base, description, category_id, account_id, categories(name), accounts!transactions_account_id_fkey(name, kind)')
+    .select('id, kind, occurred_on, occurred_time, amount, currency, amount_base, description, category_id, account_id, categories(name), accounts!transactions_account_id_fkey(name, kind)')
     .eq('budget_id', budgetId).in('kind', ['expense', 'refund']).is('deleted_at', null)
     .gte('occurred_on', from).lte('occurred_on', to)
     .order('occurred_on', { ascending: false }).order('occurred_time', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data as {
-    id: string; kind: TransactionRow['kind']; occurred_on: ISODate; occurred_time: string | null; amount_base: number; description: string | null;
+    id: string; kind: TransactionRow['kind']; occurred_on: ISODate; occurred_time: string | null; amount: number; currency: string; amount_base: number; description: string | null;
     category_id: string | null; account_id: string;
     categories: { name: string } | null; accounts: { name: string; kind: string } | null;
   }[]).map((r) => ({
-    id: r.id, kind: r.kind, occurred_on: r.occurred_on, occurred_time: r.occurred_time?.slice(0, 5) ?? null, amount: Number(r.amount_base), description: r.description,
+    id: r.id, kind: r.kind, occurred_on: r.occurred_on, occurred_time: r.occurred_time?.slice(0, 5) ?? null, amount: Number(r.amount_base), original_amount: Number(r.amount), currency: r.currency, description: r.description,
     category: r.categories?.name ?? null, account: r.accounts?.name ?? '', is_card: r.accounts?.kind === 'credit_card',
-    category_id: r.category_id, account_id: r.accounts?.kind === 'credit_card' ? r.account_id : null,
+    category_id: r.category_id, account_id: r.account_id,
   }));
 }
 
@@ -603,8 +607,10 @@ export async function updateRecurring(db: Db, itemId: string, r: RecurringInput)
   if (error) throw new Error(error.message);
 }
 
-export const expenseFormFrom = (t: TransactionRow): ExpenseForm => ({
-  kind: t.kind === 'refund' ? 'refund' : 'expense', amount: amountText(t.amount), accountId: t.account_id,
+/** defaultAccountId: formda varsayılan hesap null ile gösterilir */
+export const expenseFormFrom = (t: TransactionRow, defaultAccountId?: string | null): ExpenseForm => ({
+  kind: t.kind === 'refund' ? 'refund' : 'expense', amount: amountText(t.original_amount),
+  accountId: defaultAccountId && t.account_id === defaultAccountId ? null : t.account_id,
   categoryId: t.category_id, occurredOn: formatDateTR(t.occurred_on), occurredTime: t.occurred_time ?? '', description: t.description ?? '',
 });
 

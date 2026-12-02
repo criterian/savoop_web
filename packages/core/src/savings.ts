@@ -2,6 +2,7 @@
  * Birikim ve varlıklar: vadeli hesaplar, döviz / altın / yatırım, birikim hedefleri, net varlık.
  */
 import type { ISODate } from './dates.ts';
+import { BASE_CURRENCY } from './format.ts';
 import { formatDateTR, parseAmount, parseDateTR, parsePercent, type FieldErrors } from './entries.ts';
 import { fetchLoans, loanSummary, type LoanRow } from './loans.ts';
 
@@ -48,6 +49,9 @@ export interface DepositRow {
   expected_interest: number;
   accrued_interest: number;
   days_left: number;
+  currency: string;
+  /** TL karşılığı (kur yoksa null) */
+  balance_base: number | null;
 }
 
 export async function fetchDeposits(db: Db, budgetId: string, today: ISODate): Promise<DepositRow[]> {
@@ -56,6 +60,7 @@ export async function fetchDeposits(db: Db, budgetId: string, today: ISODate): P
   return (data as DepositRow[]).map((d) => ({
     ...d, balance: num(d.balance), deposit_rate: num(d.deposit_rate), withholding_rate: num(d.withholding_rate),
     expected_interest: num(d.expected_interest), accrued_interest: num(d.accrued_interest), days_left: num(d.days_left),
+    balance_base: d.balance_base == null ? null : Number(d.balance_base),
   }));
 }
 
@@ -67,15 +72,16 @@ export interface DepositForm {
   end: string;
   withholding: string; // stopaj %, ör. 15
   fromAccountId: string | null; // null: tutar açılış bakiyesi olur
+  currency: string;              // yalnızca açılışta seçilir
 }
 
 export const emptyDepositForm = (today: ISODate): DepositForm => ({
-  name: '', amount: '', rate: '', start: formatDateTR(today), end: '', withholding: '', fromAccountId: null,
+  name: '', amount: '', rate: '', start: formatDateTR(today), end: '', withholding: '', fromAccountId: null, currency: BASE_CURRENCY,
 });
 
 export const depositFormFrom = (d: DepositRow): DepositForm => ({
   name: d.name, amount: decimalText(d.balance), rate: percentText(d.deposit_rate), start: formatDateTR(d.deposit_start),
-  end: formatDateTR(d.deposit_end), withholding: percentText(d.withholding_rate), fromAccountId: null,
+  end: formatDateTR(d.deposit_end), withholding: percentText(d.withholding_rate), fromAccountId: null, currency: d.currency,
 });
 
 export interface DepositInput {
@@ -86,6 +92,7 @@ export interface DepositInput {
   end: ISODate;
   withholding: number;
   fromAccountId: string | null;
+  currency: string;
 }
 
 export function validateDeposit(f: DepositForm, editing = false): Result<DepositInput, keyof DepositForm> {
@@ -103,13 +110,13 @@ export function validateDeposit(f: DepositForm, editing = false): Result<Deposit
   const w = f.withholding.trim() ? parsePercent(f.withholding) : 0;
   if (w == null || Number.isNaN(w)) errors.withholding = 'Stopaj oranını yaz (ör. 15) ya da boş bırak.';
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { name, amount: amount ?? 0, rate: rate!, start: start!, end: end!, withholding: w!, fromAccountId: f.fromAccountId } };
+  return { ok: true, value: { name, amount: amount ?? 0, rate: rate!, start: start!, end: end!, withholding: w!, fromAccountId: f.fromAccountId, currency: f.currency || BASE_CURRENCY } };
 }
 
 export async function addDeposit(db: Db, budgetId: string, d: DepositInput): Promise<string> {
   const { data, error } = await db.rpc('add_deposit', {
     p_budget: budgetId, p_name: d.name, p_amount: d.amount, p_rate: d.rate, p_start: d.start, p_end: d.end,
-    p_withholding: d.withholding, p_from_account: d.fromAccountId,
+    p_withholding: d.withholding, p_from_account: d.fromAccountId, p_currency: d.currency,
   });
   if (error) throw new Error(error.message);
   return data as string;

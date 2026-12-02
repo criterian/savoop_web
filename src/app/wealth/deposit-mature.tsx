@@ -17,7 +17,9 @@ export function DepositMature({ deposit, accounts, today }: { deposit: DepositRo
   const [mode, setMode] = useState<"renew" | "close">("renew");
   const [until, setUntil] = useState(formatDateTR(addDays(deposit.deposit_end, term)));
   const [rate, setRate] = useState(String(Math.round(deposit.deposit_rate * 10000) / 100).replace(".", ","));
-  const [to, setTo] = useState(accounts.find((a) => a.is_default)?.id ?? accounts[0]?.id ?? "");
+  // Vadeli kapanınca para aynı para birimindeki bir hesaba aktarılır
+  const targets = accounts.filter((a) => a.currency === deposit.currency);
+  const [to, setTo] = useState(targets.find((a) => a.is_default)?.id ?? targets[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const due = deposit.deposit_end <= today;
@@ -59,7 +61,7 @@ export function DepositMature({ deposit, accounts, today }: { deposit: DepositRo
   return (
     <div className="flex w-full flex-col gap-2 rounded-xl bg-surface-alt p-3 text-xs text-muted">
       <label className="flex flex-wrap items-center gap-2">
-        Hesaba geçen net faiz (₺)
+        Hesaba geçen net faiz ({deposit.currency === "TRY" ? "₺" : deposit.currency})
         <input inputMode="decimal" value={interest} onChange={(e) => setInterest(e.target.value)} className={`${input} w-28`} />
       </label>
       <div className="flex flex-wrap items-center gap-3">
@@ -74,7 +76,8 @@ export function DepositMature({ deposit, accounts, today }: { deposit: DepositRo
         </div>
       ) : (
         <select aria-label="Aktarılacak hesap" value={to} onChange={(e) => setTo(e.target.value)} className={input}>
-          {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          {targets.length ? targets.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)
+            : <option value="">Önce {deposit.currency} bir vadesiz hesap ekle</option>}
         </select>
       )}
       <div className="flex items-center gap-3">

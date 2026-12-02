@@ -50,14 +50,14 @@ async function Debts({ searchParams }: { searchParams: PageProps<"/debts">["sear
                     <span className="text-sm font-semibold">{d.person}</span>
                     <span className="text-xs text-muted">
                       {lent ? "Alacak" : "Borç"} · {shortDate(d.issued_on)}
-                      {done ? " · kapandı" : d.paid > 0 ? ` · ${money(d.paid)} ${lent ? "alındı" : "ödendi"}` : ""}
+                      {done ? " · kapandı" : d.paid > 0 ? ` · ${money(d.paid, d.currency)} ${lent ? "alındı" : "ödendi"}` : ""}
                       {!done && d.due_date ? ` · vade ${shortDate(d.due_date)}` : ""}
                       {d.account_name ? ` · ${d.account_name}` : ""}
                       {d.note ? ` · ${d.note}` : ""}
                     </span>
                   </span>
                   <span className={`text-sm font-semibold tabular-nums ${lent ? "text-primary" : "text-accent-text"}`}>
-                    {lent ? "+" : "−"}{money(done ? d.amount : d.remaining)}
+                    {lent ? "+" : "−"}{money(done ? d.amount : d.remaining, d.currency)}
                   </span>
                   {!done ? <DebtPayment debt={d} accounts={accounts} today={today} /> : null}
                   <Link href={`?edit=${d.id}#duzenle`} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline">Düzenle</Link>

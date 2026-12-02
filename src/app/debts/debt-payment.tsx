@@ -49,7 +49,7 @@ export function DebtPayment({ debt, accounts, today }: { debt: DebtRow; accounts
       <input aria-label="Tarih" inputMode="numeric" maxLength={10} value={date} onChange={(e) => setDate(e.target.value)} className={`${input} w-28`} />
       <select aria-label={lent ? "Hangi hesaba girdi" : "Hangi hesaptan çıktı"} value={accountId} onChange={(e) => setAccountId(e.target.value)} className={input}>
         <option value="">Hesaba yansımasın</option>
-        {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+        {accounts.filter((a) => a.currency === debt.currency).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
       </select>
       <button type="button" disabled={busy} onClick={save} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary disabled:opacity-60">Kaydet</button>
       <button type="button" onClick={() => setOpen(false)} className="font-semibold text-primary">Vazgeç</button>

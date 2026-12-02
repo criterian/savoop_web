@@ -90,7 +90,7 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
           <span className="text-sm font-semibold">Hangi hesaptan ödeniyor?</span>
           <select name="loan-account" value={form.accountId ?? defaultId} onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
             className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
-            {accounts.length ? accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>) : <option value="">Banka / nakit</option>}
+            {accounts.some((a) => a.currency === "TRY") ? accounts.filter((a) => a.currency === "TRY").map((a) => <option key={a.id} value={a.id}>{a.name}</option>) : <option value="">Banka / nakit</option>}
           </select>
         </label>
       </div>

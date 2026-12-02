@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  emptyUnifiedTransfer, entryErrorMessage, executeTransfer, suggestAmount, targetKey, transferSources, transferTargetGroup,
+  emptyUnifiedTransfer, entryErrorMessage, executeTransfer, needsCounterAmount, suggestAmount, targetKey, transferSources, transferTargetGroup,
   validateUnifiedTransfer, type TransferTarget, type TransferTargetKind, type UnifiedTransferForm as Form,
 } from "@savoop/core";
 import { useRouter } from "next/navigation";
@@ -17,10 +17,10 @@ const selectCls = (err?: string) =>
 const kinds: TransferTargetKind[] = ["account", "card", "loan", "debt"];
 
 function optionLabel(t: TransferTarget) {
-  if (t.kind === "account") return `${t.name} · ${t.detail} · ${money(t.amount ?? 0)}`;
+  if (t.kind === "account") return `${t.name} · ${t.detail} · ${money(t.amount ?? 0, t.currency)}`;
   if (t.kind === "card") return `${t.name} · ${t.detail}${t.due_date ? ` · son ödeme ${shortDate(t.due_date)}` : ""}`;
   if (t.kind === "loan") return `${t.name} · taksit ${money(t.amount ?? 0)}${t.due_date ? ` · ${shortDate(t.due_date)}` : ""}`;
-  return `${t.name} · kalan ${money(t.amount ?? 0)}`;
+  return `${t.name} · kalan ${money(t.amount ?? 0, t.currency)}`;
 }
 
 /** Tek formda: hesaba transfer, kart borcu, kredi taksiti ya da kişiye borç ödemesi */
@@ -40,6 +40,8 @@ export function TransferPanel({ targets, today, initialTarget, title = "Transfer
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const target = targets.find((t) => targetKey(t) === form.target);
   const from = sources.find((s) => s.id === form.fromId);
+  const counter = needsCounterAmount(from, target);
+  const unit = (c?: string) => (!c || c === "TRY" ? "₺" : c);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -72,7 +74,7 @@ export function TransferPanel({ targets, today, initialTarget, title = "Transfer
           <span className="text-sm font-semibold">Nereden</span>
           <select name="tr-from" value={form.fromId ?? ""} className={selectCls(errors.fromId)}
             onChange={(e) => setForm((f) => ({ ...f, fromId: e.target.value || null }))}>
-            {sources.map((a) => <option key={a.id} value={a.id}>{a.name} · {money(a.amount ?? 0)}</option>)}
+            {sources.map((a) => <option key={a.id} value={a.id}>{a.name} · {money(a.amount ?? 0, a.currency)}</option>)}
           </select>
           {errors.fromId ? <span className="text-xs text-accent-text">{errors.fromId}</span> : null}
         </label>
@@ -98,9 +100,14 @@ export function TransferPanel({ targets, today, initialTarget, title = "Transfer
             <span className="text-xs text-muted">Gönderilecek yer yok: başka bir hesap, kart, kredi ya da kişiye borç ekleyince burada görünür.</span>
           ) : null}
         </label>
-        <Field label="Tutar (₺)" name="tr-amount" placeholder={target?.kind === "loan" ? "Boşsa taksit tutarı" : "ör. 2.000"} inputMode="decimal"
+        <Field label={`Tutar (${unit(from?.currency)})`} name="tr-amount" placeholder={target?.kind === "loan" ? "Boşsa taksit tutarı" : "ör. 2.000"} inputMode="decimal"
           value={form.amount} error={errors.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
           hint={target?.kind === "card" ? "Ödenmemiş ekstrelere son ödeme tarihi en yakın olandan başlayarak dağıtılır." : target?.kind === "loan" ? "Sıradaki taksit ödendi olarak işaretlenir." : undefined} />
+        {counter ? (
+          <Field label={`${target!.name} hesabına geçen (${unit(target!.currency)})`} name="tr-counter" placeholder="Bankanın çevirdiği tutar" inputMode="decimal"
+            value={form.counterAmount} error={errors.counterAmount} onChange={(e) => setForm((f) => ({ ...f, counterAmount: e.target.value }))}
+            hint="Para birimleri farklı: döviz alım/satımında bankanın uyguladığı kurla geçen tutar." />
+        ) : null}
         <Field label="Tarih" name="tr-date" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} value={form.date} error={errors.date}
           onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
         {target?.kind === "account" ? (

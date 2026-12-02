@@ -3,6 +3,7 @@
  */
 import type { ISODate } from './dates.ts';
 import { formatDateTR, parseAmount, parseDateTR, parsePercent, type FieldErrors } from './entries.ts';
+import { BASE_CURRENCY } from './format.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -199,18 +200,25 @@ export interface DebtRow {
   account_name: string | null;
   note: string | null;
   last_paid_on: ISODate | null;
+  currency: string;
+  /** kalanın TL karşılığı (kur yoksa null) */
+  remaining_base: number | null;
 }
 
 export async function fetchDebts(db: Db, budgetId: string): Promise<DebtRow[]> {
   const { data, error } = await db.rpc('debt_overview', { p_budget: budgetId });
   if (error) throw new Error(error.message);
-  return (data as DebtRow[]).map((d) => ({ ...d, amount: n(d.amount), paid: n(d.paid), remaining: n(d.remaining) }));
+  return (data as DebtRow[]).map((d) => ({
+    ...d, amount: n(d.amount), paid: n(d.paid), remaining: n(d.remaining),
+    remaining_base: d.remaining_base == null ? null : Number(d.remaining_base),
+  }));
 }
 
-/** Kişi bazında açık alacak ve borç toplamları */
+/** Kişi bazında açık alacak ve borç toplamları (TL karşılığıyla) */
 export function debtTotals(rows: DebtRow[]) {
+  const tl = (d: DebtRow) => d.remaining_base ?? d.remaining;
   return rows.reduce(
-    (t, d) => (d.direction === 'lent' ? { ...t, receivable: t.receivable + d.remaining } : { ...t, payable: t.payable + d.remaining }),
+    (t, d) => (d.direction === 'lent' ? { ...t, receivable: t.receivable + tl(d) } : { ...t, payable: t.payable + tl(d) }),
     { receivable: 0, payable: 0 },
   );
 }
@@ -223,13 +231,14 @@ export interface DebtForm {
   dueDate: string; // boş olabilir
   accountId: string | null;
   note: string;
+  currency: string;
 }
 export const emptyDebtForm = (today: ISODate, direction: DebtDirection = 'lent'): DebtForm => ({
-  direction, person: '', amount: '', issuedOn: formatDateTR(today), dueDate: '', accountId: null, note: '',
+  direction, person: '', amount: '', issuedOn: formatDateTR(today), dueDate: '', accountId: null, note: '', currency: BASE_CURRENCY,
 });
 export const debtFormFrom = (d: DebtRow): DebtForm => ({
   direction: d.direction, person: d.person, amount: txt(d.amount), issuedOn: formatDateTR(d.issued_on),
-  dueDate: d.due_date ? formatDateTR(d.due_date) : '', accountId: d.account_id, note: d.note ?? '',
+  dueDate: d.due_date ? formatDateTR(d.due_date) : '', accountId: d.account_id, note: d.note ?? '', currency: d.currency,
 });
 
 export interface DebtInput {
@@ -240,6 +249,7 @@ export interface DebtInput {
   dueDate: ISODate | null;
   accountId: string | null;
   note: string | null;
+  currency: string;
 }
 
 export function validateDebt(f: DebtForm): Result<DebtInput, keyof DebtForm> {
@@ -256,13 +266,13 @@ export function validateDebt(f: DebtForm): Result<DebtInput, keyof DebtForm> {
     if (!dueDate) errors.dueDate = 'Vade tarihini GG.AA.YYYY biçiminde yaz; yoksa boş bırak.';
   }
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { direction: f.direction, person, amount: amount!, issuedOn: issuedOn!, dueDate, accountId: f.accountId, note: f.note.trim() || null } };
+  return { ok: true, value: { direction: f.direction, person, amount: amount!, issuedOn: issuedOn!, dueDate, accountId: f.accountId, note: f.note.trim() || null, currency: f.currency || BASE_CURRENCY } };
 }
 
 export async function addDebt(db: Db, budgetId: string, d: DebtInput): Promise<string> {
   const { data, error } = await db.rpc('add_debt', {
     p_budget: budgetId, p_person: d.person, p_direction: d.direction, p_amount: d.amount,
-    p_issued_on: d.issuedOn, p_due_date: d.dueDate, p_account: d.accountId, p_note: d.note,
+    p_issued_on: d.issuedOn, p_due_date: d.dueDate, p_account: d.accountId, p_note: d.note, p_currency: d.currency,
   });
   if (error) throw new Error(error.message);
   return data as string;
@@ -271,7 +281,7 @@ export async function addDebt(db: Db, budgetId: string, d: DebtInput): Promise<s
 export async function updateDebt(db: Db, debtId: string, d: DebtInput): Promise<void> {
   const { error } = await db.rpc('update_debt', {
     p_debt: debtId, p_person: d.person, p_amount: d.amount, p_issued_on: d.issuedOn, p_due_date: d.dueDate,
-    p_account: d.accountId, p_note: d.note,
+    p_account: d.accountId, p_note: d.note, p_currency: d.currency,
   });
   if (error) throw new Error(error.message);
 }

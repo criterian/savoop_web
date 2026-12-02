@@ -90,7 +90,7 @@ export function StatementActions({ s, today, accounts }: { s: StatementRow; toda
           hesap
           <select aria-label="Ödemenin çıktığı hesap" value={fromId} onChange={(e) => setFromId(e.target.value)}
             className="min-h-8 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:ring-2 focus:ring-primary">
-            {accountChoices(accounts, [], { cards: false }).map((o) => <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>)}
+            {accountChoices(accounts, [], { cards: false, baseOnly: true }).map((o) => <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>)}
           </select>
         </label>
         <button type="button" onClick={() => setOpen(false)} className="ml-auto font-semibold text-primary">Vazgeç</button>

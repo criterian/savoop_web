@@ -10,11 +10,11 @@ test('parseSignedAmount', () => {
 });
 
 test('validateAccount: vadesiz KMH, nakit eksi olamaz', () => {
-  const ok = validateAccount({ kind: 'bank', name: 'Vadesiz', balance: '-2.000', overdraftLimit: '10.000', overdraftRate: '4,25' });
+  const ok = validateAccount({ kind: 'bank', name: 'Vadesiz', balance: '-2.000', overdraftLimit: '10.000', overdraftRate: '4,25', currency: 'TRY' });
   assert.ok(ok.ok && ok.value.balance === -2000 && ok.value.overdraftLimit === 10000 && ok.value.overdraftRate === 0.0425);
-  const cash = validateAccount({ kind: 'cash', name: 'Cüzdan', balance: '-5', overdraftLimit: '999', overdraftRate: '' });
+  const cash = validateAccount({ kind: 'cash', name: 'Cüzdan', balance: '-5', overdraftLimit: '999', overdraftRate: '', currency: 'TRY' });
   assert.ok(!cash.ok && cash.errors.balance);
-  const cashOk = validateAccount({ kind: 'cash', name: 'Cüzdan', balance: '', overdraftLimit: '999', overdraftRate: '' });
+  const cashOk = validateAccount({ kind: 'cash', name: 'Cüzdan', balance: '', overdraftLimit: '999', overdraftRate: '', currency: 'TRY' });
   assert.ok(cashOk.ok && cashOk.value.overdraftLimit === 0 && cashOk.value.balance === 0);
 });
 
@@ -33,14 +33,25 @@ test('cashFlowAlert', () => {
   assert.equal(cashFlowAlert([], 500, 0).level, 'ok');
 });
 
-test('accountChoices: varsayılan hesap null', () => {
+test('accountChoices: varsayılan hesap null, döviz hesabı kodla, TL-only seçimde döviz yok', () => {
   const liquid = [
-    { id: 'v', kind: 'bank', name: 'Vadesiz', is_default: true },
-    { id: 'c', kind: 'cash', name: 'Cüzdan', is_default: false },
+    { id: 'v', kind: 'bank', name: 'Vadesiz', is_default: true, currency: 'TRY' },
+    { id: 'c', kind: 'cash', name: 'Cüzdan', is_default: false, currency: 'TRY' },
+    { id: 'u', kind: 'bank', name: 'Dolar', is_default: false, currency: 'USD' },
   ] as AccountRow[];
   const cards = [{ id: 'k', name: 'Bonus' }] as never[];
   assert.deepEqual(accountChoices(liquid, cards), [
-    { value: null, label: 'Vadesiz' }, { value: 'c', label: 'Cüzdan' }, { value: 'k', label: 'Bonus' },
+    { value: null, label: 'Vadesiz', currency: 'TRY' }, { value: 'c', label: 'Cüzdan', currency: 'TRY' },
+    { value: 'u', label: 'Dolar (USD)', currency: 'USD' }, { value: 'k', label: 'Bonus', currency: 'TRY' },
   ]);
-  assert.deepEqual(accountChoices([], [], { cards: false }), [{ value: null, label: 'Banka / nakit' }]);
+  assert.deepEqual(accountChoices(liquid, [], { cards: false, baseOnly: true }).map((o) => o.value), [null, 'c']);
+  assert.deepEqual(accountChoices([], [], { cards: false }), [{ value: null, label: 'Banka / nakit', currency: 'TRY' }]);
+});
+
+test('money: TL tam sayı, döviz kuruşlu ve sembollü', async () => {
+  const { money, currencyLabel } = await import('../src/format.ts');
+  assert.equal(money(1250.6), '1.251 ₺');
+  assert.equal(money(1250.5, 'USD'), '1.250,5 $');
+  assert.equal(money(99, 'CHF'), '99 CHF');
+  assert.equal(currencyLabel('EUR'), 'EUR · Euro');
 });

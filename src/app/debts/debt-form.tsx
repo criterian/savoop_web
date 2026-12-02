@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, CurrencySelect, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 
 export function DebtForm({ budgetId, today, accounts, editing }: { budgetId: string; today: string; accounts: AccountRow[]; editing?: DebtRow | null }) {
@@ -65,7 +65,10 @@ export function DebtForm({ budgetId, today, accounts, editing }: { budgetId: str
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Kişi" placeholder="ör. Ahmet" {...bind("person")} />
-        <Field label="Tutar (₺)" placeholder="ör. 5.000" inputMode="decimal" {...bind("amount")} />
+        <CurrencySelect name="debt-currency" value={form.currency} disabled={!!editing && editing.paid > 0}
+          hint={editing && editing.paid > 0 ? "Ödemesi olan borcun para birimi değişmez." : "Döviz borcu toplamlara TCMB kuruyla TL olarak eklenir."}
+          onChange={(currency) => setForm((f) => ({ ...f, currency, accountId: accounts.find((a) => a.id === f.accountId)?.currency === currency ? f.accountId : null }))} />
+        <Field label={`Tutar (${form.currency === "TRY" ? "₺" : form.currency})`} placeholder="ör. 5.000" inputMode="decimal" {...bind("amount")} />
         <Field label="Tarih" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} {...bind("issuedOn")} />
         <Field label="Vade (isteğe bağlı)" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10}
           hint={lent ? "Ne zaman geri alacaksın? Vadede hatırlatılır." : "Ne zaman ödeyeceksin? Vadede hatırlatılır."} {...bind("dueDate")} />
@@ -74,7 +77,7 @@ export function DebtForm({ budgetId, today, accounts, editing }: { budgetId: str
           <select name="debt-account" value={form.accountId ?? ""} onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
             className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
             <option value="">Hesaba yansımasın</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            {accounts.filter((a) => a.currency === form.currency).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
         <Field label="Not (isteğe bağlı)" {...bind("note")} />

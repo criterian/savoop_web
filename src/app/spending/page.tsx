@@ -52,6 +52,7 @@ async function Spending({ searchParams }: { searchParams: PageProps<"/spending">
                 </span>
                 <span className={`text-sm font-semibold tabular-nums ${r.kind === "refund" ? "text-primary" : ""}`}>
                   {r.kind === "refund" ? "+" : "−"}{money(r.amount)}
+                  {r.currency !== "TRY" ? <span className="block text-xs font-normal text-muted">{money(r.original_amount, r.currency)}</span> : null}
                 </span>
                 <Link href={`?edit=${r.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">Düzenle</Link>
                 <DeleteButton kind="transaction" id={r.id} name={r.description ?? r.category ?? "Harcama"} tone="muted" />

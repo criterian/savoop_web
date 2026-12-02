@@ -78,10 +78,13 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/wealth">["se
                   <span className="text-sm font-semibold">{d.name}</span>
                   <span className="text-xs text-muted">
                     Yıllık {pct(d.deposit_rate)}{d.withholding_rate ? ` · stopaj ${pct(d.withholding_rate)}` : ""} · vade {shortDate(d.deposit_end)}
-                    {d.days_left ? ` (${d.days_left} gün)` : " · vadesi geldi"} · beklenen net faiz {money(d.expected_interest)}
+                    {d.days_left ? ` (${d.days_left} gün)` : " · vadesi geldi"} · beklenen net faiz {money(d.expected_interest, d.currency)}
                   </span>
                 </span>
-                <span className="text-sm font-semibold tabular-nums">{money(d.balance)}</span>
+                <span className="text-right">
+                  <span className="block text-sm font-semibold tabular-nums">{money(d.balance, d.currency)}</span>
+                  {d.currency !== "TRY" && d.balance_base != null ? <span className="block text-xs text-muted tabular-nums">≈ {money(d.balance_base)}</span> : null}
+                </span>
                 <DepositMature deposit={d} accounts={accounts} today={today} />
                 <Link href={`?edit=deposit:${d.id}#vadeli`} className={editLink}>Düzenle</Link>
               </li>
