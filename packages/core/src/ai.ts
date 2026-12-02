@@ -44,7 +44,7 @@ export const quickEntryMessage: Record<QuickEntryErrorCode, string> = {
   unauthorized: 'Bu bütçeye kayıt ekleme yetkin yok.',
   refused: 'Bu metin işlenemedi. Formu elle doldurabilirsin.',
   busy: 'Yapay zekâ şu an yoğun. Birkaç saniye sonra tekrar dene.',
-  network: 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.',
+  network: 'Yapay zekâ sunucusuna ulaşılamadı. İnternetini kontrol edip biraz sonra tekrar dene.',
   failed: 'Metin anlaşılamadı. Formu elle doldurabilirsin.',
 };
 
