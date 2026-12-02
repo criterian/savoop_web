@@ -118,6 +118,8 @@ export interface TransactionSummary {
   /** transfer ve kart ödemeleri (iç hareket; gider / gelire katılmaz) */
   transfers: number;
   byCategory: { categoryId: string | null; name: string; amount: number }[];
+  /** hesaba / karta göre gider */
+  byAccount: { accountId: string; name: string; kind: string; amount: number }[];
 }
 
 export const TRANSACTION_PAGE = 50;
@@ -139,11 +141,80 @@ export async function fetchTransactionSummary(
 ): Promise<TransactionSummary> {
   const { data, error } = await db.rpc('transaction_summary', rpcArgs(budgetId, f, periodStartDay, today));
   if (error) throw new Error(error.message);
-  const d = (data ?? {}) as { count?: number; expense?: number; income?: number; transfers?: number; by_category?: { category_id: string | null; name: string; amount: number }[] };
+  const d = (data ?? {}) as {
+    count?: number; expense?: number; income?: number; transfers?: number;
+    by_category?: { category_id: string | null; name: string; amount: number }[];
+    by_account?: { account_id: string; name: string; kind: string; amount: number }[];
+  };
   return {
     count: Number(d.count ?? 0), expense: Number(d.expense ?? 0), income: Number(d.income ?? 0), transfers: Number(d.transfers ?? 0),
     byCategory: (d.by_category ?? []).map((c) => ({ categoryId: c.category_id, name: c.name, amount: Number(c.amount) })),
+    byAccount: (d.by_account ?? []).map((a) => ({ accountId: a.account_id, name: a.name, kind: a.kind, amount: Number(a.amount) })),
   };
+}
+
+// ---------------------------------------------------------------- zaman içinde ve karşılaştırma
+
+export type TrendBucket = 'day' | 'week' | 'month';
+export interface TrendPoint { start: ISODate; expense: number; income: number }
+
+const DAY_MS = 86_400_000;
+const daysBetween = (a: ISODate, b: ISODate) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS) + 1;
+
+/** Aralık uzunluğuna göre çubuk dilimi: 31 güne kadar gün, 120 güne kadar hafta, sonrası ay */
+export function bucketFor(from: ISODate | null, to: ISODate | null): TrendBucket {
+  if (!from || !to) return 'month';
+  const n = daysBetween(from, to);
+  return n <= 31 ? 'day' : n <= 120 ? 'week' : 'month';
+}
+
+export async function fetchTransactionTrend(
+  db: Db, budgetId: string, f: TransactionFilter, periodStartDay: number, today: ISODate,
+): Promise<{ bucket: TrendBucket; points: TrendPoint[] }> {
+  const args = rpcArgs(budgetId, f, periodStartDay, today);
+  const bucket = bucketFor(args.p_from, args.p_to);
+  const { data, error } = await db.rpc('transaction_trend', { ...args, p_bucket: bucket });
+  if (error) throw new Error(error.message);
+  return {
+    bucket,
+    points: (data as { bucket: ISODate; expense: number; income: number }[]).map((r) => ({
+      start: r.bucket, expense: Number(r.expense), income: Number(r.income),
+    })),
+  };
+}
+
+/** Hemen önceki aynı uzunluktaki aralık (karşılaştırma için); aralık yoksa null */
+export function previousRange(from: ISODate | null, to: ISODate | null): { from: ISODate; to: ISODate } | null {
+  if (!from || !to || to < from) return null;
+  const n = daysBetween(from, to);
+  return { from: addDays(from, -n), to: addDays(from, -1) };
+}
+
+/** Aynı filtrelerle önceki aynı süre */
+export async function fetchTransactionComparison(
+  db: Db, budgetId: string, f: TransactionFilter, periodStartDay: number, today: ISODate,
+): Promise<{ from: ISODate; to: ISODate; expense: number; income: number } | null> {
+  const cur = presetRange(f, periodStartDay, today);
+  const prev = previousRange(cur.from, cur.to);
+  if (!prev) return null;
+  const { data, error } = await db.rpc('transaction_summary', { ...rpcArgs(budgetId, f, periodStartDay, today), p_from: prev.from, p_to: prev.to });
+  if (error) throw new Error(error.message);
+  const d = (data ?? {}) as { expense?: number; income?: number };
+  return { ...prev, expense: Number(d.expense ?? 0), income: Number(d.income ?? 0) };
+}
+
+/** Yüzde değişim; önceki 0 ise null (karşılaştırılamaz) */
+export function pctChange(current: number, previous: number): number | null {
+  if (!previous) return null;
+  return Math.round(((current - previous) / previous) * 100);
+}
+
+const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+/** Çubuğun kısa etiketi: gün "2 Ara", hafta "2 Ara" (haftanın pazartesi), ay "Ara" (yıl değişirse "Oca 27") */
+export function bucketLabel(d: ISODate, bucket: TrendBucket, withYear = false): string {
+  const day = Number(d.slice(8, 10)), m = MONTHS[Number(d.slice(5, 7)) - 1]!;
+  if (bucket === 'month') return withYear ? `${m} ${d.slice(2, 4)}` : m;
+  return `${day} ${m}`;
 }
 
 /** Bütçeye etkisi: gelir ve iade +, harcama −, iç hareketler 0 */

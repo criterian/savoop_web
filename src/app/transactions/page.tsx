@@ -1,5 +1,6 @@
 import {
-  fetchAccounts, fetchCards, fetchCategoryTree, fetchMembers, fetchTransactionList, fetchTransactionSummary, filterFromQuery,
+  fetchAccounts, fetchCards, fetchCategoryTree, fetchMembers, fetchTransactionComparison, fetchTransactionList, fetchTransactionSummary,
+  fetchTransactionTrend, filterFromQuery, pctChange,
   filterToQuery, groupByDay, presetRange, TRANSACTION_PAGE, transactionTitle, txnKindLabel,
 } from "@savoop/core";
 import type { Metadata } from "next";
@@ -10,6 +11,7 @@ import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO, weekday } from "@/lib/format";
 
 import { TransactionFilters, type FilterChoices } from "./filters";
+import { TrendChart } from "./trend-chart";
 
 export const metadata: Metadata = { title: "İşlemler · Savoop" };
 
@@ -28,9 +30,11 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/transa
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const range = presetRange(filter, budget.period_start_day, today);
-  const [rows, summary, accounts, cards, cats, members] = await Promise.all([
+  const [rows, summary, trend, prev, accounts, cards, cats, members] = await Promise.all([
     fetchTransactionList(supabase, budget.id, filter, budget.period_start_day, today, 0, shown),
     fetchTransactionSummary(supabase, budget.id, filter, budget.period_start_day, today),
+    fetchTransactionTrend(supabase, budget.id, filter, budget.period_start_day, today),
+    fetchTransactionComparison(supabase, budget.id, filter, budget.period_start_day, today),
     fetchAccounts(supabase, budget.id, today), fetchCards(supabase, budget.id),
     fetchCategoryTree(supabase, budget.id), fetchMembers(supabase, budget.id).catch(() => []),
   ]);
@@ -66,6 +70,28 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/transa
             <dd className={`font-display text-xl font-semibold tabular-nums ${net >= 0 ? "text-primary" : "text-accent-text"}`}>{net >= 0 ? "+" : "−"}{money(Math.abs(net))}</dd></div>
         </dl>
         {summary.transfers ? <p className="text-xs text-muted">Transfer ve kart ödemeleri {money(summary.transfers)} (iç hareket; gidere katılmaz).</p> : null}
+        {prev ? (() => {
+          const items = [
+            { label: "Gider", pct: pctChange(summary.expense, prev.expense), before: prev.expense, goodWhenUp: false },
+            { label: "Gelir", pct: pctChange(summary.income, prev.income), before: prev.income, goodWhenUp: true },
+          ].filter((x) => x.pct != null);
+          return items.length ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-muted">Önceki aynı süreye göre ({shortDate(prev.from)} – {shortDate(prev.to)})</span>
+              <div className="flex flex-wrap gap-2">
+                {items.map((x) => {
+                  const good = x.pct === 0 ? null : (x.pct! > 0) === x.goodWhenUp;
+                  return (
+                    <span key={x.label} className={`rounded-full px-3 py-1 text-xs ${good == null ? "bg-surface-alt text-muted" : good ? "bg-primary-soft text-primary-strong" : "bg-accent-soft text-accent-text"}`}>
+                      {x.label} {x.pct! > 0 ? "▲" : x.pct === 0 ? "=" : "▼"} %{Math.abs(x.pct!)} · önce {money(x.before)}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null;
+        })() : null}
+        <TrendChart bucket={trend.bucket} points={trend.points} />
         {topCats.length ? (
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-semibold">Kategoriye göre gider</h3>
@@ -93,6 +119,22 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/transa
               })}
             </ul>
             {restCats > 0 ? <p className="text-xs text-muted">Diğer kategoriler: {money(restCats)}</p> : null}
+          </div>
+        ) : null}
+        {summary.byAccount.length > 1 ? (
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-semibold">Hesap ya da karta göre gider</h3>
+            <ul className="flex flex-col divide-y divide-line">
+              {summary.byAccount.map((a) => (
+                <li key={a.accountId}>
+                  <Link href={`/transactions${withQuery({ hesap: a.accountId })}`} title={`Yalnızca ${a.name}`}
+                    className="flex items-baseline justify-between gap-3 py-1.5 text-sm hover:opacity-80">
+                    <span>{a.name}{a.kind === "credit_card" ? <span className="text-xs text-muted"> · kart</span> : null}</span>
+                    <span className="tabular-nums text-muted"><span className="text-ink">{money(a.amount)}</span> · %{Math.round((a.amount / Math.max(summary.expense, 1)) * 100)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
       </section>

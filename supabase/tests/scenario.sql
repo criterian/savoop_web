@@ -955,3 +955,17 @@ select 'işlemler: üye olmayan göremez' t,
        not exists (select 1 from budgets b, transaction_list(b.id) where b.name = 'Nakit')
    and (select (transaction_summary(b.id) ->> 'count')::int from budgets b where b.name = 'Nakit') is null ok;
 reset role;
+-- işlemler: zaman serisi ve hesaba göre gider
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select 'işlemler: zaman serisi boş günleri de döner, toplamı özetle aynı' t,
+       (select count(*) from transaction_trend(b.id, current_date - 6, current_date, 'day')) = 7
+   and (select sum(expense) from transaction_trend(b.id, current_date - 6, current_date, 'day'))
+       = (transaction_summary(b.id, current_date - 6, current_date) ->> 'expense')::numeric
+   and (select count(*) from transaction_trend(b.id, '2026-01-01', '2026-12-31', 'month')) = 12 ok
+  from budgets b where b.name = 'Nakit';
+select 'işlemler: hesaba göre gider toplamı gidere eşit' t,
+       (select sum((x ->> 'amount')::numeric) from json_array_elements(transaction_summary(b.id) -> 'by_account') x)
+       = (transaction_summary(b.id) ->> 'expense')::numeric ok
+  from budgets b where b.name = 'Nakit';
+reset role;
