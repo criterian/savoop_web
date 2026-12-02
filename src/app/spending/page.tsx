@@ -24,7 +24,7 @@ export default function SpendingPage({ searchParams }: PageProps<"/spending">) {
 }
 
 async function Spending({ searchParams }: { searchParams: PageProps<"/spending">["searchParams"] }) {
-  const { edit, tur, iade } = await searchParams;
+  const { edit, tur, iade, gun } = await searchParams;
   const [{ supabase, budget }, me] = await Promise.all([requireBudget(), getAccount()]);
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
@@ -35,7 +35,10 @@ async function Spending({ searchParams }: { searchParams: PageProps<"/spending">
     fetchIncomeCategories(supabase, budget.id),
     fetchAccounts(supabase, budget.id, today),
   ]);
-  const editing = rows.find((r) => r.id === edit) ?? null;
+  // İşlemler sayfasından bu dönemin dışındaki bir kayıt düzenlenmeye gelebilir: o günün kayıtlarından bulunur
+  const otherDay = edit && !rows.some((r) => r.id === edit) && typeof gun === "string" && /^\d{4}-\d{2}-\d{2}$/.test(gun)
+    ? await fetchTransactions(supabase, budget.id, gun as typeof start, gun as typeof start) : [];
+  const editing = rows.find((r) => r.id === edit) ?? otherDay.find((r) => r.id === edit) ?? null;
   const refunding = rows.find((r) => r.id === iade && r.kind === "expense" && r.refundable > 0) ?? null;
   const totals = entryTotals(rows);
   const initialKind = tur === "gelir" ? "income" : "expense";

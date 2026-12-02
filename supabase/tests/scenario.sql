@@ -920,3 +920,38 @@ set role authenticated;
 select 'ai: aylık kota dolunca durur' t, error_of(format('select ai_quick_entry_context(%L)', b.id)) = 'ai_quota_exceeded' ok
   from budgets b where b.name = 'Nakit';
 reset role;
+-- işlemler ekranı: filtreli liste ve özet
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select add_category(b.id, 'expense', 'Rapor Ana', null, true) from budgets b where b.name = 'Nakit';
+select add_category(b.id, 'expense', 'Rapor Alt', (select id from categories where name = 'Rapor Ana'), true) from budgets b where b.name = 'Nakit';
+select add_transaction(b.id, 'expense', 300, current_date, null, (select id from categories where name = 'Rapor Alt'), 'Rapor kırtasiye')
+  from budgets b where b.name = 'Nakit';
+select add_transaction(b.id, 'expense', 200, current_date, null, (select id from categories where name = 'Rapor Ana'), 'Rapor ana gider')
+  from budgets b where b.name = 'Nakit';
+select 'işlemler: liste sayısı özetle aynı, sayfalama çalışır' t,
+       (select count(*) from transaction_list(b.id, p_limit => 200)) = (transaction_summary(b.id) ->> 'count')::int
+   and (select count(*) from transaction_list(b.id, p_limit => 2)) = 2
+   and (select count(*) from transaction_list(b.id, p_limit => 200, p_offset => 1)) = (transaction_summary(b.id) ->> 'count')::int - 1 ok
+  from budgets b where b.name = 'Nakit';
+select 'işlemler: ana kategori alt kategorileri de kapsar, özet ana kategoride toplar' t,
+       (select count(*) from transaction_list(b.id, p_categories => array[(select id from categories where name = 'Rapor Ana')])) = 2
+   and (transaction_summary(b.id, p_categories => array[(select id from categories where name = 'Rapor Ana')]) ->> 'expense')::numeric = 500
+   and exists (select 1 from json_array_elements(transaction_summary(b.id) -> 'by_category') x
+                where x ->> 'name' = 'Rapor Ana' and (x ->> 'amount')::numeric = 500)
+   and (select category from transaction_list(b.id, p_search => 'kırtasiye')) = 'Rapor Ana › Rapor Alt' ok
+  from budgets b where b.name = 'Nakit';
+select 'işlemler: tür, tutar ve hesap filtresi; transfer iki hesapta da görünür, gidere katılmaz' t,
+       not exists (select 1 from transaction_list(b.id, p_kinds => array['income'], p_limit => 200) where kind <> 'income')
+   and not exists (select 1 from transaction_list(b.id, p_min => 250, p_max => 350, p_limit => 200) where amount_base not between 250 and 350)
+   and (select count(*) from transaction_list(b.id, p_kinds => array['transfer'], p_limit => 200))
+       = (select count(*) from transactions t where t.budget_id = b.id and t.kind = 'transfer' and t.deleted_at is null)
+   and coalesce((transaction_summary(b.id, p_kinds => array['transfer']) ->> 'expense')::numeric, 0) = 0
+   and not exists (select 1 from transaction_list(b.id, p_accounts => array[v.id], p_limit => 200) x
+                    where x.account_id <> v.id and x.kind <> 'transfer' and x.kind <> 'card_payment') ok
+  from budgets b join accounts v on v.budget_id = b.id and v.name = 'Vadesiz' where b.name = 'Nakit';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select 'işlemler: üye olmayan göremez' t,
+       not exists (select 1 from budgets b, transaction_list(b.id) where b.name = 'Nakit')
+   and (select (transaction_summary(b.id) ->> 'count')::int from budgets b where b.name = 'Nakit') is null ok;
+reset role;

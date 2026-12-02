@@ -4,6 +4,7 @@ import { Logo } from "@/components/logo";
 
 const nav = [
   { label: "Özet", href: "/" },
+  { label: "İşlemler", href: "/transactions" },
   { label: "Projeksiyon", href: "/projection" },
   { label: "Hesaplar", href: "/accounts" },
   { label: "Transfer / ödeme", href: "/transfer" },
