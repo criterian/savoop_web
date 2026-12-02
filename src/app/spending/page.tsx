@@ -47,7 +47,7 @@ async function Spending({ searchParams }: { searchParams: PageProps<"/spending">
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-sm font-semibold">{r.description ?? r.category ?? (r.kind === "refund" ? "İade" : "Harcama")}</span>
                   <span className="text-xs text-muted">
-                    {shortDate(r.occurred_on)} · {r.description && r.category ? `${r.category} · ` : ""}{r.account}
+                    {shortDate(r.occurred_on)}{r.occurred_time ? ` ${r.occurred_time}` : ""} · {r.description && r.category ? `${r.category} · ` : ""}{r.account}
                   </span>
                 </span>
                 <span className={`text-sm font-semibold tabular-nums ${r.kind === "refund" ? "text-primary" : ""}`}>

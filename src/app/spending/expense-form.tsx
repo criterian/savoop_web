@@ -22,7 +22,7 @@ export function ExpenseForm({
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
-  const bind = (k: "amount" | "occurredOn" | "description") => ({
+  const bind = (k: "amount" | "occurredOn" | "occurredTime" | "description") => ({
     name: `exp-${k}`,
     value: form[k],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
@@ -90,6 +90,7 @@ export function ExpenseForm({
           {cards.some((c) => c.id === form.accountId) ? <span className="text-xs text-muted">Kart harcaması ekstreye eklenir; ödemesi son ödeme gününde düşer.</span> : null}
         </label>
         <Field label="Tarih" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} {...bind("occurredOn")} />
+        <Field label="Saat (isteğe bağlı)" placeholder="SS:DD" inputMode="numeric" maxLength={5} {...bind("occurredTime")} />
         <Field label="Not (isteğe bağlı)" placeholder="ör. Migros" {...bind("description")} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

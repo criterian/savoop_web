@@ -63,7 +63,11 @@ test('validateInstallment ve validateExpense', async () => {
   const e = validateExpense({ ...emptyExpenseForm('2026-11-30'), amount: '450' });
   assert.ok(!e.ok && e.errors.categoryId);
   const r = validateExpense({ ...emptyExpenseForm('2026-11-30'), kind: 'refund', amount: '99,90' });
-  assert.ok(r.ok && r.value.amount === 99.9);
+  assert.ok(r.ok && r.value.amount === 99.9 && r.value.occurredTime === null);
+  const t = validateExpense({ ...emptyExpenseForm('2026-11-30', '9:5'), kind: 'refund', amount: '10' });
+  assert.ok(t.ok && t.value.occurredTime === '09:05');
+  const badTime = validateExpense({ ...emptyExpenseForm('2026-11-30', '25:00'), kind: 'refund', amount: '10' });
+  assert.ok(!badTime.ok && badTime.errors.occurredTime);
 });
 
 test('paymentOptions', async () => {

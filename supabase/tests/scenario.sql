@@ -245,6 +245,11 @@ select update_transaction(t.id, 'expense', 500, current_date - 1, null, c.id, 'M
 select 'update_transaction: tutar, tarih, kategori, not' t,
        t.amount = 500 and t.amount_base = 500 and t.occurred_on = current_date - 1 and c.name = 'Yeme-içme' and t.statement_id is null ok
   from transactions t join categories c on c.id = t.category_id where t.description = 'Migros (düzeltildi)';
+select update_transaction(t.id, 'expense', 500, current_date - 1, null, t.category_id, 'Migros (düzeltildi)', '14:35:47')
+  from transactions t where t.description = 'Migros (düzeltildi)';
+select 'update_transaction: saat dakikaya yuvarlanarak saklanır, tarih değişmez' t,
+       t.occurred_time = '14:35' and t.occurred_on = current_date - 1 ok
+  from transactions t where t.description = 'Migros (düzeltildi)';
 select update_installment_plan(p.id, p.card_account_id, 'Telefon cihazı', p.purchase_date, 3, 12000.10)
   from installment_plans p where p.description = 'Telefon cihazı';
 select 'update_installment_plan: 3 taksite indi, toplam korunur' t,

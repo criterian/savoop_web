@@ -351,11 +351,21 @@ export interface ExpenseForm {
   accountId: string | null; // null: banka / nakit
   categoryId: string | null;
   occurredOn: string; // GG.AA.YYYY
+  occurredTime: string; // SS:DD, boş olabilir
   description: string;
 }
-export const emptyExpenseForm = (today: ISODate): ExpenseForm => ({
-  kind: 'expense', amount: '', accountId: null, categoryId: null, occurredOn: formatDateTR(today), description: '',
+export const emptyExpenseForm = (today: ISODate, time = ''): ExpenseForm => ({
+  kind: 'expense', amount: '', accountId: null, categoryId: null, occurredOn: formatDateTR(today), occurredTime: time, description: '',
 });
+
+/** "9:5" ya da "09:05" → "09:05"; geçersizse null */
+export function parseTimeHM(s: string): string | null {
+  const m = /^(\d{1,2})[:.](\d{1,2})$/.exec(s.trim());
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+}
 
 export interface ExpenseInput {
   kind: 'expense' | 'refund';
@@ -363,6 +373,7 @@ export interface ExpenseInput {
   accountId: string | null;
   categoryId: string | null;
   occurredOn: ISODate;
+  occurredTime: string | null;
   description: string | null;
 }
 
@@ -373,17 +384,22 @@ export function validateExpense(f: ExpenseForm): Result<ExpenseInput, keyof Expe
   if (f.kind === 'expense' && !f.categoryId) errors.categoryId = 'Bir kategori seç; tahminler buna göre hesaplanır.';
   const occurredOn = parseDateTR(f.occurredOn);
   if (!occurredOn) errors.occurredOn = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  const occurredTime = f.occurredTime.trim() ? parseTimeHM(f.occurredTime) : null;
+  if (f.occurredTime.trim() && !occurredTime) errors.occurredTime = 'Saati SS:DD biçiminde yaz (ör. 14:30).';
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    value: { kind: f.kind, amount: amount!, accountId: f.accountId, categoryId: f.categoryId, occurredOn: occurredOn!, description: f.description.trim() || null },
+    value: {
+      kind: f.kind, amount: amount!, accountId: f.accountId, categoryId: f.categoryId, occurredOn: occurredOn!, occurredTime,
+      description: f.description.trim() || null,
+    },
   };
 }
 
 export async function addExpense(db: Db, budgetId: string, e: ExpenseInput): Promise<string> {
   const { data, error } = await db.rpc('add_transaction', {
     p_budget: budgetId, p_kind: e.kind, p_amount: e.amount, p_occurred_on: e.occurredOn,
-    p_account: e.accountId, p_category: e.categoryId, p_description: e.description,
+    p_account: e.accountId, p_category: e.categoryId, p_description: e.description, p_occurred_time: e.occurredTime,
   });
   if (error) throw new Error(error.message);
   return data as string;
@@ -398,6 +414,8 @@ export interface TransactionRow {
   id: string;
   kind: 'expense' | 'refund' | 'income' | 'transfer' | 'card_payment';
   occurred_on: ISODate;
+  /** SS:DD; eski kayıtlarda boş */
+  occurred_time: string | null;
   amount: number;
   description: string | null;
   category: string | null;
@@ -411,17 +429,18 @@ export interface TransactionRow {
 /** Bir tarih aralığındaki harcama ve iadeler, yeniden eskiye */
 export async function fetchTransactions(db: Db, budgetId: string, from: ISODate, to: ISODate): Promise<TransactionRow[]> {
   const { data, error } = await db.from('transactions')
-    .select('id, kind, occurred_on, amount_base, description, category_id, account_id, categories(name), accounts!transactions_account_id_fkey(name, kind)')
+    .select('id, kind, occurred_on, occurred_time, amount_base, description, category_id, account_id, categories(name), accounts!transactions_account_id_fkey(name, kind)')
     .eq('budget_id', budgetId).in('kind', ['expense', 'refund']).is('deleted_at', null)
     .gte('occurred_on', from).lte('occurred_on', to)
-    .order('occurred_on', { ascending: false }).order('created_at', { ascending: false });
+    .order('occurred_on', { ascending: false }).order('occurred_time', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
   return (data as {
-    id: string; kind: TransactionRow['kind']; occurred_on: ISODate; amount_base: number; description: string | null;
+    id: string; kind: TransactionRow['kind']; occurred_on: ISODate; occurred_time: string | null; amount_base: number; description: string | null;
     category_id: string | null; account_id: string;
     categories: { name: string } | null; accounts: { name: string; kind: string } | null;
   }[]).map((r) => ({
-    id: r.id, kind: r.kind, occurred_on: r.occurred_on, amount: Number(r.amount_base), description: r.description,
+    id: r.id, kind: r.kind, occurred_on: r.occurred_on, occurred_time: r.occurred_time?.slice(0, 5) ?? null, amount: Number(r.amount_base), description: r.description,
     category: r.categories?.name ?? null, account: r.accounts?.name ?? '', is_card: r.accounts?.kind === 'credit_card',
     category_id: r.category_id, account_id: r.accounts?.kind === 'credit_card' ? r.account_id : null,
   }));
@@ -586,13 +605,13 @@ export async function updateRecurring(db: Db, itemId: string, r: RecurringInput)
 
 export const expenseFormFrom = (t: TransactionRow): ExpenseForm => ({
   kind: t.kind === 'refund' ? 'refund' : 'expense', amount: amountText(t.amount), accountId: t.account_id,
-  categoryId: t.category_id, occurredOn: formatDateTR(t.occurred_on), description: t.description ?? '',
+  categoryId: t.category_id, occurredOn: formatDateTR(t.occurred_on), occurredTime: t.occurred_time ?? '', description: t.description ?? '',
 });
 
 export async function updateExpense(db: Db, id: string, e: ExpenseInput): Promise<void> {
   const { error } = await db.rpc('update_transaction', {
     p_id: id, p_kind: e.kind, p_amount: e.amount, p_occurred_on: e.occurredOn,
-    p_account: e.accountId, p_category: e.categoryId, p_description: e.description,
+    p_account: e.accountId, p_category: e.categoryId, p_description: e.description, p_occurred_time: e.occurredTime,
   });
   if (error) throw new Error(error.message);
 }
