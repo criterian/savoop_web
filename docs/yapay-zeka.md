@@ -30,10 +30,12 @@ Self-hosted Supabase'de Edge Function'lar `volumes/functions/<ad>/index.ts` klas
 
 1. `supabase/functions/ai-quick-entry/index.ts` dosyasını sunucudaki Supabase kurulumunda
    `volumes/functions/ai-quick-entry/index.ts` olarak kopyala.
-2. Edge Functions servisine (Coolify'da `supabase-edge-functions` / `functions` servisi) ortam değişkeni ekle:
-   `ANTHROPIC_API_KEY=<Anthropic Console'dan alınan anahtar>`.
+2. Coolify'da Supabase servisinin compose dosyasında (Edit Compose File) `supabase-edge-functions` altındaki
+   `environment:` bölümüne şu satırı ekle; şablon konteynere yalnızca burada adı geçen değişkenleri geçirir:
+   `ANTHROPIC_API_KEY: '${ANTHROPIC_API_KEY}'`
+   Kaydedince değişken servisin Environment Variables sekmesinde görünür; değerini (Anthropic Console'dan alınan anahtar) oraya gir.
    `SUPABASE_URL` ve `SUPABASE_ANON_KEY` servis tarafından zaten verilir.
-3. Servisi yeniden başlat.
+3. Servisi yeniden başlat. Yeni fonksiyon klasörleri için yeniden başlatma gerekmez; ortam değişkeni için gerekir.
 
 Kurulmadan çağrılırsa uygulama "Yapay zekâ sunucuda henüz etkin değil." der.
 
