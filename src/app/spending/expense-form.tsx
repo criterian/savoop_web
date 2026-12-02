@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  addExpense, emptyExpenseForm, entryErrorMessage, entryKindLabel, newEntryKinds, expenseFormFrom, updateExpense, validateExpense,
+  addExpense, suggestCategory, emptyExpenseForm, entryErrorMessage, entryKindLabel, newEntryKinds, expenseFormFrom, updateExpense, validateExpense,
   type AccountRow, type EntryKind, type CardSummary, type CategoryOption, type ExpenseForm as Form, type TransactionRow,
 } from "@savoop/core";
 import Link from "next/link";
@@ -9,16 +9,17 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { Button, DateField, Field, Notice, TimeField } from "@/components/form";
+import { QuickEntryBox } from "@/components/quick-entry-box";
 import { SearchSelect } from "@/components/search-select";
 import { accountSearchOptions } from "@/lib/account-options";
 import { createClient } from "@/lib/supabase/client";
 
 
 export function ExpenseForm({
-  budgetId, today, cards, accounts, categories, incomeCategories, editing, initialKind = "expense",
+  budgetId, today, cards, accounts, categories, incomeCategories, editing, initialKind = "expense", isPro = false,
 }: {
   budgetId: string; today: string; cards: CardSummary[]; accounts: AccountRow[]; categories: CategoryOption[];
-  incomeCategories: CategoryOption[]; editing?: TransactionRow | null; initialKind?: EntryKind;
+  incomeCategories: CategoryOption[]; editing?: TransactionRow | null; initialKind?: EntryKind; isPro?: boolean;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<Form>(() => (editing ? expenseFormFrom(editing, accounts.find((a) => a.is_default)?.id) : { ...emptyExpenseForm(today), kind: initialKind }));
@@ -35,6 +36,18 @@ export function ExpenseForm({
   });
 
   const income = form.kind === "income";
+  const [aiNote, setAiNote] = useState<string | null>(null);
+  const [autoCategory, setAutoCategory] = useState(false);
+
+  // Pro: not yazılıp kategori boşsa geçmiş kayıtlara göre kategori seçilir
+  async function autoPickCategory() {
+    if (!isPro || form.categoryId || !form.description.trim()) return;
+    const id = await suggestCategory(createClient(), budgetId, form.description, income ? "income" : "expense");
+    if (id) {
+      setForm((f) => (f.categoryId ? f : { ...f, categoryId: id }));
+      setAutoCategory(true);
+    }
+  }
   // Gelir ve gider kategorileri ayrı; tür değişince uymayan kategori ve kart seçimi temizlenir
   const changeKind = (kind: EntryKind) => setForm((f) => ({
     ...f, kind,
@@ -84,6 +97,16 @@ export function ExpenseForm({
           ))}
         </div>}
       </div>
+      {editing ? null : (
+        <QuickEntryBox budgetId={budgetId} isPro={isPro} onDraft={(draft, note) => {
+          setForm((f) => ({ ...draft, accountId: draft.accountId ?? f.accountId }));
+          setErrors({});
+          setMsg(null);
+          setAiNote(note);
+          setAutoCategory(false);
+        }} />
+      )}
+      {aiNote ? <Notice tone="info">{aiNote}</Notice> : null}
       {income ? (
         <p className="rounded-xl bg-primary-soft p-3 text-sm text-primary-strong">
           İkramiye, hediye, eşya satışı gibi bir kerelik gelirler için. Maaş gibi her ay gelenleri <Link href="/recurring" className="font-semibold underline">Düzenli gelir</Link> olarak tanımla.
@@ -97,7 +120,8 @@ export function ExpenseForm({
           placeholder={income ? "Gelir kategorisi seç" : "Kategori seç"} searchPlaceholder={income ? "Kategori ara" : "Kategori ara (ör. market)"}
           options={[...(income ? [{ value: "", label: "Kategorisiz" }] : []), ...(income ? incomeCategories : categories).map((c) => ({ value: c.id, label: c.name }))]}
           error={errors.categoryId}
-          onChange={(v) => setForm((f) => ({ ...f, categoryId: v || null }))}
+          onChange={(v) => { setForm((f) => ({ ...f, categoryId: v || null })); setAutoCategory(false); }}
+          hint={autoCategory ? "Geçmiş kayıtlarına göre seçildi" : undefined}
         />
         {editing?.refund_of ? (
           <p className="self-end rounded-xl bg-surface-alt p-3 text-sm text-muted">İade {editing.account} hesabına yazıldı; hesabı değişmez.</p>
@@ -109,7 +133,7 @@ export function ExpenseForm({
         />}
         <DateField label="Tarih" {...bind("occurredOn")} />
         <TimeField label="Saat (isteğe bağlı)" {...bind("occurredTime")} />
-        <Field label="Not (isteğe bağlı)" placeholder={income ? "ör. Yılsonu ikramiyesi" : "ör. Migros"} {...bind("description")} />
+        <Field label="Not (isteğe bağlı)" placeholder={income ? "ör. Yılsonu ikramiyesi" : "ör. Migros"} {...bind("description")} onBlur={autoPickCategory} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="flex items-center gap-3">

@@ -893,3 +893,30 @@ reset role;
 select set_config('request.headers', '{"x-entry-time":"99:99"}', false);
 select 'saat: geçersiz başlık yok sayılır' t, entry_time_from_request() is null ok;
 select set_config('request.headers', '', false);
+-- yapay zekâ hızlı giriş: Pro, kota, bağlam ve kategori önerisi
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select 'ai: Pro olmayan kullanamaz, öneri boş döner' t,
+       error_of(format('select ai_quick_entry_context(%L)', b.id)) = 'pro_required'
+   and suggest_category(b.id, 'Migros') is null ok
+  from budgets b where b.name = 'Nakit';
+reset role;
+insert into subscriptions (user_id, tier, status) values ('00000000-0000-0000-0000-000000000001', 'pro', 'active');
+set role authenticated;
+select add_transaction(b.id, 'expense', 420, current_date, null, c.id, 'Migros Jet')
+  from budgets b join categories c on c.budget_id = b.id and c.kind = 'expense' and c.parent_id is null and c.deleted_at is null
+ where b.name = 'Nakit' order by c.sort_order limit 1;
+select 'ai: bağlam hesapları, kategorileri ve geçmiş örnekleri döner; kota düşer' t,
+       json_array_length(x -> 'accounts') > 0 and json_array_length(x -> 'categories') > 0
+   and exists (select 1 from json_array_elements(x -> 'examples') e where e ->> 'text' = 'Migros Jet')
+   and (x ->> 'remaining')::int = ai_monthly_limit() - 1 ok
+  from budgets b, ai_quick_entry_context(b.id) x where b.name = 'Nakit';
+select 'ai: geçmişe göre kategori önerir (büyük/küçük harf duyarsız, tam eşleşme önce)' t,
+       suggest_category(b.id, 'migros jet') = (select t.category_id from transactions t where t.description = 'Migros Jet') ok
+  from budgets b where b.name = 'Nakit';
+reset role;
+update ai_usage set calls = ai_monthly_limit() where user_id = '00000000-0000-0000-0000-000000000001';
+set role authenticated;
+select 'ai: aylık kota dolunca durur' t, error_of(format('select ai_quick_entry_context(%L)', b.id)) = 'ai_quota_exceeded' ok
+  from budgets b where b.name = 'Nakit';
+reset role;

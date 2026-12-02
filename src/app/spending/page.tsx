@@ -6,6 +6,7 @@ import Link from "next/link";
 
 import { DeleteButton } from "@/components/delete-button";
 import { PageShell } from "@/components/page-shell";
+import { getAccount } from "@/lib/account";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
 
@@ -24,7 +25,7 @@ export default function SpendingPage({ searchParams }: PageProps<"/spending">) {
 
 async function Spending({ searchParams }: { searchParams: PageProps<"/spending">["searchParams"] }) {
   const { edit, tur, iade } = await searchParams;
-  const { supabase, budget } = await requireBudget();
+  const [{ supabase, budget }, me] = await Promise.all([requireBudget(), getAccount()]);
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
   const [rows, cards, categories, incomeCategories, accounts] = await Promise.all([
@@ -41,7 +42,7 @@ async function Spending({ searchParams }: { searchParams: PageProps<"/spending">
   return (
     <>
       {refunding ? <RefundForm key={refunding.id} expense={refunding} today={today} /> : null}
-      <ExpenseForm key={editing?.id ?? `new-${initialKind}`} editing={editing} initialKind={initialKind} budgetId={budget.id} today={today}
+      <ExpenseForm key={editing?.id ?? `new-${initialKind}`} editing={editing} initialKind={initialKind} isPro={me.isPro} budgetId={budget.id} today={today}
         cards={cards} accounts={accounts} categories={categories} incomeCategories={incomeCategories} />
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
         <div className="flex items-baseline justify-between gap-3">

@@ -1,0 +1,29 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import { draftIsComplete, draftToExpenseForm, QuickEntryError, runQuickEntry, type QuickEntryDraft } from '../src/ai.ts';
+
+const draft: QuickEntryDraft = {
+  kind: 'expense', amount: 1250.5, account_id: 'k1', category_id: 'c1', occurred_on: '2026-12-01',
+  occurred_time: null, description: 'Migros', question: null, remaining: 299,
+};
+
+test('taslak forma çevrilir', () => {
+  assert.deepEqual(draftToExpenseForm(draft), {
+    kind: 'expense', amount: '1250,5', accountId: 'k1', categoryId: 'c1', occurredOn: '01.12.2026', occurredTime: '', description: 'Migros',
+  });
+  assert.ok(draftIsComplete(draft));
+  assert.ok(!draftIsComplete({ ...draft, amount: null }));
+});
+
+test('sunucu hata kodları anlaşılır', async () => {
+  const fail = (status: number, body: unknown) => async () => ({
+    data: null, error: { name: 'FunctionsHttpError', context: { status, json: async () => body } },
+  });
+  await assert.rejects(runQuickEntry(fail(403, { error: 'pro_required' }), 'b', 'x', '2026-12-02'),
+    (e: unknown) => e instanceof QuickEntryError && e.code === 'pro_required');
+  await assert.rejects(runQuickEntry(fail(404, 'Not found'), 'b', 'x', '2026-12-02'),
+    (e: unknown) => e instanceof QuickEntryError && e.code === 'not_configured');
+  const ok = await runQuickEntry(async () => ({ data: draft, error: null }), 'b', 'x', '2026-12-02');
+  assert.equal(ok.amount, 1250.5);
+});
