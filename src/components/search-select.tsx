@@ -21,10 +21,14 @@ const fold = (s: string) =>
  * Klavye: ↑/↓ ile gez, Enter seç, Esc kapat; yazdıkça süzer.
  */
 export function SearchSelect({
-  name, label, value, options, onChange, error, hint, placeholder = "Seç", searchPlaceholder = "Ara", disabled,
+  name, label, value, options, onChange, error, hint, placeholder = "Seç", searchPlaceholder = "Ara", disabled, onCreate, createNoun = "seçenek",
 }: {
   name: string; label: string; value: string; options: SearchOption[]; onChange: (v: string) => void;
   error?: string | null; hint?: string; placeholder?: string; searchPlaceholder?: string; disabled?: boolean;
+  /** Verilirse aranan ad listede yoksa "ekle" satırı çıkar; yeni değeri döner (hata mesajı fırlatabilir) */
+  onCreate?: (name: string) => Promise<string>;
+  /** Ekle satırında kullanılan ad, ör. "kategori" */
+  createNoun?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -35,6 +39,28 @@ export function SearchSelect({
   const button = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const selected = options.find((o) => o.value === value);
+
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const typed = query.trim();
+  // Aynı ad (Türkçe harf farkı gözetmeden) zaten varsa ekle satırı çıkmaz
+  const canCreate = !!onCreate && typed.length >= 2 && !options.some((o) => fold(o.label.split(" › ").pop() ?? o.label) === fold(typed));
+
+  async function create() {
+    if (!onCreate || creating) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const v = await onCreate(typed);
+      onChange(v);
+      setOpen(false);
+      button.current?.focus();
+    } catch (e) {
+      setCreateError(e instanceof Error ? e.message : "Eklenemedi. Tekrar dene.");
+    } finally {
+      setCreating(false);
+    }
+  }
 
   const hits = useMemo(() => {
     const q = fold(query.trim());
@@ -54,6 +80,7 @@ export function SearchSelect({
   const openList = () => {
     if (disabled) return;
     setQuery("");
+    setCreateError(null);
     setActive(Math.max(0, options.findIndex((o) => o.value === value)));
     const r = button.current?.getBoundingClientRect();
     setDropUp(!!r && window.innerHeight - r.bottom < 340 && r.top > window.innerHeight - r.bottom);
@@ -67,7 +94,7 @@ export function SearchSelect({
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, hits.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
-    else if (e.key === "Enter") { e.preventDefault(); if (hits[active]) choose(hits[active]); }
+    else if (e.key === "Enter") { e.preventDefault(); if (hits[active]) choose(hits[active]); else if (canCreate) create(); }
     else if (e.key === "Escape") { e.preventDefault(); setOpen(false); button.current?.focus(); }
   };
 
@@ -100,6 +127,16 @@ export function SearchSelect({
               className="min-h-10 w-full rounded-lg border border-line bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
+          {canCreate ? (
+            <div className="border-b border-line p-1">
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={create} disabled={creating}
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-surface-alt disabled:opacity-60">
+                <span aria-hidden className="grid size-6 place-items-center rounded-full bg-primary-soft text-primary-strong">+</span>
+                {creating ? "Ekleniyor…" : `“${typed}” adlı ${createNoun} ekle`}
+              </button>
+              {createError ? <p role="alert" className="px-3 pb-1 text-xs text-accent-text">{createError}</p> : null}
+            </div>
+          ) : null}
           <ul id={listId} role="listbox" aria-label={label} className="overflow-y-auto py-1">
             {hits.length ? hits.map((o, i) => {
               const header = o.group && o.group !== hits[i - 1]?.group;
@@ -120,7 +157,8 @@ export function SearchSelect({
                   </div>
                 </li>
               );
-            }) : <li className="px-3 py-4 text-center text-sm text-muted">“{query}” için sonuç yok</li>}
+            }) : canCreate ? null : <li className="px-3 py-4 text-center text-sm text-muted">“{query}” için sonuç yok</li>}
+            {onCreate && !typed ? <li role="presentation" className="px-3 py-2 text-center text-xs text-muted">Aradığın yoksa adını yukarıya yaz; buradan ekleyebilirsin.</li> : null}
           </ul>
         </div>
       ) : null}

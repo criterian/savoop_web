@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  addExpense, suggestCategory, emptyExpenseForm, entryErrorMessage, entryKindLabel, newEntryKinds, expenseFormFrom, updateExpense, validateExpense,
+  addCategory, addExpense, suggestCategory, emptyCategoryForm, emptyExpenseForm, entryErrorMessage, entryKindLabel, newEntryKinds, expenseFormFrom, updateExpense, validateExpense,
   type AccountRow, type EntryKind, type CardSummary, type CategoryOption, type ExpenseForm as Form, type TransactionRow,
 } from "@savoop/core";
 import Link from "next/link";
@@ -37,6 +37,25 @@ export function ExpenseForm({
 
   const income = form.kind === "income";
   const [aiNote, setAiNote] = useState<string | null>(null);
+  // Formdan eklenen kategoriler, sayfa yenilenene kadar listeye eklenir
+  const [added, setAdded] = useState<{ kind: "expense" | "income"; option: CategoryOption }[]>([]);
+  const merge = (list: CategoryOption[], kind: "expense" | "income") => [
+    ...list, ...added.filter((a) => a.kind === kind && !list.some((c) => c.id === a.option.id)).map((a) => a.option),
+  ];
+  const categoryList = merge(income ? incomeCategories : categories, income ? "income" : "expense");
+
+  async function createCategory(name: string): Promise<string> {
+    const kind = income ? "income" : "expense";
+    try {
+      const id = await addCategory(createClient(), budgetId, { ...emptyCategoryForm(kind), name });
+      setAdded((a) => [...a, { kind, option: { id, name } }]);
+      setAutoCategory(false);
+      router.refresh();
+      return id;
+    } catch (err) {
+      throw new Error(entryErrorMessage(err));
+    }
+  }
   const [autoCategory, setAutoCategory] = useState(false);
 
   // Pro: not yazılıp kategori boşsa geçmiş kayıtlara göre kategori seçilir
@@ -118,10 +137,11 @@ export function ExpenseForm({
         <SearchSelect
           name="exp-category" label={income ? "Kategori (isteğe bağlı)" : "Kategori"} value={form.categoryId ?? ""}
           placeholder={income ? "Gelir kategorisi seç" : "Kategori seç"} searchPlaceholder={income ? "Kategori ara" : "Kategori ara (ör. market)"}
-          options={[...(income ? [{ value: "", label: "Kategorisiz" }] : []), ...(income ? incomeCategories : categories).map((c) => ({ value: c.id, label: c.name }))]}
+          options={[...(income ? [{ value: "", label: "Kategorisiz" }] : []), ...categoryList.map((c) => ({ value: c.id, label: c.name }))]}
           error={errors.categoryId}
           onChange={(v) => { setForm((f) => ({ ...f, categoryId: v || null })); setAutoCategory(false); }}
           hint={autoCategory ? "Geçmiş kayıtlarına göre seçildi" : undefined}
+          onCreate={createCategory} createNoun={income ? "gelir kategorisi" : "kategori"}
         />
         {editing?.refund_of ? (
           <p className="self-end rounded-xl bg-surface-alt p-3 text-sm text-muted">İade {editing.account} hesabına yazıldı; hesabı değişmez.</p>
