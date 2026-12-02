@@ -25,3 +25,15 @@ test('validateCategory: boşluk temizlenir, gelirde tahmin kapalı', () => {
   assert.ok(r.ok && r.value.name === 'Ek iş' && r.value.includeInEstimate === false);
   assert.ok(!validateCategory(emptyCategoryForm()).ok);
 });
+
+test('formdan kategori ekleme: üst / alt kategori ayrıştırma', async () => {
+  const { createIntent } = await import('../src/categories.ts');
+  const parents = [{ value: 'm', label: 'Market' }, { value: 'u', label: 'Ulaşım' }];
+  const existing = ['Market', 'Market › Manav', 'Ulaşım'];
+  assert.deepEqual(createIntent('Kırtasiye', parents, existing), { name: 'Kırtasiye', parent: null });
+  assert.equal(createIntent('market', parents, existing), null);
+  assert.deepEqual(createIntent('market > Kasap', parents, existing), { name: 'Kasap', parent: parents[0] });
+  assert.deepEqual(createIntent('Ulasim / Taksi', parents, existing), { name: 'Taksi', parent: parents[1] });
+  assert.equal(createIntent('Market › manav', parents, existing), null);
+  assert.equal(createIntent('Yok > Bir şey', parents, existing), null);
+});

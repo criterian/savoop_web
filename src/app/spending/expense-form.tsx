@@ -44,11 +44,12 @@ export function ExpenseForm({
   ];
   const categoryList = merge(income ? incomeCategories : categories, income ? "income" : "expense");
 
-  async function createCategory(name: string): Promise<string> {
+  async function createCategory(name: string, parentId: string | null): Promise<string> {
     const kind = income ? "income" : "expense";
     try {
-      const id = await addCategory(createClient(), budgetId, { ...emptyCategoryForm(kind), name });
-      setAdded((a) => [...a, { kind, option: { id, name } }]);
+      const id = await addCategory(createClient(), budgetId, { ...emptyCategoryForm(kind, parentId), name });
+      const parentName = parentId ? categoryList.find((c) => c.id === parentId)?.name : null;
+      setAdded((a) => [...a, { kind, option: { id, name: parentName ? `${parentName} › ${name}` : name } }]);
       setAutoCategory(false);
       router.refresh();
       return id;
@@ -142,6 +143,7 @@ export function ExpenseForm({
           onChange={(v) => { setForm((f) => ({ ...f, categoryId: v || null })); setAutoCategory(false); }}
           hint={autoCategory ? "Geçmiş kayıtlarına göre seçildi" : undefined}
           onCreate={createCategory} createNoun={income ? "gelir kategorisi" : "kategori"}
+          createParents={categoryList.filter((c) => !c.name.includes(" › ")).map((c) => ({ value: c.id, label: c.name }))}
         />
         {editing?.refund_of ? (
           <p className="self-end rounded-xl bg-surface-alt p-3 text-sm text-muted">İade {editing.account} hesabına yazıldı; hesabı değişmez.</p>

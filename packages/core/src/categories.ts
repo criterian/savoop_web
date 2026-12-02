@@ -91,3 +91,35 @@ export async function deleteCategory(db: Db, id: string, moveTo: string | null):
   if (error) throw new Error(error.message);
   return Number(data) || 0;
 }
+
+// ---------------------------------------------------------------- formdan kategori ekleme
+
+/** Türkçe harfleri sadeleştirir: "Kırtasiye" → "kirtasiye" */
+const foldTR = (s: string) =>
+  s.trim().toLocaleLowerCase('tr-TR').replace(/[çğıöşüâî]/g, (ch) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i' })[ch] ?? ch);
+
+export interface CreateIntent<V> {
+  name: string;
+  /** Belirtildiyse bu üst kategorinin altına eklenir */
+  parent: { value: V; label: string } | null;
+}
+
+/**
+ * Arama kutusuna yazılandan eklenecek kategoriyi çıkarır.
+ * "Kırtasiye" → üst kategori; "Market > Manav", "Market › Manav", "Market / Manav" → Market altına Manav.
+ * Aynı ad zaten varsa (Türkçe harf farkı gözetmeden) ya da üst kategori bulunamazsa null.
+ * existing: listedeki etiketler ("Market", "Market › Manav").
+ */
+export function createIntent<V>(typed: string, parents: { value: V; label: string }[], existing: string[]): CreateIntent<V> | null {
+  const text = typed.trim();
+  const m = /^(.+?)\s*(?:›|>|\/)\s*(.+)$/.exec(text);
+  const has = (label: string) => existing.some((e) => foldTR(e) === foldTR(label));
+  if (m) {
+    const parent = parents.find((p) => foldTR(p.label) === foldTR(m[1]!));
+    const name = m[2]!.trim();
+    if (!parent || name.length < 2 || has(`${parent.label} › ${name}`)) return null;
+    return { name, parent };
+  }
+  if (text.length < 2 || existing.some((e) => foldTR(e.split(' › ').pop() ?? e) === foldTR(text))) return null;
+  return { name: text, parent: null };
+}

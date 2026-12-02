@@ -1,5 +1,6 @@
 "use client";
 
+import { createIntent } from "@savoop/core";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 export interface SearchOption {
@@ -21,14 +22,16 @@ const fold = (s: string) =>
  * Klavye: ↑/↓ ile gez, Enter seç, Esc kapat; yazdıkça süzer.
  */
 export function SearchSelect({
-  name, label, value, options, onChange, error, hint, placeholder = "Seç", searchPlaceholder = "Ara", disabled, onCreate, createNoun = "seçenek",
+  name, label, value, options, onChange, error, hint, placeholder = "Seç", searchPlaceholder = "Ara", disabled, onCreate, createNoun = "seçenek", createParents,
 }: {
   name: string; label: string; value: string; options: SearchOption[]; onChange: (v: string) => void;
   error?: string | null; hint?: string; placeholder?: string; searchPlaceholder?: string; disabled?: boolean;
   /** Verilirse aranan ad listede yoksa "ekle" satırı çıkar; yeni değeri döner (hata mesajı fırlatabilir) */
-  onCreate?: (name: string) => Promise<string>;
+  onCreate?: (name: string, parent: string | null) => Promise<string>;
   /** Ekle satırında kullanılan ad, ör. "kategori" */
   createNoun?: string;
+  /** Verilirse yeni kayıt bunlardan birinin altına da eklenebilir (alt kategori); "Üst > Alt" yazımı da çalışır */
+  createParents?: { value: string; label: string }[];
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -43,15 +46,18 @@ export function SearchSelect({
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const typed = query.trim();
-  // Aynı ad (Türkçe harf farkı gözetmeden) zaten varsa ekle satırı çıkmaz
-  const canCreate = !!onCreate && typed.length >= 2 && !options.some((o) => fold(o.label.split(" › ").pop() ?? o.label) === fold(typed));
+  // Alt kategori için üst seçimi bekleniyorsa eklenecek ad
+  const [pickParentFor, setPickParentFor] = useState<string | null>(null);
+  // Aynı ad zaten varsa ekle satırı çıkmaz; "Üst > Alt" yazılırsa doğrudan o üstün altına
+  const intent = onCreate ? createIntent(typed, createParents ?? [], options.map((o) => o.label)) : null;
+  const canCreate = !!intent;
 
-  async function create() {
+  async function create(name: string, parent: string | null) {
     if (!onCreate || creating) return;
     setCreating(true);
     setCreateError(null);
     try {
-      const v = await onCreate(typed);
+      const v = await onCreate(name, parent);
       onChange(v);
       setOpen(false);
       button.current?.focus();
@@ -81,6 +87,7 @@ export function SearchSelect({
     if (disabled) return;
     setQuery("");
     setCreateError(null);
+    setPickParentFor(null);
     setActive(Math.max(0, options.findIndex((o) => o.value === value)));
     const r = button.current?.getBoundingClientRect();
     setDropUp(!!r && window.innerHeight - r.bottom < 340 && r.top > window.innerHeight - r.bottom);
@@ -94,7 +101,7 @@ export function SearchSelect({
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, hits.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
-    else if (e.key === "Enter") { e.preventDefault(); if (hits[active]) choose(hits[active]); else if (canCreate) create(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (hits[active]) choose(hits[active]); else if (intent) create(intent.name, intent.parent?.value ?? null); }
     else if (e.key === "Escape") { e.preventDefault(); setOpen(false); button.current?.focus(); }
   };
 
@@ -127,13 +134,37 @@ export function SearchSelect({
               className="min-h-10 w-full rounded-lg border border-line bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
-          {canCreate ? (
+          {pickParentFor ? (
+            <div className="flex flex-col border-b border-line p-1">
+              <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
+                <span className="font-semibold">“{pickParentFor}” hangi kategorinin altına?</span>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setPickParentFor(null)} className="font-semibold text-primary">Geri</button>
+              </div>
+              <div className="max-h-48 overflow-y-auto">
+                {(createParents ?? []).map((p) => (
+                  <button key={p.value} type="button" disabled={creating} onMouseDown={(e) => e.preventDefault()} onClick={() => create(pickParentFor, p.value)}
+                    className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-alt disabled:opacity-60">
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              {creating ? <p className="px-3 pb-1 text-xs text-muted">Ekleniyor…</p> : null}
+              {createError ? <p role="alert" className="px-3 pb-1 text-xs text-accent-text">{createError}</p> : null}
+            </div>
+          ) : intent ? (
             <div className="border-b border-line p-1">
-              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={create} disabled={creating}
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => create(intent.name, intent.parent?.value ?? null)} disabled={creating}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-surface-alt disabled:opacity-60">
                 <span aria-hidden className="grid size-6 place-items-center rounded-full bg-primary-soft text-primary-strong">+</span>
-                {creating ? "Ekleniyor…" : `“${typed}” adlı ${createNoun} ekle`}
+                {creating ? "Ekleniyor…" : intent.parent ? `“${intent.name}” → ${intent.parent.label} altına ekle` : `“${intent.name}” adlı ${createNoun} ekle`}
               </button>
+              {!intent.parent && createParents?.length ? (
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setCreateError(null); setPickParentFor(intent.name); }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-surface-alt">
+                  <span aria-hidden className="grid size-6 place-items-center rounded-full bg-primary-soft text-primary-strong">↳</span>
+                  “{intent.name}” alt {createNoun} olarak ekle…
+                </button>
+              ) : null}
               {createError ? <p role="alert" className="px-3 pb-1 text-xs text-accent-text">{createError}</p> : null}
             </div>
           ) : null}
@@ -158,7 +189,7 @@ export function SearchSelect({
                 </li>
               );
             }) : canCreate ? null : <li className="px-3 py-4 text-center text-sm text-muted">“{query}” için sonuç yok</li>}
-            {onCreate && !typed ? <li role="presentation" className="px-3 py-2 text-center text-xs text-muted">Aradığın yoksa adını yukarıya yaz; buradan ekleyebilirsin.</li> : null}
+            {onCreate && !typed ? <li role="presentation" className="px-3 py-2 text-center text-xs text-muted">Aradığın yoksa adını yukarıya yaz; buradan ekleyebilirsin.{createParents?.length ? " Alt kategori için “Market > Manav” gibi yazabilirsin." : ""}</li> : null}
           </ul>
         </div>
       ) : null}
