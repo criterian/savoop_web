@@ -8,8 +8,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, CurrencySelect, Field, Notice } from "@/components/form";
+import { Button, CurrencySelect, DateField, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { SearchSelect } from "@/components/search-select";
 
 export function DebtForm({ budgetId, today, accounts, editing }: { budgetId: string; today: string; accounts: AccountRow[]; editing?: DebtRow | null }) {
   const router = useRouter();
@@ -69,17 +70,14 @@ export function DebtForm({ budgetId, today, accounts, editing }: { budgetId: str
           hint={editing && editing.paid > 0 ? "Ödemesi olan borcun para birimi değişmez." : "Döviz borcu toplamlara TCMB kuruyla TL olarak eklenir."}
           onChange={(currency) => setForm((f) => ({ ...f, currency, accountId: accounts.find((a) => a.id === f.accountId)?.currency === currency ? f.accountId : null }))} />
         <Field label={`Tutar (${form.currency === "TRY" ? "₺" : form.currency})`} placeholder="ör. 5.000" inputMode="decimal" {...bind("amount")} />
-        <Field label="Tarih" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} {...bind("issuedOn")} />
-        <Field label="Vade (isteğe bağlı)" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10}
+        <DateField label="Tarih" {...bind("issuedOn")} />
+        <DateField label="Vade (isteğe bağlı)"
           hint={lent ? "Ne zaman geri alacaksın? Vadede hatırlatılır." : "Ne zaman ödeyeceksin? Vadede hatırlatılır."} {...bind("dueDate")} />
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">{lent ? "Para hangi hesaptan çıktı?" : "Para hangi hesaba girdi?"}</span>
-          <select name="debt-account" value={form.accountId ?? ""} onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
-            className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
-            <option value="">Hesaba yansımasın</option>
-            {accounts.filter((a) => a.currency === form.currency).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
+        <SearchSelect
+          name="debt-account" label={lent ? "Para hangi hesaptan çıktı?" : "Para hangi hesaba girdi?"} value={form.accountId ?? ""} searchPlaceholder="Hesap ara"
+          options={[{ value: "", label: "Hesaba yansımasın" }, ...accounts.filter((a) => a.currency === form.currency).map((a) => ({ value: a.id, label: a.name }))]}
+          onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
+        />
         <Field label="Not (isteğe bağlı)" {...bind("note")} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

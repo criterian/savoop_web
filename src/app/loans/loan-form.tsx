@@ -9,8 +9,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, CurrencySelect, Field, Notice } from "@/components/form";
+import { Button, CurrencySelect, DateField, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { SearchSelect } from "@/components/search-select";
 
 const pct = (r: number) => `%${String(Math.round(r * 10000) / 100).replace(".", ",")}`;
 
@@ -92,15 +93,15 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
         <Field label="Vade (ay)" placeholder="ör. 36" inputMode="numeric" maxLength={3} {...bind("term")} />
         <Field label={`Aylık taksit (${cur})`} placeholder="Banka tablosundaki tutar" inputMode="decimal" hint="Bilmiyorsan boş bırak ve aylık faizi gir." {...bind("payment")} />
         <Field label="Aylık faiz (isteğe bağlı, %, vergiler dahil)" placeholder="ör. 3,99" inputMode="decimal" maxLength={6} {...bind("rate")} />
-        <Field label="İlk taksit tarihi" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} disabled={!!editing}
+        <DateField label="İlk taksit tarihi" disabled={!!editing}
           hint={editing ? "Vade ve başlangıç değişecekse krediyi silip yeniden ekle." : "Ödemeye başladıysan ilk taksidin tarihini yaz; geçmiş taksitler ödenmiş sayılır."} {...bind("firstDue")} />
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Hangi hesaptan ödeniyor?</span>
-          <select name="loan-account" value={form.accountId ?? defaultId} onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
-            className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
-            {payable.length ? payable.map((a) => <option key={a.id} value={a.id}>{a.currency === "TRY" ? a.name : `${a.name} (${a.currency})`}</option>) : <option value="">Banka / nakit</option>}
-          </select>
-        </label>
+        <SearchSelect
+          name="loan-account" label="Hangi hesaptan ödeniyor?" value={form.accountId ?? defaultId} searchPlaceholder="Hesap ara"
+          options={payable.length
+            ? payable.map((a) => ({ value: a.id, label: a.name, hint: `${a.currency === "TRY" ? "TL" : a.currency}${a.is_default ? " · varsayılan" : ""}` }))
+            : [{ value: "", label: "Banka / nakit" }]}
+          onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
+        />
       </div>
       {preview ? <p className="text-sm text-muted">{preview}</p> : null}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

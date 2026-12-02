@@ -7,12 +7,10 @@ import {
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice } from "@/components/form";
+import { SearchSelect } from "@/components/search-select";
 import { money, shortDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
-
-const selectCls = (err?: string) =>
-  `min-h-12 rounded-xl border bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary ${err ? "border-accent" : "border-line"}`;
 
 const kinds: TransferTargetKind[] = ["account", "card", "loan", "debt"];
 
@@ -71,36 +69,23 @@ export function TransferPanel({ targets, today, initialTarget, title = "Transfer
     <form id="transfer" onSubmit={submit} noValidate className="flex scroll-mt-6 flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
       <h2 className="text-sm font-semibold">{title}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Nereden</span>
-          <select name="tr-from" value={form.fromId ?? ""} className={selectCls(errors.fromId)}
-            onChange={(e) => setForm((f) => ({ ...f, fromId: e.target.value || null }))}>
-            {sources.map((a) => <option key={a.id} value={a.id}>{a.name} · {money(a.amount ?? 0, a.currency)}</option>)}
-          </select>
-          {errors.fromId ? <span className="text-xs text-accent-text">{errors.fromId}</span> : null}
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Nereye</span>
-          <select name="tr-target" value={form.target ?? ""} className={selectCls(errors.target)}
-            onChange={(e) => {
-              const key = e.target.value || null;
-              setForm((f) => ({ ...f, target: key, amount: suggestAmount(targets.find((t) => targetKey(t) === key), from?.currency) || (key?.startsWith("account:") ? f.amount : "") }));
-            }}>
-            <option value="">Seç</option>
-            {kinds.map((k) => {
-              const list = targets.filter((t) => t.kind === k && !(k === "account" && t.id === form.fromId));
-              return list.length ? (
-                <optgroup key={k} label={transferTargetGroup[k]}>
-                  {list.map((t) => <option key={targetKey(t)} value={targetKey(t)}>{optionLabel(t)}</option>)}
-                </optgroup>
-              ) : null;
-            })}
-          </select>
-          {errors.target ? <span className="text-xs text-accent-text">{errors.target}</span> : null}
-          {!targets.some((t) => !(t.kind === "account" && t.id === form.fromId)) ? (
-            <span className="text-xs text-muted">Gönderilecek yer yok: başka bir hesap, kart, kredi ya da kişiye borç ekleyince burada görünür.</span>
-          ) : null}
-        </label>
+        <SearchSelect
+          name="tr-from" label="Nereden" value={form.fromId ?? ""} error={errors.fromId} searchPlaceholder="Hesap ara"
+          options={sources.map((a) => ({ value: a.id, label: a.name, hint: `${a.detail} · ${money(a.amount ?? 0, a.currency)}` }))}
+          onChange={(v) => setForm((f) => ({ ...f, fromId: v || null }))}
+        />
+        <SearchSelect
+          name="tr-target" label="Nereye" value={form.target ?? ""} error={errors.target} searchPlaceholder="Hesap, kart, kredi ya da kişi ara"
+          options={kinds.flatMap((k) => targets
+            .filter((t) => t.kind === k && !(k === "account" && t.id === form.fromId))
+            .map((t) => ({ value: targetKey(t), label: t.name, hint: optionLabel(t).slice(t.name.length + 3), group: transferTargetGroup[k] })))}
+          hint={!targets.some((t) => !(t.kind === "account" && t.id === form.fromId))
+            ? "Gönderilecek yer yok: başka bir hesap, kart, kredi ya da kişiye borç ekleyince burada görünür." : undefined}
+          onChange={(v) => {
+            const key = v || null;
+            setForm((f) => ({ ...f, target: key, amount: suggestAmount(targets.find((t) => targetKey(t) === key), from?.currency) || (key?.startsWith("account:") ? f.amount : "") }));
+          }}
+        />
         <Field label={`Tutar (${unit(from?.currency)})`} name="tr-amount" placeholder={target?.kind === "loan" ? (from && from.currency !== target.currency ? "Boşsa taksitin güncel TL karşılığı" : "Boşsa taksit tutarı") : "ör. 2.000"} inputMode="decimal"
           value={form.amount} error={errors.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
           hint={target?.kind === "card" ? "Ödenmemiş ekstrelere son ödeme tarihi en yakın olandan başlayarak dağıtılır." : target?.kind === "loan" ? "Sıradaki taksit ödendi olarak işaretlenir." : undefined} />
@@ -109,7 +94,7 @@ export function TransferPanel({ targets, today, initialTarget, title = "Transfer
             value={form.counterAmount} error={errors.counterAmount} onChange={(e) => setForm((f) => ({ ...f, counterAmount: e.target.value }))}
             hint="Para birimleri farklı: döviz alım/satımında bankanın uyguladığı kurla geçen tutar." />
         ) : null}
-        <Field label="Tarih" name="tr-date" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} value={form.date} error={errors.date}
+        <DateField label="Tarih" name="tr-date" value={form.date} error={errors.date}
           onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
         {target?.kind === "account" ? (
           <Field label="Not (isteğe bağlı)" name="tr-note" placeholder="ör. ATM" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />

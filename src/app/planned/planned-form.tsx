@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  accountChoices, addPlanned, certaintyLabel, deletePlanned, emptyPlannedForm, entryErrorMessage, plannedFormFrom, plannedKindLabel,
+  addPlanned, certaintyLabel, deletePlanned, emptyPlannedForm, entryErrorMessage, plannedFormFrom, plannedKindLabel,
   updatePlanned, validatePlanned, type AccountRow, type CardSummary, type PlannedCertainty, type PlannedForm as Form, type PlannedKind,
   type PlannedRow,
 } from "@savoop/core";
@@ -9,9 +9,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice } from "@/components/form";
 import { Pills } from "@/components/pills";
 import { createClient } from "@/lib/supabase/client";
+import { SearchSelect } from "@/components/search-select";
+import { accountSearchOptions } from "@/lib/account-options";
 
 export function PlannedForm({ budgetId, accounts, cards, editing }: { budgetId: string; accounts: AccountRow[]; cards: CardSummary[]; editing?: PlannedRow | null }) {
   const router = useRouter();
@@ -71,15 +73,13 @@ export function PlannedForm({ budgetId, accounts, cards, editing }: { budgetId: 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Ad" placeholder={income ? "ör. Prim, serbest iş" : "ör. Kombi bakımı, tatil"} {...bind("name")} />
         <Field label={income ? "Beklenen tutar (₺)" : "Tahmini tutar (₺)"} placeholder="ör. 5.000" inputMode="decimal" {...bind("amount")} />
-        <Field label="Tarih" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} hint="Tam günü bilmiyorsan o ayın bir gününü yaz." {...bind("dueDate")} />
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">{income ? "Hangi hesaba girecek?" : "Nereden ödenecek?"}</span>
-          <select name="planned-account" value={form.accountId ?? ""} onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
-            className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
-            {accountChoices(accounts, cards, { cards: !income, baseOnly: true }).map((o) => <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>)}
-          </select>
-          {onCard ? <span className="text-xs text-muted">Karttan ödenecek gider projeksiyonda kartın son ödeme gününün dönemine yazılır.</span> : null}
-        </label>
+        <DateField label="Tarih" hint="Tam günü bilmiyorsan o ayın bir gününü yaz." {...bind("dueDate")} />
+        <SearchSelect
+          name="planned-account" label={income ? "Hangi hesaba girecek?" : "Nereden ödenecek?"} value={form.accountId ?? ""}
+          options={accountSearchOptions(accounts, cards, { cards: !income, baseOnly: true })} searchPlaceholder="Hesap ya da kart ara"
+          hint={onCard ? "Karttan ödenecek gider projeksiyonda kartın son ödeme gününün dönemine yazılır." : undefined}
+          onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
+        />
         <Field label="Not (isteğe bağlı)" {...bind("note")} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

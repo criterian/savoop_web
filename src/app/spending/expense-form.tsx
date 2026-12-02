@@ -1,18 +1,18 @@
 "use client";
 
 import {
-  accountChoices, addExpense, emptyExpenseForm, entryErrorMessage, expenseFormFrom, updateExpense, validateExpense,
+  addExpense, emptyExpenseForm, entryErrorMessage, expenseFormFrom, updateExpense, validateExpense,
   type AccountRow, type CardSummary, type CategoryOption, type ExpenseForm as Form, type TransactionRow,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice, TimeField } from "@/components/form";
+import { SearchSelect } from "@/components/search-select";
+import { accountSearchOptions } from "@/lib/account-options";
 import { createClient } from "@/lib/supabase/client";
 
-const selectCls = (err?: string) =>
-  `min-h-12 rounded-xl border bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary ${err ? "border-accent" : "border-line"}`;
 
 export function ExpenseForm({
   budgetId, today, cards, accounts, categories, editing,
@@ -75,25 +75,19 @@ export function ExpenseForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={`Tutar (${cur === "TRY" ? "₺" : cur})`} placeholder="ör. 450" inputMode="decimal" {...bind("amount")}
           hint={cur !== "TRY" ? `${cur} hesabından: kategori toplamına TCMB kuruyla TL olarak eklenir.` : undefined} />
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Kategori</span>
-          <select name="exp-category" value={form.categoryId ?? ""} aria-invalid={errors.categoryId ? true : undefined} className={selectCls(errors.categoryId)}
-            onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value || null }))}>
-            <option value="">Kategori seç</option>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          {errors.categoryId ? <span className="text-xs text-accent-text">{errors.categoryId}</span> : null}
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">{form.kind === "refund" ? "Hangi hesaba?" : "Nereden ödendi?"}</span>
-          <select name="exp-account" value={form.accountId ?? ""} className={selectCls()}
-            onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}>
-            {accountChoices(accounts, cards).map((o) => <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>)}
-          </select>
-          {cards.some((c) => c.id === form.accountId) ? <span className="text-xs text-muted">Kart harcaması ekstreye eklenir; ödemesi son ödeme gününde düşer.</span> : null}
-        </label>
-        <Field label="Tarih" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} {...bind("occurredOn")} />
-        <Field label="Saat (isteğe bağlı)" placeholder="SS:DD" inputMode="numeric" maxLength={5} {...bind("occurredTime")} />
+        <SearchSelect
+          name="exp-category" label="Kategori" value={form.categoryId ?? ""} placeholder="Kategori seç" searchPlaceholder="Kategori ara (ör. market)"
+          options={categories.map((c) => ({ value: c.id, label: c.name }))} error={errors.categoryId}
+          onChange={(v) => setForm((f) => ({ ...f, categoryId: v || null }))}
+        />
+        <SearchSelect
+          name="exp-account" label={form.kind === "refund" ? "Hangi hesaba?" : "Nereden ödendi?"} value={form.accountId ?? ""}
+          options={accountSearchOptions(accounts, cards)} searchPlaceholder="Hesap ya da kart ara"
+          hint={cards.some((c) => c.id === form.accountId) ? "Kart harcaması ekstreye eklenir; ödemesi son ödeme gününde düşer." : undefined}
+          onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
+        />
+        <DateField label="Tarih" {...bind("occurredOn")} />
+        <TimeField label="Saat (isteğe bağlı)" {...bind("occurredTime")} />
         <Field label="Not (isteğe bağlı)" placeholder="ör. Migros" {...bind("description")} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

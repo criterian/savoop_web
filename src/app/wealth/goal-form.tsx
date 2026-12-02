@@ -7,8 +7,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { SearchSelect } from "@/components/search-select";
 
 export function GoalForm({ budgetId, accounts, editing }: { budgetId: string; accounts: { id: string; name: string }[]; editing?: GoalRow | null }) {
   const router = useRouter();
@@ -53,15 +54,12 @@ export function GoalForm({ budgetId, accounts, editing }: { budgetId: string; ac
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Hedef" placeholder="ör. Yaz tatili, acil durum fonu" {...bind("name")} />
         <Field label="Hedef tutar (₺)" placeholder="ör. 50.000" inputMode="decimal" {...bind("target")} />
-        <Field label="Hedef tarih (isteğe bağlı)" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} hint="Girersen her ay ne kadar ayırman gerektiği hesaplanır." {...bind("targetDate")} />
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Hangi hesapta biriktiriyorsun?</span>
-          <select name="goal-account" value={form.accountId ?? ""} onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
-            className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
-            <option value="">Hesaba bağlama (elle gireceğim)</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </select>
-        </label>
+        <DateField label="Hedef tarih (isteğe bağlı)" hint="Girersen her ay ne kadar ayırman gerektiği hesaplanır." {...bind("targetDate")} />
+        <SearchSelect
+          name="goal-account" label="Hangi hesapta biriktiriyorsun?" value={form.accountId ?? ""} searchPlaceholder="Hesap ara"
+          options={[{ value: "", label: "Hesaba bağlama (elle gireceğim)" }, ...accounts.map((a) => ({ value: a.id, label: a.name }))]}
+          onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
+        />
         {form.accountId ? null : <Field label="Şu ana kadar biriken (₺)" placeholder="ör. 5.000" inputMode="decimal" {...bind("saved")} />}
         <Field label="Not (isteğe bağlı)" {...bind("note")} />
       </div>

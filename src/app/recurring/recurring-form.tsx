@@ -1,18 +1,19 @@
 "use client";
 
 import {
-  accountChoices, addRecurring, emptyRecurringForm, entryErrorMessage, intervalLabel, monthlyEquivalent, parseAmount, recurringFormFrom, recurringIntervals, updateRecurring, validateRecurring,
+  addRecurring, emptyRecurringForm, entryErrorMessage, intervalLabel, monthlyEquivalent, parseAmount, recurringFormFrom, recurringIntervals, updateRecurring, validateRecurring,
   type AccountRow, type CardSummary, type RecurringForm as Form, type RecurringKind, type RecurringRow,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { SearchSelect } from "@/components/search-select";
+import { accountSearchOptions } from "@/lib/account-options";
 
 // Abonelik, sabit giderin işaretli hâlidir
-type RecurringType = RecurringKind | "subscription";
 const types: { value: RecurringType; label: string }[] = [
   { value: "income", label: "Gelir" }, { value: "fixed_expense", label: "Sabit gider" },
   { value: "subscription", label: "Abonelik" }, { value: "variable_expense", label: "Fatura" },
@@ -28,11 +29,23 @@ const copy: Record<RecurringType, { name: string; amount: string; day: string; h
   },
 };
 
+export type RecurringType = RecurringKind | "subscription";
+
 export function RecurringForm({
-  budgetId, cards, accounts, editing,
-}: { budgetId: string; cards: CardSummary[]; accounts: AccountRow[]; editing?: RecurringRow | null }) {
+  budgetId, cards, accounts, editing, initialType = "income", onlyTypes, basePath = "/recurring", title,
+}: {
+  budgetId: string; cards: CardSummary[]; accounts: AccountRow[]; editing?: RecurringRow | null;
+  /** yeni kayıtta başlangıç türü */
+  initialType?: RecurringType;
+  /** gösterilecek türler (Ödemeler sayfasında yalnızca abonelik ve fatura) */
+  onlyTypes?: RecurringType[];
+  /** kaydedince / vazgeçince dönülecek sayfa */
+  basePath?: string;
+  title?: string;
+}) {
   const router = useRouter();
-  const [form, setForm] = useState<Form>(() => (editing ? recurringFormFrom(editing) : emptyRecurringForm("income")));
+  const [form, setForm] = useState<Form>(() => (editing ? recurringFormFrom(editing)
+    : initialType === "subscription" ? emptyRecurringForm("fixed_expense", true) : emptyRecurringForm(initialType)));
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
@@ -42,7 +55,8 @@ export function RecurringForm({
   const onCard = cards.some((c) => c.id === form.accountId);
   const billOnCard = onCard && form.kind === "variable_expense";
   // Düzenlemede yalnızca sabit gider ile abonelik arasında geçilebilir
-  const typeOptions = editing ? (editing.kind === "fixed_expense" ? types.filter((x) => x.value === "fixed_expense" || x.value === "subscription") : []) : types;
+  const allowed = onlyTypes ? types.filter((x) => onlyTypes.includes(x.value)) : types;
+  const typeOptions = editing ? (editing.kind === "fixed_expense" ? types.filter((x) => x.value === "fixed_expense" || x.value === "subscription") : []) : allowed;
   const bind = (k: "name" | "amount" | "dayOfMonth" | "monthsCount" | "firstDue" | "chargeDay") => ({
     name: `rec-${k}`,
     value: form[k],
@@ -64,7 +78,7 @@ export function RecurringForm({
     try {
       if (editing) {
         await updateRecurring(createClient(), editing.id, r.value);
-        router.push("/recurring");
+        router.push(basePath);
       } else {
         await addRecurring(createClient(), budgetId, r.value);
         setForm(emptyRecurringForm(form.kind, form.isSubscription));
@@ -80,7 +94,7 @@ export function RecurringForm({
 
   return (
     <form id="duzenle" onSubmit={submit} noValidate className={`flex scroll-mt-6 flex-col gap-4 rounded-2xl border bg-surface p-5 ${editing ? "border-primary" : "border-line"}`}>
-      <h2 className="text-sm font-semibold">{editing ? `${editing.name} · düzenle` : "Ekle"}</h2>
+      <h2 className="text-sm font-semibold">{editing ? `${editing.name} · düzenle` : title ?? "Ekle"}</h2>
       <fieldset hidden={!typeOptions.length} className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-semibold">Tür</legend>
         <div className="flex flex-wrap gap-2">
@@ -127,7 +141,7 @@ export function RecurringForm({
           {...bind("amount")}
         />
         {periodic ? (
-          <Field label={editing ? "Sıradaki ödeme tarihi" : "İlk ödeme tarihi"} placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10}
+          <DateField label={editing ? "Sıradaki ödeme tarihi" : "İlk ödeme tarihi"}
             hint="Gün ve ay buradan alınır; sonraki ödemeler aynı günde tekrarlanır." {...bind("firstDue")} />
         ) : (
           <Field label={onCard && type === "subscription" ? "Karttan çekim günü" : t.day} placeholder="1–31" inputMode="numeric" maxLength={2} {...bind("dayOfMonth")} />
@@ -137,27 +151,13 @@ export function RecurringForm({
           hint={type === "fixed_expense" && !periodic ? "Sözleşmeli hat ya da kredi gibi süreli ödemeler için." : undefined}
           {...bind("monthsCount")}
         />
-        {(() => {
-          const income = form.kind === "income";
-          return (
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-semibold">{income ? "Hangi hesaba yatıyor?" : "Nereden ödeniyor?"}</span>
-            <select
-              name="rec-account"
-              value={income && onCard ? "" : form.accountId ?? ""}
-              onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
-              className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary"
-            >
-              {accountChoices(accounts, cards, { cards: !income, baseOnly: true }).map((o) => (
-                <option key={o.value ?? "default"} value={o.value ?? ""}>{o.label}</option>
-              ))}
-            </select>
-            {!income && onCard ? (
-              <span className="text-xs text-muted">Karttan ödenen gider kartın ekstresine eklenir ve son ödeme gününde görünür.</span>
-            ) : null}
-          </label>
-          );
-        })()}
+        <SearchSelect
+          name="rec-account" label={form.kind === "income" ? "Hangi hesaba yatıyor?" : "Nereden ödeniyor?"}
+          value={form.kind === "income" && onCard ? "" : form.accountId ?? ""}
+          options={accountSearchOptions(accounts, cards, { cards: form.kind !== "income", baseOnly: true })} searchPlaceholder="Hesap ya da kart ara"
+          hint={form.kind !== "income" && onCard ? "Karttan ödenen gider kartın ekstresine eklenir ve son ödeme gününde görünür." : undefined}
+          onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
+        />
       </div>
       {billOnCard ? (
         <Field label="Karttan çekim günü (isteğe bağlı)" placeholder="1–31" inputMode="numeric" maxLength={2}
@@ -170,7 +170,7 @@ export function RecurringForm({
       ) : null}
       <div className="flex items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>
-        {editing ? <Link href="/recurring" className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
+        {editing ? <Link href={basePath} className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
       </div>
     </form>
   );

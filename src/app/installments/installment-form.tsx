@@ -8,8 +8,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { SearchSelect } from "@/components/search-select";
 
 export function InstallmentForm({
   budgetId, today, cards, editing,
@@ -62,18 +63,11 @@ export function InstallmentForm({
     <form id="duzenle" onSubmit={submit} noValidate className={`flex scroll-mt-6 flex-col gap-4 rounded-2xl border bg-surface p-5 ${editing ? "border-primary" : "border-line"}`}>
       <h2 className="text-sm font-semibold">{editing ? `${editing.description} · düzenle` : "Taksitli alışveriş ekle"}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-semibold">Kart</span>
-          <select
-            name="inst-card" value={form.cardId ?? ""} aria-invalid={errors.cardId ? true : undefined}
-            onChange={(e) => setForm((f) => ({ ...f, cardId: e.target.value || null }))}
-            className={`min-h-12 rounded-xl border bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary ${errors.cardId ? "border-accent" : "border-line"}`}
-          >
-            <option value="">Kart seç</option>
-            {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          {errors.cardId ? <span className="text-xs text-accent-text">{errors.cardId}</span> : null}
-        </label>
+        <SearchSelect
+          name="inst-card" label="Kart" value={form.cardId ?? ""} placeholder="Kart seç" searchPlaceholder="Kart ara" error={errors.cardId}
+          options={cards.map((c) => ({ value: c.id, label: c.name }))}
+          onChange={(v) => setForm((f) => ({ ...f, cardId: v || null }))}
+        />
         <Field label="Ne aldın?" placeholder="ör. Buzdolabı" {...bind("description")} />
         <fieldset className="flex flex-col gap-1.5 sm:col-span-2">
           <legend className="mb-1.5 text-sm font-semibold">Tutarı nasıl gireceksin?</legend>
@@ -88,7 +82,7 @@ export function InstallmentForm({
         </fieldset>
         <Field label={form.amountMode === "total" ? "Toplam tutar (₺)" : "Aylık taksit (₺)"} placeholder="ör. 22.050" inputMode="decimal" {...bind("amount")} />
         <Field label="Taksit sayısı" placeholder="ör. 9" inputMode="numeric" maxLength={2} hint={preview ?? undefined} {...bind("count")} />
-        <Field label="Alışveriş tarihi" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} hint="İlk taksit bu tarihin düştüğü ekstreye yazılır." {...bind("purchaseDate")} />
+        <DateField label="Alışveriş tarihi" hint="İlk taksit bu tarihin düştüğü ekstreye yazılır." {...bind("purchaseDate")} />
         <Field label="Erteleme (isteğe bağlı, ay)" placeholder="ör. 3" inputMode="numeric" maxLength={2} {...bind("deferCycles")} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
