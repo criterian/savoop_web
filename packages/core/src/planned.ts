@@ -3,7 +3,7 @@
  * "Bekleniyor" olanlar projeksiyona ve nakit akışına girer; "belki" olanlar ayrı senaryo olarak gösterilir.
  */
 import type { ISODate } from './dates.ts';
-import { formatDateTR, parseAmount, parseDateTR, type FieldErrors } from './entries.ts';
+import { attachTimes, formatDateTR, optionalTime, parseAmount, parseDateTR, withEntryTime, type FieldErrors } from './entries.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -21,6 +21,8 @@ export interface PlannedRow {
   name: string;
   amount: number;
   due_date: ISODate;
+  /** SS:DD:SS; çoğu kalemde boş */
+  due_time?: string | null;
   certainty: PlannedCertainty;
   account_id: string | null;
   account_name: string | null;
@@ -35,9 +37,9 @@ export interface PlannedRow {
 export async function fetchPlanned(db: Db, budgetId: string, today: ISODate): Promise<PlannedRow[]> {
   const { data, error } = await db.rpc('planned_overview', { p_budget: budgetId, p_today: today });
   if (error) throw new Error(error.message);
-  return (data as PlannedRow[]).map((r) => ({
+  return attachTimes(db, 'planned_items', 'due_time', (data as PlannedRow[]).map((r) => ({
     ...r, amount: Number(r.amount), done_amount: r.done_amount == null ? null : Number(r.done_amount),
-  }));
+  })));
 }
 
 /** Henüz gerçekleşmemiş kalemlerin toplamları (önümüzdeki günler için) */
@@ -56,17 +58,18 @@ export interface PlannedForm {
   name: string;
   amount: string;
   dueDate: string; // GG.AA.YYYY
+  dueTime: string; // SS:DD, boş olabilir
   certainty: PlannedCertainty;
   accountId: string | null; // null: varsayılan hesap
   note: string;
 }
 
 export const emptyPlannedForm = (kind: PlannedKind = 'expense'): PlannedForm => ({
-  kind, name: '', amount: '', dueDate: '', certainty: 'expected', accountId: null, note: '',
+  kind, name: '', amount: '', dueDate: '', dueTime: '', certainty: 'expected', accountId: null, note: '',
 });
 
 export const plannedFormFrom = (r: PlannedRow): PlannedForm => ({
-  kind: r.kind, name: r.name, amount: String(r.amount).replace('.', ','), dueDate: formatDateTR(r.due_date),
+  kind: r.kind, name: r.name, amount: String(r.amount).replace('.', ','), dueDate: formatDateTR(r.due_date), dueTime: r.due_time?.slice(0, 5) ?? '',
   certainty: r.certainty, accountId: r.account_id, note: r.note ?? '',
 });
 
@@ -75,6 +78,8 @@ export interface PlannedInput {
   name: string;
   amount: number;
   dueDate: ISODate;
+  /** SS:DD ya da null (düzenlemede kayıtlı saat korunur) */
+  time: string | null;
   certainty: PlannedCertainty;
   accountId: string | null;
   note: string | null;
@@ -88,33 +93,35 @@ export function validatePlanned(f: PlannedForm): Result<PlannedInput, keyof Plan
   if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz; emin değilsen tahmini yaz.';
   const dueDate = parseDateTR(f.dueDate);
   if (!dueDate) errors.dueDate = 'Tarihi GG.AA.YYYY biçiminde yaz; tam günü bilmiyorsan ayın bir gününü seç.';
+  const t = optionalTime(f.dueTime);
+  if (t.error) errors.dueTime = t.error;
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
-    value: { kind: f.kind, name, amount: amount!, dueDate: dueDate!, certainty: f.certainty, accountId: f.accountId, note: f.note.trim() || null },
+    value: { kind: f.kind, name, amount: amount!, dueDate: dueDate!, time: t.time, certainty: f.certainty, accountId: f.accountId, note: f.note.trim() || null },
   };
 }
 
 export async function addPlanned(db: Db, budgetId: string, p: PlannedInput): Promise<string> {
-  const { data, error } = await db.rpc('add_planned', {
+  const { data, error } = await withEntryTime(db.rpc('add_planned', {
     p_budget: budgetId, p_kind: p.kind, p_name: p.name, p_amount: p.amount, p_due: p.dueDate,
     p_certainty: p.certainty, p_account: p.accountId, p_note: p.note,
-  });
+  }), p.time);
   if (error) throw new Error(error.message);
   return data as string;
 }
 
 export async function updatePlanned(db: Db, id: string, p: PlannedInput): Promise<void> {
-  const { error } = await db.rpc('update_planned', {
+  const { error } = await withEntryTime(db.rpc('update_planned', {
     p_item: id, p_name: p.name, p_amount: p.amount, p_due: p.dueDate,
     p_certainty: p.certainty, p_account: p.accountId, p_note: p.note,
-  });
+  }), p.time);
   if (error) throw new Error(error.message);
 }
 
 /** Gerçekleşti: gerçek tutar ve tarihle işlem oluşturur */
-export async function completePlanned(db: Db, id: string, amount: number, on: ISODate, accountId?: string | null): Promise<void> {
-  const { error } = await db.rpc('complete_planned', { p_item: id, p_amount: amount, p_on: on, p_account: accountId ?? null });
+export async function completePlanned(db: Db, id: string, amount: number, on: ISODate, accountId?: string | null, time?: string | null): Promise<void> {
+  const { error } = await withEntryTime(db.rpc('complete_planned', { p_item: id, p_amount: amount, p_on: on, p_account: accountId ?? null }), time);
   if (error) throw new Error(error.message);
 }
 

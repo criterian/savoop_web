@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, DateField, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice, TimeField } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 import { SearchSelect } from "@/components/search-select";
 
@@ -21,7 +21,7 @@ export function InstallmentForm({
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
-  const bind = (k: "description" | "amount" | "count" | "purchaseDate" | "deferCycles") => ({
+  const bind = (k: "description" | "amount" | "count" | "purchaseDate" | "purchaseTime" | "deferCycles") => ({
     name: `inst-${k}`,
     value: form[k],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
@@ -83,6 +83,7 @@ export function InstallmentForm({
         <Field label={form.amountMode === "total" ? "Toplam tutar (₺)" : "Aylık taksit (₺)"} placeholder="ör. 22.050" inputMode="decimal" {...bind("amount")} />
         <Field label="Taksit sayısı" placeholder="ör. 9" inputMode="numeric" maxLength={2} hint={preview ?? undefined} {...bind("count")} />
         <DateField label="Alışveriş tarihi" hint="İlk taksit bu tarihin düştüğü ekstreye yazılır." {...bind("purchaseDate")} />
+        <TimeField label="Saat (isteğe bağlı)" {...bind("purchaseTime")} />
         <Field label="Erteleme (isteğe bağlı, ay)" placeholder="ör. 3" inputMode="numeric" maxLength={2} {...bind("deferCycles")} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

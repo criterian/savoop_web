@@ -136,3 +136,15 @@ test('iade: tamamı, kısmi ve sınırlar', async () => {
   assert.ok(!validateRefund({ ...base, mode: 'partial', amount: '1.500' }, 1400, '2026-11-20').ok);
   assert.ok(!validateRefund({ ...base, mode: 'full', amount: '' }, 1400, '2026-12-05').ok);
 });
+
+test('kayıt saati: boş, geçerli, geçersiz', async () => {
+  const { optionalTime, withEntryTime } = await import('../src/entries.ts');
+  assert.deepEqual(optionalTime(''), { time: null });
+  assert.equal(optionalTime('9:5').time, '09:05');
+  assert.ok(optionalTime('25:00').error);
+  const seen: string[] = [];
+  const q = { setHeader: (n: string, v: string) => { seen.push(`${n}=${v}`); return q; } };
+  withEntryTime(q, '14:30');
+  withEntryTime(q, null);
+  assert.deepEqual(seen, ['x-entry-time=14:30']);
+});

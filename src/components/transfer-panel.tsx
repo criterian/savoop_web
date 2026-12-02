@@ -7,7 +7,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, DateField, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice, TimeField } from "@/components/form";
 import { SearchSelect } from "@/components/search-select";
 import { money, shortDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
@@ -96,6 +96,8 @@ export function TransferPanel({ targets, today, initialTarget, title = "Transfer
         ) : null}
         <DateField label="Tarih" name="tr-date" value={form.date} error={errors.date}
           onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
+        <TimeField label="Saat (isteğe bağlı)" name="tr-time" value={form.time} error={errors.time}
+          onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))} />
         {target?.kind === "account" ? (
           <Field label="Not (isteğe bağlı)" name="tr-note" placeholder="ör. ATM" value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
         ) : null}

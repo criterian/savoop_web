@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, DateField, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice, TimeField } from "@/components/form";
 import { Pills } from "@/components/pills";
 import { createClient } from "@/lib/supabase/client";
 import { SearchSelect } from "@/components/search-select";
@@ -22,7 +22,7 @@ export function PlannedForm({ budgetId, accounts, cards, editing }: { budgetId: 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const income = form.kind === "income";
-  const bind = (k: "name" | "amount" | "dueDate" | "note") => ({
+  const bind = (k: "name" | "amount" | "dueDate" | "dueTime" | "note") => ({
     name: `planned-${k}`, value: form[k], error: errors[k],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
   });
@@ -73,7 +73,8 @@ export function PlannedForm({ budgetId, accounts, cards, editing }: { budgetId: 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Ad" placeholder={income ? "ör. Prim, serbest iş" : "ör. Kombi bakımı, tatil"} {...bind("name")} />
         <Field label={income ? "Beklenen tutar (₺)" : "Tahmini tutar (₺)"} placeholder="ör. 5.000" inputMode="decimal" {...bind("amount")} />
-        <DateField label="Tarih" hint="Tam günü bilmiyorsan o ayın bir gününü yaz." {...bind("dueDate")} />
+        <DateField label="Tarih" hint="Tam günü bilmiyorsan o ayın bir gününü seç." {...bind("dueDate")} />
+        <TimeField label="Saat (isteğe bağlı)" {...bind("dueTime")} />
         <SearchSelect
           name="planned-account" label={income ? "Hangi hesaba girecek?" : "Nereden ödenecek?"} value={form.accountId ?? ""}
           options={accountSearchOptions(accounts, cards, { cards: !income, baseOnly: true })} searchPlaceholder="Hesap ya da kart ara"

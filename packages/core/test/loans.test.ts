@@ -45,7 +45,7 @@ test('validateLoan: taksit ya da faiz gerekir; faizden taksit hesaplanır', () =
 });
 
 test('borç/alacak doğrulama ve toplamlar', () => {
-  const r = validateDebt({ direction: 'lent', person: 'Ahmet', amount: '5.000', issuedOn: '01.12.2026', dueDate: '', accountId: null, note: '', currency: 'USD' });
+  const r = validateDebt({ direction: 'lent', person: 'Ahmet', amount: '5.000', issuedOn: '01.12.2026', issuedTime: '', dueDate: '', accountId: null, note: '', currency: 'USD' });
   assert.ok(r.ok && r.value.dueDate === null && r.value.amount === 5000 && r.value.currency === 'USD');
   const rows = [
     { direction: 'lent', remaining: 3000 }, { direction: 'borrowed', remaining: 1000 }, { direction: 'lent', remaining: 0 },

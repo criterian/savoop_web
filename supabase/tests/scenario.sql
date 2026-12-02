@@ -876,3 +876,20 @@ select 'iade: harcama silinince bağlı iadeler de silinir' t,
        not exists (select 1 from transactions where refund_of = (select exp from rf)) ok;
 reset role;
 drop table rf;
+-- kayıt saati isteğin başlığından
+select set_config('request.headers', '{"x-entry-time":"14:30"}', false);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select add_debt(b.id, 'Saat testi', 'lent', 150, current_date, null, v.id)
+  from budgets b join accounts v on v.budget_id = b.id and v.name = 'Vadesiz' where b.name = 'Nakit';
+select add_debt_payment(d.id, 50) from personal_debts d where d.person = 'Saat testi';
+select pay_card(k.id, 10, current_date, v.id) from budgets b join accounts k on k.budget_id = b.id and k.name = 'Nakit Kartı'
+  join accounts v on v.budget_id = b.id and v.name = 'Vadesiz' where b.name = 'Nakit';
+select 'saat: başlıktaki saat borca, borç ödemesine ve kart ödemesi hareketine yazılır' t,
+       exists (select 1 from personal_debts where person = 'Saat testi' and issued_time = '14:30')
+   and exists (select 1 from debt_payments p join personal_debts d on d.id = p.debt_id where d.person = 'Saat testi' and p.paid_time = '14:30')
+   and exists (select 1 from transactions where kind = 'card_payment' and amount = 10 and occurred_time = '14:30') ok;
+reset role;
+select set_config('request.headers', '{"x-entry-time":"99:99"}', false);
+select 'saat: geçersiz başlık yok sayılır' t, entry_time_from_request() is null ok;
+select set_config('request.headers', '', false);

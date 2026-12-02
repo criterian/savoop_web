@@ -4,7 +4,7 @@
  */
 import { addTransfer } from './accounts.ts';
 import type { ISODate } from './dates.ts';
-import { formatDateTR, parseAmount, parseDateTR, type FieldErrors } from './entries.ts';
+import { formatDateTR, optionalTime, parseAmount, parseDateTR, withEntryTime, type FieldErrors } from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
 import { addDebtPayment } from './loans.ts';
 
@@ -51,11 +51,12 @@ export interface UnifiedTransferForm {
   /** para birimleri farklı hesaplar arasında: karşı hesaba geçen tutar */
   counterAmount: string;
   date: string;
+  time: string; // SS:DD, boş olabilir
   description: string;
 }
 
-export const emptyUnifiedTransfer = (today: ISODate, fromId: string | null = null, target: string | null = null): UnifiedTransferForm => ({
-  fromId, target, amount: '', counterAmount: '', date: formatDateTR(today), description: '',
+export const emptyUnifiedTransfer = (today: ISODate, fromId: string | null = null, target: string | null = null, time = ''): UnifiedTransferForm => ({
+  fromId, target, amount: '', counterAmount: '', date: formatDateTR(today), time, description: '',
 });
 
 /** Kaynak ile hedefin para birimi farklıysa (yalnızca hesaplar arası transferde) karşı tutar istenir */
@@ -81,6 +82,7 @@ export interface UnifiedTransferInput {
   /** farklı para birimli hesaba transferde karşı hesaba geçen tutar */
   counterAmount: number | null;
   date: ISODate;
+  time: string | null;
   description: string | null;
 }
 
@@ -113,27 +115,29 @@ export function validateUnifiedTransfer(f: UnifiedTransferForm, targets: Transfe
   }
   const date = parseDateTR(f.date);
   if (!date) errors.date = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  const t = optionalTime(f.time);
+  if (t.error) errors.time = t.error;
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { fromId: f.fromId!, target: target!, amount, counterAmount, date: date!, description: f.description.trim() || null } };
+  return { ok: true, value: { fromId: f.fromId!, target: target!, amount, counterAmount, date: date!, time: t.time, description: f.description.trim() || null } };
 }
 
 /** Hedefe göre doğru işlemi yapar; kullanıcıya gösterilecek kısa sonucu döner */
 export async function executeTransfer(db: Db, t: UnifiedTransferInput): Promise<string> {
   const { target } = t;
   if (target.kind === 'account') {
-    await addTransfer(db, { fromId: t.fromId, toId: target.id, amount: t.amount!, date: t.date, description: t.description, counterAmount: t.counterAmount });
+    await addTransfer(db, { fromId: t.fromId, toId: target.id, amount: t.amount!, date: t.date, time: t.time, description: t.description, counterAmount: t.counterAmount });
     return `${target.name} hesabına aktarıldı.`;
   }
   if (target.kind === 'card') {
-    const { error } = await db.rpc('pay_card', { p_card: target.id, p_amount: t.amount, p_paid_on: t.date, p_from_account: t.fromId });
+    const { error } = await withEntryTime(db.rpc('pay_card', { p_card: target.id, p_amount: t.amount, p_paid_on: t.date, p_from_account: t.fromId }), t.time);
     if (error) throw new Error(error.message);
     return `${target.name} kartına ödeme işlendi.`;
   }
   if (target.kind === 'loan') {
-    const { error } = await db.rpc('pay_loan_installment', { p_loan: target.id, p_from_account: t.fromId, p_paid_on: t.date, p_amount: t.amount });
+    const { error } = await withEntryTime(db.rpc('pay_loan_installment', { p_loan: target.id, p_from_account: t.fromId, p_paid_on: t.date, p_amount: t.amount }), t.time);
     if (error) throw new Error(error.message);
     return `${target.name} taksiti ödendi olarak işlendi.`;
   }
-  await addDebtPayment(db, target.id, t.amount!, t.date, t.fromId);
+  await addDebtPayment(db, target.id, t.amount!, t.date, t.fromId, t.time);
   return `${target.name} borcuna ödeme işlendi.`;
 }

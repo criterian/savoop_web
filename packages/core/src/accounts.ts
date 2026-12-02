@@ -3,7 +3,7 @@
  */
 import type { CardSummary } from './api.ts';
 import type { ISODate } from './dates.ts';
-import { formatDateTR, parseAmount, parseDateTR, parsePercent, type FieldErrors } from './entries.ts';
+import { formatDateTR, parseAmount, parseDateTR, parsePercent, withEntryTime, type FieldErrors } from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -162,12 +162,12 @@ export function validateTransfer(f: TransferForm): Result<{ fromId: string; toId
 }
 
 export async function addTransfer(
-  db: Db, t: { fromId: string; toId: string; amount: number; date: ISODate; description: string | null; counterAmount?: number | null },
+  db: Db, t: { fromId: string; toId: string; amount: number; date: ISODate; time?: string | null; description: string | null; counterAmount?: number | null },
 ): Promise<void> {
-  const { error } = await db.rpc('add_transfer', {
+  const { error } = await withEntryTime(db.rpc('add_transfer', {
     p_from: t.fromId, p_to: t.toId, p_amount: t.amount, p_occurred_on: t.date, p_description: t.description,
     p_counter_amount: t.counterAmount ?? null,
-  });
+  }), t.time);
   if (error) throw new Error(error.message);
 }
 

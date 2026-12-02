@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, CurrencySelect, DateField, Field, Notice } from "@/components/form";
+import { Button, CurrencySelect, DateField, Field, Notice, TimeField } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 import { SearchSelect } from "@/components/search-select";
 
@@ -18,7 +18,7 @@ export function DebtForm({ budgetId, today, accounts, editing }: { budgetId: str
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
-  const bind = (k: "person" | "amount" | "issuedOn" | "dueDate" | "note") => ({
+  const bind = (k: "person" | "amount" | "issuedOn" | "issuedTime" | "dueDate" | "note") => ({
     name: `debt-${k}`, value: form[k], error: errors[k],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
   });
@@ -71,6 +71,7 @@ export function DebtForm({ budgetId, today, accounts, editing }: { budgetId: str
           onChange={(currency) => setForm((f) => ({ ...f, currency, accountId: accounts.find((a) => a.id === f.accountId)?.currency === currency ? f.accountId : null }))} />
         <Field label={`Tutar (${form.currency === "TRY" ? "₺" : form.currency})`} placeholder="ör. 5.000" inputMode="decimal" {...bind("amount")} />
         <DateField label="Tarih" {...bind("issuedOn")} />
+        <TimeField label="Saat (isteğe bağlı)" {...bind("issuedTime")} />
         <DateField label="Vade (isteğe bağlı)"
           hint={lent ? "Ne zaman geri alacaksın? Vadede hatırlatılır." : "Ne zaman ödeyeceksin? Vadede hatırlatılır."} {...bind("dueDate")} />
         <SearchSelect

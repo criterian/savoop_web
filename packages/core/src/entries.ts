@@ -285,10 +285,11 @@ export interface InstallmentForm {
   amount: string;
   count: string;
   purchaseDate: string; // GG.AA.YYYY
+  purchaseTime: string; // SS:DD, boş olabilir
   deferCycles: string;
 }
-export const emptyInstallmentForm = (today: ISODate, cardId: string | null = null): InstallmentForm => ({
-  cardId, description: '', amountMode: 'total', amount: '', count: '', purchaseDate: formatDateTR(today), deferCycles: '',
+export const emptyInstallmentForm = (today: ISODate, cardId: string | null = null, time = ''): InstallmentForm => ({
+  cardId, description: '', amountMode: 'total', amount: '', count: '', purchaseDate: formatDateTR(today), purchaseTime: time, deferCycles: '',
 });
 
 export interface InstallmentInput {
@@ -298,6 +299,8 @@ export interface InstallmentInput {
   monthly: number | null;
   count: number;
   purchaseDate: ISODate;
+  /** SS:DD ya da null (düzenlemede kayıtlı saat korunur) */
+  time: string | null;
   deferCycles: number;
 }
 
@@ -312,6 +315,8 @@ export function validateInstallment(f: InstallmentForm): Result<InstallmentInput
   if (!/^\d{1,2}$/.test(f.count.trim()) || count < 1 || count > 60) errors.count = 'Taksit sayısı 1 ile 60 arasında olmalı.';
   const purchaseDate = parseDateTR(f.purchaseDate);
   if (!purchaseDate) errors.purchaseDate = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  const t = optionalTime(f.purchaseTime);
+  if (t.error) errors.purchaseTime = t.error;
   let deferCycles = 0;
   if (f.deferCycles.trim()) {
     deferCycles = Number(f.deferCycles.trim());
@@ -321,17 +326,17 @@ export function validateInstallment(f: InstallmentForm): Result<InstallmentInput
   return {
     ok: true,
     value: {
-      cardId: f.cardId!, description, count, purchaseDate: purchaseDate!, deferCycles,
+      cardId: f.cardId!, description, count, purchaseDate: purchaseDate!, time: t.time, deferCycles,
       total: f.amountMode === 'total' ? amount : null, monthly: f.amountMode === 'monthly' ? amount : null,
     },
   };
 }
 
 export async function addInstallmentPlan(db: Db, budgetId: string, i: InstallmentInput): Promise<string> {
-  const { data, error } = await db.rpc('add_installment_plan', {
+  const { data, error } = await withEntryTime(db.rpc('add_installment_plan', {
     p_budget: budgetId, p_card: i.cardId, p_description: i.description, p_purchase_date: i.purchaseDate,
     p_count: i.count, p_total: i.total, p_monthly: i.monthly, p_defer_cycles: i.deferCycles,
-  });
+  }), i.time);
   if (error) throw new Error(error.message);
   return data as string;
 }
@@ -346,6 +351,8 @@ export interface InstallmentRow {
   description: string;
   card_name: string;
   purchase_date: ISODate;
+  /** SS:DD:SS; eski kayıtlarda boş */
+  purchase_time?: string | null;
   total_amount: number;
   installment_count: number;
   per_installment: number;
@@ -362,10 +369,10 @@ export interface InstallmentRow {
 export async function fetchInstallments(db: Db, budgetId: string, today: ISODate): Promise<InstallmentRow[]> {
   const { data, error } = await db.rpc('installment_overview', { p_budget: budgetId, p_today: today });
   if (error) throw new Error(error.message);
-  return (data as InstallmentRow[]).map((r) => ({
+  return attachTimes(db, 'installment_plans', 'purchase_time', (data as InstallmentRow[]).map((r) => ({
     ...r, total_amount: Number(r.total_amount), per_installment: Number(r.per_installment), remaining_amount: Number(r.remaining_amount),
     monthly_amount: r.monthly_amount == null ? null : Number(r.monthly_amount),
-  }));
+  })));
 }
 
 // ---------------------------------------------------------------- harcama
@@ -388,6 +395,36 @@ export interface ExpenseForm {
 export const emptyExpenseForm = (today: ISODate, time = ''): ExpenseForm => ({
   kind: 'expense', amount: '', accountId: null, categoryId: null, occurredOn: formatDateTR(today), occurredTime: time, description: '',
 });
+
+/**
+ * Saat, isteğin x-entry-time başlığıyla sunucuya gider; sunucu ilgili kayda yazar
+ * (taksit, borç, planlı kalem ve transfer fonksiyonlarının imzası değişmeden).
+ */
+export function withEntryTime<T>(q: T, time: string | null | undefined): T {
+  const b = q as unknown as { setHeader?: (name: string, value: string) => T };
+  return time && typeof b.setHeader === 'function' ? b.setHeader('x-entry-time', time) : q;
+}
+
+/** Özet fonksiyonları saati döndürmediği için kayıtlı saatler tablodan ayrıca okunur (düzenleme formu için) */
+export async function attachTimes<T extends { id: string }>(
+  db: Db, table: 'installment_plans' | 'personal_debts' | 'planned_items', column: string, rows: T[],
+): Promise<T[]> {
+  if (!rows.length) return rows;
+  const times = new Map<string, string | null>();
+  for (let i = 0; i < rows.length; i += 100) {
+    const { data, error } = await db.from(table).select(`id, ${column}`).in('id', rows.slice(i, i + 100).map((r) => r.id));
+    if (error) return rows; // saat okunamazsa liste yine gösterilir
+    for (const r of data as Record<string, string | null>[]) times.set(r.id as string, r[column] ?? null);
+  }
+  return rows.map((r) => ({ ...r, [column]: times.get(r.id) ?? null }));
+}
+
+/** İsteğe bağlı saat alanı: boşsa null, geçersizse hata */
+export function optionalTime(raw: string | undefined): { time: string | null; error?: string } {
+  if (!raw?.trim()) return { time: null };
+  const time = parseTimeHM(raw);
+  return time ? { time } : { time: null, error: 'Saati SS:DD biçiminde yaz (ör. 14:30).' };
+}
 
 /** "9:5" ya da "09:05" → "09:05"; geçersizse null */
 export function parseTimeHM(s: string): string | null {
@@ -730,15 +767,15 @@ export const installmentFormFrom = (i: InstallmentRow): InstallmentForm => ({
   cardId: i.card_account_id, description: i.description,
   amountMode: i.entry_mode === 'monthly' ? 'monthly' : 'total',
   amount: amountText(i.entry_mode === 'monthly' ? i.monthly_amount : i.total_amount),
-  count: String(i.installment_count), purchaseDate: formatDateTR(i.purchase_date),
+  count: String(i.installment_count), purchaseDate: formatDateTR(i.purchase_date), purchaseTime: i.purchase_time?.slice(0, 5) ?? '',
   deferCycles: i.defer_cycles ? String(i.defer_cycles) : '',
 });
 
 export async function updateInstallmentPlan(db: Db, planId: string, i: InstallmentInput): Promise<void> {
-  const { error } = await db.rpc('update_installment_plan', {
+  const { error } = await withEntryTime(db.rpc('update_installment_plan', {
     p_plan: planId, p_card: i.cardId, p_description: i.description, p_purchase_date: i.purchaseDate,
     p_count: i.count, p_total: i.total, p_monthly: i.monthly, p_defer_cycles: i.deferCycles,
-  });
+  }), i.time);
   if (error) throw new Error(error.message);
 }
 

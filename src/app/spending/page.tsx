@@ -12,11 +12,11 @@ import { money, shortDate, todayISO } from "@/lib/format";
 import { ExpenseForm } from "./expense-form";
 import { RefundForm } from "./refund-form";
 
-export const metadata: Metadata = { title: "Harcama ve gelir · Savoop" };
+export const metadata: Metadata = { title: "Hesap hareketleri · Savoop" };
 
 export default function SpendingPage({ searchParams }: PageProps<"/spending">) {
   return (
-    <PageShell active="/spending" title="Harcama ve gelir" eyebrow="Bu dönemin hareketleri">
+    <PageShell active="/spending" title="Hesap hareketleri" eyebrow="Bu dönemin harcama ve gelirleri">
       <Spending searchParams={searchParams} />
     </PageShell>
   );
