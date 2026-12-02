@@ -5,11 +5,12 @@
 // Sunucuda gereken ortam değişkenleri: ANTHROPIC_API_KEY (Edge Functions servisine),
 // SUPABASE_URL ve SUPABASE_ANON_KEY (Supabase bunları kendisi verir).
 import Anthropic from "npm:@anthropic-ai/sdk@1.16.0";
-import { betaZodOutputFormat } from "npm:@anthropic-ai/sdk@1.16.0/helpers/beta/zod";
+import { zodOutputFormat } from "npm:@anthropic-ai/sdk@1.16.0/helpers/zod";
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 import { z } from "npm:zod@4.6.7";
 
-const MODEL = "claude-opus-5-5";
+// Cümleden alan çıkarmak basit bir iş: hızlı ve ucuz model yeterli
+const MODEL = "claude-haiku-5-5";
 const MAX_TEXT = 300;
 
 const cors = {
@@ -115,12 +116,10 @@ Deno.serve(async (req) => {
   const client = new Anthropic();
   let draft: z.infer<typeof Draft>;
   try {
-    const response = await client.beta.messages.parse({
+    const response = await client.messages.parse({
       model: MODEL,
       max_tokens: 4096,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "low", format: betaZodOutputFormat(Draft) },
+      output_config: { effort: "low", format: zodOutputFormat(Draft) },
       system: SYSTEM,
       messages: [{
         role: "user",
