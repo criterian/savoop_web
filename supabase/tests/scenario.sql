@@ -762,3 +762,22 @@ select 'fatura: çekim günü değişince planlı tekrarlar yeni güne taşını
 drop table liq_before;
 drop table vad_before;
 reset role;
+-- hesap ve üyelik
+insert into auth.users values ('00000000-0000-0000-0000-000000000003');
+insert into budget_members (budget_id, user_id, role) values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000003', 'editor');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000003', false);
+insert into budgets (name, created_by) values ('Silinecek', '00000000-0000-0000-0000-000000000003');
+select update_display_name('  Deniz  ');
+select 'hesap: ad kaydedilir, abonelik yoksa ücretsiz, bütçe sayısı ortak bütçeyi de sayar' t,
+       a.display_name = 'Deniz' and a.tier = 'free' and a.budget_count = 2 ok
+  from my_account() a;
+select 'hesap: üyelik istemciden yükseltilemez' t,
+       raises('insert into subscriptions (user_id, tier) values (''00000000-0000-0000-0000-000000000003'', ''pro'')') ok;
+select delete_my_account();
+reset role;
+select 'hesap silme: kendi bütçesi silinir, ortak bütçe ve diğer üyeler kalır' t,
+       not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000003')
+   and not exists (select 1 from budgets where name = 'Silinecek')
+   and exists (select 1 from budgets where id = '10000000-0000-0000-0000-000000000001')
+   and not exists (select 1 from budget_members where user_id = '00000000-0000-0000-0000-000000000003') ok;

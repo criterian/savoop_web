@@ -1,8 +1,6 @@
 import Link from "next/link";
 
 import { Logo } from "@/components/logo";
-import { SignOutButton } from "@/components/sign-out-button";
-import { ThemeToggle } from "@/components/theme-toggle";
 
 const nav = [
   { label: "Özet", href: "/" },
@@ -19,7 +17,6 @@ const nav = [
   { label: "Abonelik ve faturalar", href: "/bills" },
   { label: "Planlı / muhtemel", href: "/planned" },
   { label: "Tahmini bütçe", href: "/budget" },
-  { label: "Ayarlar", href: "/settings" },
 ];
 
 export function Sidebar({ active }: { active: string }) {
@@ -48,10 +45,6 @@ export function Sidebar({ active }: { active: string }) {
           ),
         )}
       </nav>
-      <div className="mt-auto hidden flex-col gap-3 md:flex">
-        <ThemeToggle compact />
-        <SignOutButton />
-      </div>
     </aside>
   );
 }

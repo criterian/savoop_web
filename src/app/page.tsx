@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { CashSummary } from "@/components/cash-flow";
 import { NetWorthChart } from "@/components/net-worth-chart";
+import { AppBar } from "@/components/app-bar";
 import { QuickAddFab } from "@/components/quick-add-fab";
 import { RatesCard } from "@/components/rates-card";
 import { Sidebar } from "@/components/sidebar";
@@ -13,7 +14,7 @@ export default function OverviewPage() {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <Sidebar active="/" />
-      <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 pb-28 pt-6 md:px-8 md:pb-28 md:pt-7">
+      <main className="flex min-w-0 flex-1 flex-col gap-5 px-4 pb-28 pt-2 md:px-8 md:pb-28 md:pt-3">
         <Suspense fallback={<p className="text-sm text-muted">Yükleniyor…</p>}>
           <Overview />
         </Suspense>
@@ -51,12 +52,7 @@ async function Overview() {
 
   return (
     <>
-      <header className="flex flex-col gap-0.5">
-        <span className="text-sm text-muted">{budget.name} · devir günü {budget.period_start_day}</span>
-        <h1 className="font-display text-2xl font-semibold">
-          {shortDate(start)} – {shortDate(end)}
-        </h1>
-      </header>
+      <AppBar eyebrow={`${budget.name} · devir günü ${budget.period_start_day}`} title={`${shortDate(start)} – ${shortDate(end)}`} />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Dönem özeti">
         <Kpi label="Dönem geliri" value={money(income)} sub="Maaş, beklenen ve tahmini gelirler" />

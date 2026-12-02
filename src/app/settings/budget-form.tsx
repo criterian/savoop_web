@@ -36,7 +36,7 @@ export function BudgetForm({ budgetId, name, periodStartDay }: { budgetId: strin
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-semibold">Bütçe</h2>
+      <h2 className="text-sm font-semibold">Bütçe adı ve devir günü</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Bütçe adı" name="budget-name" value={form.name} error={errors.name}
           onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
