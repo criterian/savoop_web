@@ -821,3 +821,23 @@ select 'ayrılma: üye kendi isteğiyle ayrılır ve bütçeyi artık görmez' t
    and (select count(*) from transactions where budget_id = '10000000-0000-0000-0000-000000000001') = 0 ok;
 reset role;
 drop table inv;
+-- tek seferlik gelir
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+create temp table inc_before as select (budget_projection(b.id, 1)).income inc from budgets b where b.name = 'Nakit';
+select add_transaction(b.id, 'income', 4000, current_date, v.id, c.id, 'İkramiye')
+  from budgets b join accounts v on v.budget_id = b.id and v.name = 'Vadesiz'
+  join categories c on c.budget_id = b.id and c.name = 'Diğer gelir' where b.name = 'Nakit';
+select 'tek seferlik gelir: dönemin gelirine eklenir' t,
+       (select (budget_projection(b.id, 1)).income from budgets b where b.name = 'Nakit') = (select inc from inc_before) + 4000 ok;
+select 'tek seferlik gelir: karta yazılamaz, gider kategorisi seçilemez' t,
+       raises(format('select add_transaction(%L, ''income'', 100, current_date, %L)', b.id, k.id))
+   and raises(format('select add_transaction(%L, ''income'', 100, current_date, null, %L)', b.id, g.id))
+   and raises(format('select add_transaction(%L, ''expense'', 100, current_date, null, %L)', b.id, i.id)) ok
+  from budgets b
+  join accounts k on k.budget_id = b.id and k.name = 'Nakit Kartı'
+  join categories g on g.budget_id = b.id and g.kind = 'expense' and g.parent_id is null
+  join categories i on i.budget_id = b.id and i.name = 'Diğer gelir'
+ where b.name = 'Nakit' limit 1;
+reset role;
+drop table inc_before;

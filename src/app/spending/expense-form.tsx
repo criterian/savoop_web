@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  addExpense, emptyExpenseForm, entryErrorMessage, expenseFormFrom, updateExpense, validateExpense,
-  type AccountRow, type CardSummary, type CategoryOption, type ExpenseForm as Form, type TransactionRow,
+  addExpense, emptyExpenseForm, entryErrorMessage, entryKindLabel, expenseFormFrom, updateExpense, validateExpense,
+  type AccountRow, type EntryKind, type CardSummary, type CategoryOption, type ExpenseForm as Form, type TransactionRow,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,10 +15,13 @@ import { createClient } from "@/lib/supabase/client";
 
 
 export function ExpenseForm({
-  budgetId, today, cards, accounts, categories, editing,
-}: { budgetId: string; today: string; cards: CardSummary[]; accounts: AccountRow[]; categories: CategoryOption[]; editing?: TransactionRow | null }) {
+  budgetId, today, cards, accounts, categories, incomeCategories, editing, initialKind = "expense",
+}: {
+  budgetId: string; today: string; cards: CardSummary[]; accounts: AccountRow[]; categories: CategoryOption[];
+  incomeCategories: CategoryOption[]; editing?: TransactionRow | null; initialKind?: EntryKind;
+}) {
   const router = useRouter();
-  const [form, setForm] = useState<Form>(() => (editing ? expenseFormFrom(editing, accounts.find((a) => a.is_default)?.id) : emptyExpenseForm(today)));
+  const [form, setForm] = useState<Form>(() => (editing ? expenseFormFrom(editing, accounts.find((a) => a.is_default)?.id) : { ...emptyExpenseForm(today), kind: initialKind }));
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
@@ -30,6 +33,14 @@ export function ExpenseForm({
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
     error: errors[k],
   });
+
+  const income = form.kind === "income";
+  // Gelir ve gider kategorileri ayrı; tür değişince uymayan kategori ve kart seçimi temizlenir
+  const changeKind = (kind: EntryKind) => setForm((f) => ({
+    ...f, kind,
+    categoryId: (kind === "income") === (f.kind === "income") ? f.categoryId : null,
+    accountId: kind === "income" && cards.some((c) => c.id === f.accountId) ? null : f.accountId,
+  }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -62,33 +73,40 @@ export function ExpenseForm({
   return (
     <form id="duzenle" onSubmit={submit} noValidate className={`flex scroll-mt-6 flex-col gap-4 rounded-2xl border bg-surface p-5 ${editing ? "border-primary" : "border-line"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold">{editing ? (form.kind === "refund" ? "İadeyi düzenle" : "Harcamayı düzenle") : form.kind === "refund" ? "İade ekle" : "Harcama ekle"}</h2>
+        <h2 className="text-sm font-semibold">{entryKindLabel[form.kind]} {editing ? "düzenle" : "ekle"}</h2>
         <div className="flex gap-2" role="radiogroup" aria-label="Tür">
-          {([["expense", "Harcama"], ["refund", "İade"]] as const).map(([v, l]) => (
+          {(["expense", "refund", "income"] as const).map((v) => (
             <label key={v} className={`flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-sm font-semibold has-focus-visible:ring-2 has-focus-visible:ring-primary ${form.kind === v ? "border-primary bg-primary-soft text-primary-strong" : "border-line"}`}>
-              <input type="radio" name="exp-kind" value={v} checked={form.kind === v} className="sr-only" onChange={() => setForm((f) => ({ ...f, kind: v }))} />
-              {l}
+              <input type="radio" name="exp-kind" value={v} checked={form.kind === v} className="sr-only" onChange={() => changeKind(v)} />
+              {entryKindLabel[v]}
             </label>
           ))}
         </div>
       </div>
+      {income ? (
+        <p className="rounded-xl bg-primary-soft p-3 text-sm text-primary-strong">
+          İkramiye, hediye, eşya satışı gibi bir kerelik gelirler için. Maaş gibi her ay gelenleri <Link href="/recurring" className="font-semibold underline">Düzenli gelir</Link> olarak tanımla.
+        </p>
+      ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={`Tutar (${cur === "TRY" ? "₺" : cur})`} placeholder="ör. 450" inputMode="decimal" {...bind("amount")}
           hint={cur !== "TRY" ? `${cur} hesabından: kategori toplamına TCMB kuruyla TL olarak eklenir.` : undefined} />
         <SearchSelect
-          name="exp-category" label="Kategori" value={form.categoryId ?? ""} placeholder="Kategori seç" searchPlaceholder="Kategori ara (ör. market)"
-          options={categories.map((c) => ({ value: c.id, label: c.name }))} error={errors.categoryId}
+          name="exp-category" label={income ? "Kategori (isteğe bağlı)" : "Kategori"} value={form.categoryId ?? ""}
+          placeholder={income ? "Gelir kategorisi seç" : "Kategori seç"} searchPlaceholder={income ? "Kategori ara" : "Kategori ara (ör. market)"}
+          options={[...(income ? [{ value: "", label: "Kategorisiz" }] : []), ...(income ? incomeCategories : categories).map((c) => ({ value: c.id, label: c.name }))]}
+          error={errors.categoryId}
           onChange={(v) => setForm((f) => ({ ...f, categoryId: v || null }))}
         />
         <SearchSelect
-          name="exp-account" label={form.kind === "refund" ? "Hangi hesaba?" : "Nereden ödendi?"} value={form.accountId ?? ""}
-          options={accountSearchOptions(accounts, cards)} searchPlaceholder="Hesap ya da kart ara"
+          name="exp-account" label={income ? "Hangi hesaba yattı?" : form.kind === "refund" ? "Hangi hesaba?" : "Nereden ödendi?"} value={form.accountId ?? ""}
+          options={accountSearchOptions(accounts, income ? [] : cards)} searchPlaceholder="Hesap ya da kart ara"
           hint={cards.some((c) => c.id === form.accountId) ? "Kart harcaması ekstreye eklenir; ödemesi son ödeme gününde düşer." : undefined}
           onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
         />
         <DateField label="Tarih" {...bind("occurredOn")} />
         <TimeField label="Saat (isteğe bağlı)" {...bind("occurredTime")} />
-        <Field label="Not (isteğe bağlı)" placeholder="ör. Migros" {...bind("description")} />
+        <Field label="Not (isteğe bağlı)" placeholder={income ? "ör. Yılsonu ikramiyesi" : "ör. Migros"} {...bind("description")} />
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="flex items-center gap-3">

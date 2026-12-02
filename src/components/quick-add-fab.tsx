@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from "react";
 /** Günlük hareketler büyük, tanımlar küçük; her biri ilgili sayfanın formuna götürür */
 const moves = [
   { label: "Harcama", hint: "ya da iade", href: "/spending#duzenle", primary: true },
+  { label: "Gelir", hint: "tek seferlik", href: "/spending?tur=gelir#duzenle" },
   { label: "Taksitli alışveriş", hint: "kartla", href: "/installments#duzenle" },
   { label: "Transfer / ödeme", hint: "kart, kredi, hesap", href: "/transfer#transfer" },
   { label: "Borç verdim / aldım", hint: "kişiler arası", href: "/debts#duzenle" },
-  { label: "Planlı / muhtemel", hint: "tek seferlik", href: "/planned#duzenle" },
+  { label: "Planlı / muhtemel", hint: "ileri tarihli", href: "/planned#duzenle" },
 ];
 const definitions = [
   { label: "Düzenli gelir", href: "/recurring#duzenle" },
@@ -53,11 +54,11 @@ export function QuickAddFab() {
           className="flex w-[min(22rem,calc(100vw-2.5rem))] flex-col gap-3 rounded-2xl border border-line bg-background p-4 shadow-xl">
           <span className="text-sm font-semibold">Ne eklemek istiyorsun?</span>
           <div className="grid grid-cols-2 gap-2">
-            {moves.map((m) => (
+            {moves.map((m, i) => (
               <a key={m.label} role="menuitem" href={m.href} onClick={() => setOpen(false)}
                 className={`flex min-h-14 flex-col justify-center rounded-xl border px-3 py-2 ${m.primary
                   ? "col-span-2 border-primary bg-primary text-on-primary hover:bg-primary-strong"
-                  : "border-line bg-surface hover:bg-surface-alt"}`}>
+                  : `border-line bg-surface hover:bg-surface-alt ${i === moves.length - 1 && i % 2 === 1 ? "col-span-2" : ""}`}`}>
                 <span className="text-sm font-semibold">{m.label}</span>
                 <span className={`text-xs ${m.primary ? "opacity-80" : "text-muted"}`}>{m.hint}</span>
               </a>

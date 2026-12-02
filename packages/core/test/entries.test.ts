@@ -118,3 +118,10 @@ test('validateRecurring: abonelik yalnızca sabit giderde, çekim günü 1-31', 
   assert.equal(recurringTypeLabel({ kind: 'fixed_expense', is_subscription: true }), 'Abonelik');
   assert.equal(recurringTypeLabel({ kind: 'variable_expense' }), 'Fatura');
 });
+
+test('tek seferlik gelir: kategori zorunlu değil, toplamlar ayrı', async () => {
+  const { validateExpense, entryTotals } = await import('../src/entries.ts');
+  const r = validateExpense({ kind: 'income', amount: '4.000', accountId: null, categoryId: null, occurredOn: '02.12.2026', occurredTime: '', description: 'İkramiye' });
+  assert.ok(r.ok);
+  assert.deepEqual(entryTotals([{ kind: 'expense', amount: 500 }, { kind: 'refund', amount: 100 }, { kind: 'income', amount: 4000 }]), { spent: 400, income: 4000 });
+});

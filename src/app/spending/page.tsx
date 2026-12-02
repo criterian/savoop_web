@@ -1,4 +1,6 @@
-import { budgetPeriod, fetchAccounts, fetchCards, fetchExpenseCategories, fetchTransactions } from "@savoop/core";
+import {
+  budgetPeriod, entryKindLabel, entryTotals, fetchAccounts, fetchCards, fetchExpenseCategories, fetchIncomeCategories, fetchTransactions,
+} from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -9,58 +11,62 @@ import { money, shortDate, todayISO } from "@/lib/format";
 
 import { ExpenseForm } from "./expense-form";
 
-export const metadata: Metadata = { title: "Harcamalar · Savoop" };
+export const metadata: Metadata = { title: "Harcama ve gelir · Savoop" };
 
 export default function SpendingPage({ searchParams }: PageProps<"/spending">) {
   return (
-    <PageShell active="/spending" title="Harcamalar" eyebrow="Bu dönem">
+    <PageShell active="/spending" title="Harcama ve gelir" eyebrow="Bu dönemin hareketleri">
       <Spending searchParams={searchParams} />
     </PageShell>
   );
 }
 
 async function Spending({ searchParams }: { searchParams: PageProps<"/spending">["searchParams"] }) {
-  const { edit } = await searchParams;
+  const { edit, tur } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [rows, cards, categories, accounts] = await Promise.all([
+  const [rows, cards, categories, incomeCategories, accounts] = await Promise.all([
     fetchTransactions(supabase, budget.id, start, end),
     fetchCards(supabase, budget.id),
     fetchExpenseCategories(supabase, budget.id),
+    fetchIncomeCategories(supabase, budget.id),
     fetchAccounts(supabase, budget.id, today),
   ]);
   const editing = rows.find((r) => r.id === edit) ?? null;
-  const total = rows.reduce((s, r) => s + (r.kind === "refund" ? -r.amount : r.amount), 0);
+  const totals = entryTotals(rows);
+  const initialKind = tur === "gelir" ? "income" : "expense";
   return (
     <>
-      <ExpenseForm key={editing?.id ?? "new"} editing={editing} budgetId={budget.id} today={today} cards={cards} accounts={accounts} categories={categories} />
+      <ExpenseForm key={editing?.id ?? `new-${initialKind}`} editing={editing} initialKind={initialKind} budgetId={budget.id} today={today}
+        cards={cards} accounts={accounts} categories={categories} incomeCategories={incomeCategories} />
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold">{shortDate(start)} – {shortDate(end)}</h2>
-          {rows.length ? <span className="text-sm font-semibold tabular-nums">{money(total)}</span> : null}
+          {rows.length ? <span className="text-sm font-semibold tabular-nums">harcama {money(totals.spent)}</span> : null}
         </div>
+        {totals.income ? <span className="text-right text-xs text-primary tabular-nums">tek seferlik gelir +{money(totals.income)}</span> : null}
         {rows.length ? (
           <ul className="flex flex-col divide-y divide-line">
             {rows.map((r) => (
               <li key={r.id} className="flex items-center gap-3 py-3">
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-sm font-semibold">{r.description ?? r.category ?? (r.kind === "refund" ? "İade" : "Harcama")}</span>
+                  <span className="text-sm font-semibold">{r.description ?? r.category ?? entryKindLabel[r.kind as keyof typeof entryKindLabel]}</span>
                   <span className="text-xs text-muted">
                     {shortDate(r.occurred_on)}{r.occurred_time ? ` ${r.occurred_time}` : ""} · {r.description && r.category ? `${r.category} · ` : ""}{r.account}
                   </span>
                 </span>
-                <span className={`text-sm font-semibold tabular-nums ${r.kind === "refund" ? "text-primary" : ""}`}>
-                  {r.kind === "refund" ? "+" : "−"}{money(r.amount)}
+                <span className={`text-sm font-semibold tabular-nums ${r.kind === "expense" ? "" : "text-primary"}`}>
+                  {r.kind === "expense" ? "−" : "+"}{money(r.amount)}
                   {r.currency !== "TRY" ? <span className="block text-xs font-normal text-muted">{money(r.original_amount, r.currency)}</span> : null}
                 </span>
                 <Link href={`?edit=${r.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">Düzenle</Link>
-                <DeleteButton kind="transaction" id={r.id} name={r.description ?? r.category ?? "Harcama"} tone="muted" />
+                <DeleteButton kind="transaction" id={r.id} name={r.description ?? r.category ?? entryKindLabel[r.kind as keyof typeof entryKindLabel]} tone="muted" />
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted">Bu dönem henüz harcama yok. Girdikçe her kategori için son 3 dönemin ortalaması tahmin olur.</p>
+          <p className="text-sm text-muted">Bu dönem henüz harcama ya da gelir yok. Harcama girdikçe her kategori için son 3 dönemin ortalaması tahmin olur.</p>
         )}
       </section>
     </>

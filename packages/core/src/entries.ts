@@ -370,8 +370,12 @@ export async function fetchInstallments(db: Db, budgetId: string, today: ISODate
 
 // ---------------------------------------------------------------- harcama
 
+/** Harcama, iade ya da tek seferlik gelir */
+export type EntryKind = 'expense' | 'refund' | 'income';
+export const entryKindLabel: Record<EntryKind, string> = { expense: 'Harcama', refund: 'İade', income: 'Gelir' };
+
 export interface ExpenseForm {
-  kind: 'expense' | 'refund';
+  kind: EntryKind;
   amount: string;
   accountId: string | null; // null: banka / nakit
   categoryId: string | null;
@@ -393,7 +397,7 @@ export function parseTimeHM(s: string): string | null {
 }
 
 export interface ExpenseInput {
-  kind: 'expense' | 'refund';
+  kind: EntryKind;
   amount: number;
   accountId: string | null;
   categoryId: string | null;
@@ -455,11 +459,11 @@ export interface TransactionRow {
   account_id: string | null;
 }
 
-/** Bir tarih aralığındaki harcama ve iadeler, yeniden eskiye */
+/** Bir tarih aralığındaki harcama, iade ve tek seferlik gelirler, yeniden eskiye */
 export async function fetchTransactions(db: Db, budgetId: string, from: ISODate, to: ISODate): Promise<TransactionRow[]> {
   const { data, error } = await db.from('transactions')
     .select('id, kind, occurred_on, occurred_time, amount, currency, amount_base, description, category_id, account_id, categories(name), accounts!transactions_account_id_fkey(name, kind)')
-    .eq('budget_id', budgetId).in('kind', ['expense', 'refund']).is('deleted_at', null)
+    .eq('budget_id', budgetId).in('kind', ['expense', 'refund', 'income']).is('deleted_at', null)
     .gte('occurred_on', from).lte('occurred_on', to)
     .order('occurred_on', { ascending: false }).order('occurred_time', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false });
@@ -477,15 +481,28 @@ export async function fetchTransactions(db: Db, budgetId: string, from: ISODate,
 
 export interface CategoryOption { id: string; name: string }
 
-/** Gider kategorileri ağaç sırasıyla; alt kategoriler "Market › Manav" biçiminde */
-export async function fetchExpenseCategories(db: Db, budgetId: string): Promise<CategoryOption[]> {
+/** Gider (ya da gelir) kategorileri ağaç sırasıyla; alt kategoriler "Market › Manav" biçiminde */
+export async function fetchExpenseCategories(db: Db, budgetId: string, kind: 'expense' | 'income' = 'expense'): Promise<CategoryOption[]> {
   const { data, error } = await db.rpc('category_tree', { p_budget: budgetId });
   if (error) throw new Error(error.message);
   const rows = data as { id: string; parent_id: string | null; kind: string; name: string }[];
   const names = new Map(rows.map((r) => [r.id, r.name]));
   return rows
-    .filter((r) => r.kind === 'expense')
+    .filter((r) => r.kind === kind)
     .map((r) => ({ id: r.id, name: r.parent_id ? `${names.get(r.parent_id)} › ${r.name}` : r.name }));
+}
+
+export const fetchIncomeCategories = (db: Db, budgetId: string) => fetchExpenseCategories(db, budgetId, 'income');
+
+/** Liste toplamları: harcama (iadeler düşülmüş) ve gelir ayrı */
+export function entryTotals(rows: { kind: string; amount: number }[]): { spent: number; income: number } {
+  let spent = 0, income = 0;
+  for (const r of rows) {
+    if (r.kind === 'income') income += r.amount;
+    else if (r.kind === 'refund') spent -= r.amount;
+    else spent += r.amount;
+  }
+  return { spent, income };
 }
 
 // ---------------------------------------------------------------- ekstre ödemesi
@@ -635,7 +652,7 @@ export async function updateRecurring(db: Db, itemId: string, r: RecurringInput)
 
 /** defaultAccountId: formda varsayılan hesap null ile gösterilir */
 export const expenseFormFrom = (t: TransactionRow, defaultAccountId?: string | null): ExpenseForm => ({
-  kind: t.kind === 'refund' ? 'refund' : 'expense', amount: amountText(t.original_amount),
+  kind: t.kind === 'refund' || t.kind === 'income' ? t.kind : 'expense', amount: amountText(t.original_amount),
   accountId: defaultAccountId && t.account_id === defaultAccountId ? null : t.account_id,
   categoryId: t.category_id, occurredOn: formatDateTR(t.occurred_on), occurredTime: t.occurred_time ?? '', description: t.description ?? '',
 });
