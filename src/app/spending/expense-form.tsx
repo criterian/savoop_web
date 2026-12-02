@@ -98,7 +98,7 @@ export function ExpenseForm({
         </div>}
       </div>
       {editing ? null : (
-        <QuickEntryBox budgetId={budgetId} isPro={isPro} onDraft={(draft, note) => {
+        <QuickEntryBox budgetId={budgetId} isPro={isPro} onClear={() => setAiNote(null)} onDraft={(draft, note) => {
           setForm((f) => ({ ...draft, accountId: draft.accountId ?? f.accountId }));
           setErrors({});
           setMsg(null);

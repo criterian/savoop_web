@@ -35,8 +35,10 @@ const recognitionCtor = (): RecognitionCtor | null => {
  * Pro: tek cümleyle formu doldurur ("Dün Migros'ta 850 TL, Bonus'la").
  * Hiçbir şey kaydedilmez; dolan formu kullanıcı kontrol edip kaydeder.
  */
-export function QuickEntryBox({ budgetId, isPro, onDraft }: {
+export function QuickEntryBox({ budgetId, isPro, onDraft, onClear }: {
   budgetId: string; isPro: boolean; onDraft: (form: ExpenseForm, note: string) => void;
+  /** Yeni deneme başlarken ya da taslak çıkmadığında önceki "doldurdu" notu kaldırılır */
+  onClear?: () => void;
 }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,6 +97,7 @@ export function QuickEntryBox({ budgetId, isPro, onDraft }: {
     if (input.trim().length < 2 || busy) return;
     setBusy(true);
     setError(null);
+    onClear?.();
     try {
       const supabase = createClient();
       const d = await runQuickEntry((name, options) => supabase.functions.invoke(name, options), budgetId, input, localToday(), localNow());
