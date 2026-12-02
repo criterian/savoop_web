@@ -63,9 +63,13 @@ export function needsCounterAmount(from: TransferTarget | undefined, target: Tra
   return !!from && !!target && target.kind === 'account' && from.currency !== target.currency;
 }
 
-/** Hedef seçilince ödenecek tutar önerilir (hesap transferinde boş kalır) */
-export function suggestAmount(t: TransferTarget | undefined): string {
+/**
+ * Hedef seçilince ödenecek tutar önerilir (hesap transferinde boş kalır).
+ * Kaynağın para birimi hedefinkinden farklıysa (TL hesaptan döviz kredisi) boş kalır; sunucu güncel karşılığı kullanır.
+ */
+export function suggestAmount(t: TransferTarget | undefined, fromCurrency?: string): string {
   if (!t || t.kind === 'account' || t.amount == null || t.amount <= 0) return '';
+  if (fromCurrency && fromCurrency !== t.currency) return '';
   return String(Math.round(t.amount * 100) / 100).replace('.', ',');
 }
 
@@ -87,8 +91,10 @@ export function validateUnifiedTransfer(f: UnifiedTransferForm, targets: Transfe
   if (!f.fromId) errors.fromId = 'Paranın çıktığı hesabı seç.';
   if (!target) errors.target = 'Paranın gideceği yeri seç.';
   else if (target.kind === 'account' && target.id === f.fromId) errors.target = 'İki farklı hesap seç.';
-  else if (from && (target.kind === 'card' || target.kind === 'loan') && from.currency !== BASE_CURRENCY) {
-    errors.fromId = target.kind === 'card' ? 'Kart borcu TL hesabından ödenir.' : 'Kredi taksiti TL hesabından ödenir.';
+  else if (from && target.kind === 'card' && from.currency !== BASE_CURRENCY) {
+    errors.fromId = 'Kart borcu TL hesabından ödenir.';
+  } else if (from && target.kind === 'loan' && from.currency !== BASE_CURRENCY && from.currency !== target.currency) {
+    errors.fromId = target.currency === BASE_CURRENCY ? 'Kredi taksiti TL hesabından ödenir.' : `Taksit TL ya da ${target.currency} hesabından ödenir.`;
   } else if (from && target.kind === 'debt' && from.currency !== target.currency) {
     errors.fromId = `Bu borç ${target.currency}; aynı para biriminde bir hesap seç.`;
   }

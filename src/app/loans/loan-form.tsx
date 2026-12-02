@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, Field, Notice } from "@/components/form";
+import { Button, CurrencySelect, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 
 const pct = (r: number) => `%${String(Math.round(r * 10000) / 100).replace(".", ",")}`;
@@ -28,6 +28,10 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
   });
   const defaultId = accounts.find((a) => a.is_default)?.id ?? "";
+  // Taksit TL hesaptan ya da kredinin para birimindeki hesaptan ödenir
+  const payable = accounts.filter((a) => a.currency === "TRY" || a.currency === form.currency);
+  const cur = form.currency === "TRY" ? "₺" : form.currency;
+  const accCur = accounts.find((a) => a.id === (form.accountId ?? defaultId))?.currency ?? "TRY";
 
   async function run(fn: () => Promise<unknown>, done: string) {
     setBusy(true);
@@ -61,8 +65,8 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
   const R = parsePercent(form.rate);
   let preview: string | null = null;
   if (P && N > 0 && N <= 480) {
-    if (A) preview = `Aylık faiz yaklaşık ${pct(impliedMonthlyRate(P, A, N))} · toplam geri ödeme ${money(A * N)} · faiz ${money(A * N - P)}`;
-    else if (R != null && !Number.isNaN(R)) preview = `Taksit ${money(loanPayment(P, R, N))} · toplam geri ödeme ${money(loanPayment(P, R, N) * N)}`;
+    if (A) preview = `Aylık faiz yaklaşık ${pct(impliedMonthlyRate(P, A, N))} · toplam geri ödeme ${money(A * N, form.currency)} · faiz ${money(A * N - P, form.currency)}`;
+    else if (R != null && !Number.isNaN(R)) preview = `Taksit ${money(loanPayment(P, R, N), form.currency)} · toplam geri ödeme ${money(loanPayment(P, R, N) * N, form.currency)}`;
   }
 
   return (
@@ -80,9 +84,13 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Ad (isteğe bağlı)" placeholder={`ör. ${loanKindLabel[form.kind]} kredisi`} {...bind("name")} />
         <Field label="Banka (isteğe bağlı)" placeholder="ör. Garanti" {...bind("lender")} />
-        <Field label="Çekilen tutar (₺)" placeholder="ör. 100.000" inputMode="decimal" {...bind("principal")} />
+        {editing ? null : (
+          <CurrencySelect name="loan-currency" value={form.currency} hint="Döviz kredisinin taksitleri projeksiyona TCMB kuruyla TL olarak girer."
+            onChange={(currency) => setForm((f) => ({ ...f, currency, accountId: accounts.find((a) => a.id === f.accountId && (a.currency === "TRY" || a.currency === currency)) ? f.accountId : null }))} />
+        )}
+        <Field label={`Çekilen tutar (${cur})`} placeholder="ör. 100.000" inputMode="decimal" {...bind("principal")} />
         <Field label="Vade (ay)" placeholder="ör. 36" inputMode="numeric" maxLength={3} {...bind("term")} />
-        <Field label="Aylık taksit (₺)" placeholder="Banka tablosundaki tutar" inputMode="decimal" hint="Bilmiyorsan boş bırak ve aylık faizi gir." {...bind("payment")} />
+        <Field label={`Aylık taksit (${cur})`} placeholder="Banka tablosundaki tutar" inputMode="decimal" hint="Bilmiyorsan boş bırak ve aylık faizi gir." {...bind("payment")} />
         <Field label="Aylık faiz (isteğe bağlı, %, vergiler dahil)" placeholder="ör. 3,99" inputMode="decimal" maxLength={6} {...bind("rate")} />
         <Field label="İlk taksit tarihi" placeholder="GG.AA.YYYY" inputMode="numeric" maxLength={10} disabled={!!editing}
           hint={editing ? "Vade ve başlangıç değişecekse krediyi silip yeniden ekle." : "Ödemeye başladıysan ilk taksidin tarihini yaz; geçmiş taksitler ödenmiş sayılır."} {...bind("firstDue")} />
@@ -90,7 +98,7 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
           <span className="text-sm font-semibold">Hangi hesaptan ödeniyor?</span>
           <select name="loan-account" value={form.accountId ?? defaultId} onChange={(e) => setForm((f) => ({ ...f, accountId: e.target.value || null }))}
             className="min-h-12 rounded-xl border border-line bg-surface px-3 text-base outline-none focus:ring-2 focus:ring-primary">
-            {accounts.some((a) => a.currency === "TRY") ? accounts.filter((a) => a.currency === "TRY").map((a) => <option key={a.id} value={a.id}>{a.name}</option>) : <option value="">Banka / nakit</option>}
+            {payable.length ? payable.map((a) => <option key={a.id} value={a.id}>{a.currency === "TRY" ? a.name : `${a.name} (${a.currency})`}</option>) : <option value="">Banka / nakit</option>}
           </select>
         </label>
       </div>
@@ -109,16 +117,16 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
       {editing && !editing.closed_on && summary ? (
         <div className="flex flex-col gap-3 border-t border-line pt-4">
           <h3 className="text-sm font-semibold">Erken kapama</h3>
-          <p className="text-xs text-muted">Kalan anapara yaklaşık {money(summary.remainingPrincipal)}. Banka erken kapama ücreti ekleyebilir; ödediğin tutarı yaz.</p>
+          <p className="text-xs text-muted">Kalan anapara yaklaşık {money(summary.remainingPrincipal, form.currency)}. Banka erken kapama ücreti ekleyebilir; ödediğin tutarı yaz.</p>
           <div className="flex flex-wrap items-end gap-3">
-            <Field label="Kapama tutarı (₺)" name="close-amount" inputMode="decimal" value={closeAmount} onChange={(e) => setCloseAmount(e.target.value)} />
+            <Field label={`Kapama tutarı (${accCur === "TRY" ? "₺" : accCur})`} name="close-amount" inputMode="decimal" value={closeAmount} onChange={(e) => setCloseAmount(e.target.value)} />
             <Field label="Kapama tarihi" name="close-date" inputMode="numeric" maxLength={10} value={closeDate} onChange={(e) => setCloseDate(e.target.value)} />
             <Button type="button" variant="ghost" busy={busy}
               onClick={() => {
                 const amt = parseAmount(closeAmount);
                 const on = parseDateTR(closeDate);
                 if (!amt || !on) return setMsg({ text: "Kapama tutarını ve tarihini kontrol et.", tone: "error" });
-                if (window.confirm(`${editing.name} kapatılsın mı?\n\n${money(amt)} tek ödeme olarak düşer, sonraki taksitler silinir.`)) {
+                if (window.confirm(`${editing.name} kapatılsın mı?\n\n${money(amt, accCur)} tek ödeme olarak düşer, sonraki taksitler silinir.`)) {
                   run(() => closeLoan(createClient(), editing.id, on, amt, form.accountId), "");
                 }
               }}>

@@ -26,7 +26,7 @@ async function Loans({ searchParams }: { searchParams: PageProps<"/loans">["sear
   const [rows, accounts] = await Promise.all([fetchLoans(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today)]);
   const editing = rows.find((l) => l.id === edit) ?? null;
   const open = rows.filter((l) => !l.closed_on);
-  const total = open.reduce((s, l) => s + loanSummary(l).remainingPrincipal, 0);
+  const total = open.reduce((s, l) => s + loanSummary(l).remainingPrincipal * (l.fx_rate ?? 1), 0);
   return (
     <>
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
@@ -47,13 +47,13 @@ async function Loans({ searchParams }: { searchParams: PageProps<"/loans">["sear
                         {[l.lender, loanKindLabel[l.kind]].filter(Boolean).join(" · ")}
                         {l.closed_on
                           ? ` · ${shortDate(l.closed_on)} kapatıldı`
-                          : ` · ${l.paid_count}/${l.term_count} taksit · aylık ${money(l.payment)} · faiz ${pct(s.rate)}${s.rateIsImplied ? " (taksitten)" : ""}${l.next_due ? ` · sıradaki ${shortDate(l.next_due)}` : ""}`}
+                          : ` · ${l.paid_count}/${l.term_count} taksit · aylık ${money(l.payment, l.currency)} · faiz ${pct(s.rate)}${s.rateIsImplied ? " (taksitten)" : ""}${l.next_due ? ` · sıradaki ${shortDate(l.next_due)}` : ""}`}
                       </span>
                     </span>
                     {l.closed_on ? null : (
                       <span className="text-right">
-                        <span className="block text-sm font-semibold tabular-nums">{money(s.remainingPrincipal)}</span>
-                        <span className="block text-xs text-muted">{s.remainingCount} taksit · {money(s.remainingPayments)}</span>
+                        <span className="block text-sm font-semibold tabular-nums">{money(s.remainingPrincipal, l.currency)}</span>
+                        <span className="block text-xs text-muted">{s.remainingCount} taksit · {money(s.remainingPayments, l.currency)}</span>
                       </span>
                     )}
                     {l.closed_on ? null : <Link href={`/transfer?to=loan:${l.id}`} className="min-h-9 rounded-lg bg-primary-soft px-3 text-xs font-semibold leading-9 text-primary-strong hover:bg-primary hover:text-on-primary">Taksit öde</Link>}

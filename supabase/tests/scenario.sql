@@ -719,6 +719,29 @@ select 'döviz: hareketi olan hesabın para birimi değişmez, boş hesabınki d
   from accounts d where d.name = 'Dolar';
 select 'döviz: varsayılan hesap ana para biriminde kalır' t,
        (select currency from accounts where id = find_default_cash_account(b.id)) = 'TRY' ok from budgets b where b.name = 'Nakit';
+-- döviz kredisi
+select 'döviz kredi: başka dövizdeki hesaptan ödenemez' t,
+       raises(format('select add_loan(%L, ''Euro kredi'', 10000, 500, 12, current_date + 10, p_account => %L, p_currency => ''EUR'')', b.id, d.id)) ok
+  from budgets b join accounts d on d.budget_id = b.id and d.name = 'Dolar' where b.name = 'Nakit';
+select add_loan(b.id, 'Dolar kredi', 10000, 500, 12, current_date + 10, p_account => d.id, p_currency => 'USD')
+  from budgets b join accounts d on d.budget_id = b.id and d.name = 'Dolar' where b.name = 'Nakit';
+select 'döviz kredi: taksitler projeksiyon için TL karşılığıyla, özet kur ve para birimiyle' t,
+       (select o.expected_amount from recurring_occurrences o join loans l on l.recurring_item_id = o.item_id
+         where l.name = 'Dolar kredi' order by o.due_date limit 1) = round(500 * (select price from market_rates where code = 'USD'), 2)
+   and exists (select 1 from budgets b, loan_overview(b.id) o where b.name = 'Nakit' and o.name = 'Dolar kredi'
+                 and o.currency = 'USD' and o.fx_rate = (select price from market_rates where code = 'USD'))
+   and exists (select 1 from budgets b, transfer_targets(b.id) x where b.name = 'Nakit' and x.kind = 'loan' and x.name = 'Dolar kredi'
+                 and x.amount = 500 and x.currency = 'USD') ok;
+create temp table loan_before as
+  select (select account_balance(id) from accounts where name = 'Dolar') usd,
+         (select account_balance(id) from accounts where name = 'Vadesiz' and budget_id = (select id from budgets where name = 'Nakit')) tl;
+select pay_loan_installment(l.id, d.id) from loans l join accounts d on d.budget_id = l.budget_id and d.name = 'Dolar' where l.name = 'Dolar kredi';
+select pay_loan_installment(l.id, v.id) from loans l join accounts v on v.budget_id = l.budget_id and v.name = 'Vadesiz' where l.name = 'Dolar kredi';
+select 'döviz kredi: dolar hesabından 500 USD, TL hesabından güncel karşılığı düşer' t,
+       (select account_balance(id) from accounts where name = 'Dolar') = (select usd from loan_before) - 500
+   and (select account_balance(id) from accounts where name = 'Vadesiz' and budget_id = (select id from budgets where name = 'Nakit'))
+         = (select tl from loan_before) - round(500 * (select price from market_rates where code = 'USD'), 2) ok;
+drop table loan_before;
 drop table liq_before;
 drop table vad_before;
 reset role;

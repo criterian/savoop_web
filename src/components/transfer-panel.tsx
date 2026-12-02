@@ -19,7 +19,7 @@ const kinds: TransferTargetKind[] = ["account", "card", "loan", "debt"];
 function optionLabel(t: TransferTarget) {
   if (t.kind === "account") return `${t.name} · ${t.detail} · ${money(t.amount ?? 0, t.currency)}`;
   if (t.kind === "card") return `${t.name} · ${t.detail}${t.due_date ? ` · son ödeme ${shortDate(t.due_date)}` : ""}`;
-  if (t.kind === "loan") return `${t.name} · taksit ${money(t.amount ?? 0)}${t.due_date ? ` · ${shortDate(t.due_date)}` : ""}`;
+  if (t.kind === "loan") return `${t.name} · taksit ${money(t.amount ?? 0, t.currency)}${t.due_date ? ` · ${shortDate(t.due_date)}` : ""}`;
   return `${t.name} · kalan ${money(t.amount ?? 0, t.currency)}`;
 }
 
@@ -32,7 +32,8 @@ export function TransferPanel({ targets, today, initialTarget, title = "Transfer
   const initial = (): Form => {
     const from = sources.find((a) => a.detail === "Vadesiz")?.id ?? sources[0]?.id ?? null;
     const target = initialTarget && targets.some((t) => targetKey(t) === initialTarget) ? initialTarget : null;
-    return { ...emptyUnifiedTransfer(today, from, target), amount: suggestAmount(targets.find((t) => targetKey(t) === target)) };
+    const fromCur = sources.find((a) => a.id === from)?.currency;
+    return { ...emptyUnifiedTransfer(today, from, target), amount: suggestAmount(targets.find((t) => targetKey(t) === target), fromCur) };
   };
   const [form, setForm] = useState<Form>(initial);
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({});
@@ -83,7 +84,7 @@ export function TransferPanel({ targets, today, initialTarget, title = "Transfer
           <select name="tr-target" value={form.target ?? ""} className={selectCls(errors.target)}
             onChange={(e) => {
               const key = e.target.value || null;
-              setForm((f) => ({ ...f, target: key, amount: suggestAmount(targets.find((t) => targetKey(t) === key)) || (key?.startsWith("account:") ? f.amount : "") }));
+              setForm((f) => ({ ...f, target: key, amount: suggestAmount(targets.find((t) => targetKey(t) === key), from?.currency) || (key?.startsWith("account:") ? f.amount : "") }));
             }}>
             <option value="">Seç</option>
             {kinds.map((k) => {
@@ -100,7 +101,7 @@ export function TransferPanel({ targets, today, initialTarget, title = "Transfer
             <span className="text-xs text-muted">Gönderilecek yer yok: başka bir hesap, kart, kredi ya da kişiye borç ekleyince burada görünür.</span>
           ) : null}
         </label>
-        <Field label={`Tutar (${unit(from?.currency)})`} name="tr-amount" placeholder={target?.kind === "loan" ? "Boşsa taksit tutarı" : "ör. 2.000"} inputMode="decimal"
+        <Field label={`Tutar (${unit(from?.currency)})`} name="tr-amount" placeholder={target?.kind === "loan" ? (from && from.currency !== target.currency ? "Boşsa taksitin güncel TL karşılığı" : "Boşsa taksit tutarı") : "ör. 2.000"} inputMode="decimal"
           value={form.amount} error={errors.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
           hint={target?.kind === "card" ? "Ödenmemiş ekstrelere son ödeme tarihi en yakın olandan başlayarak dağıtılır." : target?.kind === "loan" ? "Sıradaki taksit ödendi olarak işaretlenir." : undefined} />
         {counter ? (

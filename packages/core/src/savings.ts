@@ -390,7 +390,7 @@ export interface NetWorth {
 
 /** SQL parçaları + kredilerin kalan anaparası → net varlık */
 export function netWorthFrom(sqlParts: { part: string; amount: number }[], loans: LoanRow[]): NetWorth {
-  const loanDebt = -round2(loans.filter((l) => !l.closed_on).reduce((s, l) => s + loanSummary(l).remainingPrincipal, 0));
+  const loanDebt = -round2(loans.filter((l) => !l.closed_on).reduce((s, l) => s + loanSummary(l).remainingPrincipal * (l.fx_rate ?? 1), 0));
   const order: NetWorthPart[] = ['liquid', 'deposits', 'holdings', 'receivables', 'cards', 'loans', 'payables'];
   const map = new Map(sqlParts.map((p) => [p.part, num(p.amount)]));
   map.set('loans', loanDebt);

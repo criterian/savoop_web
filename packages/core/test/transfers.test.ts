@@ -11,6 +11,7 @@ const targets = [
   { kind: 'loan', id: 'l1', name: 'İhtiyaç', detail: null, amount: 5281.37, due_date: '2026-12-15', currency: 'TRY' },
   { kind: 'debt', id: 'd1', name: 'Ayşe', detail: null, amount: 1000, due_date: null, currency: 'TRY' },
   { kind: 'debt', id: 'd2', name: 'John', detail: null, amount: 50, due_date: null, currency: 'USD' },
+  { kind: 'loan', id: 'l2', name: 'Dolar kredi', detail: null, amount: 500, due_date: '2026-12-15', currency: 'USD' },
 ] as TransferTarget[];
 
 test('suggestAmount: kart, kredi, borçta önerilir; hesapta boş', () => {
@@ -45,4 +46,12 @@ test('validateUnifiedTransfer: döviz', () => {
   assert.ok(!tlDebt.ok && tlDebt.errors.fromId);
   const usdDebt = validateUnifiedTransfer({ ...usd, target: 'debt:d2', amount: '10' }, targets);
   assert.ok(usdDebt.ok);
+  const usdLoan = validateUnifiedTransfer({ ...usd, target: 'loan:l2' }, targets);
+  assert.ok(usdLoan.ok);
+  const tlLoanFromUsd = validateUnifiedTransfer({ ...usd, target: 'loan:l1' }, targets);
+  assert.ok(!tlLoanFromUsd.ok && tlLoanFromUsd.errors.fromId);
+  const usdLoanFromTl = validateUnifiedTransfer({ ...base, target: 'loan:l2' }, targets);
+  assert.ok(usdLoanFromTl.ok);
+  assert.equal(suggestAmount(targets.find((t) => t.id === 'l2'), 'TRY'), '');
+  assert.equal(suggestAmount(targets.find((t) => t.id === 'l2'), 'USD'), '500');
 });

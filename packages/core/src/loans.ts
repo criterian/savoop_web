@@ -61,6 +61,9 @@ export interface LoanRow {
   account_id: string | null;
   account_name: string | null;
   closed_on: ISODate | null;
+  currency: string;
+  /** 1 birim kredi para birimi kaç TL (TL kredide 1; kur yoksa null) */
+  fx_rate: number | null;
 }
 
 /** Ekran için türetilmiş değerler: kalan taksit, kalan anapara, toplam faiz */
@@ -84,6 +87,7 @@ export async function fetchLoans(db: Db, budgetId: string, today: ISODate): Prom
   if (error) throw new Error(error.message);
   return (data as LoanRow[]).map((l) => ({
     ...l, principal: n(l.principal), payment: n(l.payment), monthly_rate: l.monthly_rate == null ? null : Number(l.monthly_rate),
+    fx_rate: l.fx_rate == null ? null : Number(l.fx_rate),
   }));
 }
 
@@ -97,15 +101,17 @@ export interface LoanForm {
   term: string;
   firstDue: string; // GG.AA.YYYY
   accountId: string | null;
+  currency: string; // yalnızca eklerken seçilir
 }
 export const emptyLoanForm = (today: ISODate): LoanForm => ({
   kind: 'consumer', name: '', lender: '', principal: '', payment: '', rate: '', term: '', firstDue: formatDateTR(today), accountId: null,
+  currency: BASE_CURRENCY,
 });
 const txt = (v: number | null) => (v == null ? '' : String(v).replace('.', ','));
 export const loanFormFrom = (l: LoanRow): LoanForm => ({
   kind: l.kind, name: l.name, lender: l.lender ?? '', principal: txt(l.principal), payment: txt(l.payment),
   rate: l.monthly_rate == null ? '' : txt(Math.round(l.monthly_rate * 1e6) / 1e4), term: String(l.term_count),
-  firstDue: formatDateTR(l.first_due), accountId: l.account_id,
+  firstDue: formatDateTR(l.first_due), accountId: l.account_id, currency: l.currency,
 });
 
 export interface LoanInput {
@@ -118,6 +124,7 @@ export interface LoanInput {
   term: number;
   firstDue: ISODate;
   accountId: string | null;
+  currency: string;
 }
 
 /** Taksit ya da faizden biri yeter; ikisi de boşsa hata. Taksit boşsa faizden hesaplanır. */
@@ -146,6 +153,7 @@ export function validateLoan(f: LoanForm): Result<LoanInput, keyof LoanForm> {
     value: {
       kind: f.kind, name, lender: f.lender.trim() || null, principal: principal!, term,
       payment: payment ?? loanPayment(principal!, r ?? 0, term), rate: r, firstDue: firstDue!, accountId: f.accountId,
+      currency: f.currency || BASE_CURRENCY,
     },
   };
 }
@@ -154,6 +162,7 @@ export async function addLoan(db: Db, budgetId: string, l: LoanInput): Promise<s
   const { data, error } = await db.rpc('add_loan', {
     p_budget: budgetId, p_name: l.name, p_principal: l.principal, p_payment: l.payment, p_term: l.term,
     p_first_due: l.firstDue, p_monthly_rate: l.rate, p_lender: l.lender, p_kind: l.kind, p_account: l.accountId,
+    p_currency: l.currency,
   });
   if (error) throw new Error(error.message);
   return data as string;
