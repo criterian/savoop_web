@@ -10,7 +10,7 @@ const warning = {
   card: "Karta bağlı ekstreler, taksitler ve harcamalar da silinir. Bu işlem geri alınamaz.",
   recurring: "Planlanan tüm tekrarları da silinir.",
   installment: "Tüm taksitleri ekstrelerden kaldırılır. İade ya da iptal değil, yanlış girişi silmek içindir.",
-  transaction: "Bu harcama kalıcı olarak silinir.",
+  transaction: "Bu kayıt kalıcı olarak silinir. Harcamaysa ona bağlı iadeler de silinir.",
 };
 type Kind = keyof typeof warning;
 const remover = { card: deleteCard, recurring: deleteRecurring, installment: deleteInstallmentPlan, transaction: deleteTransaction };

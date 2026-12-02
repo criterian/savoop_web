@@ -841,3 +841,38 @@ select 'tek seferlik gelir: karta yazılamaz, gider kategorisi seçilemez' t,
  where b.name = 'Nakit' limit 1;
 reset role;
 drop table inc_before;
+-- harcamanın üzerinden iade
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+create temp table rf (exp uuid);
+grant all on rf to public;
+insert into rf select add_transaction(b.id, 'expense', 2000, current_date, k.id, g.id, 'Ceket')
+  from budgets b join accounts k on k.budget_id = b.id and k.name = 'Nakit Kartı'
+  join categories g on g.budget_id = b.id and g.kind = 'expense' and g.parent_id is null
+ where b.name = 'Nakit' limit 1;
+select refund_transaction((select exp from rf), 600);
+select 'iade: kısmi iade karta ve aynı kategoriye yazılır, aynı ekstreye girer' t,
+       exists (select 1 from transactions r join transactions o on o.id = r.refund_of
+                where o.id = (select exp from rf) and r.kind = 'refund' and r.amount = 600
+                  and r.account_id = o.account_id and r.category_id = o.category_id
+                  and r.statement_id = o.statement_id and r.description = 'İade: Ceket')
+   and refundable_amount((select exp from rf)) = 1400 ok;
+select 'iade: kalandan fazlası reddedilir' t, raises(format('select refund_transaction(%L, 1500)', (select exp from rf))) ok;
+select refund_transaction((select exp from rf));
+select 'iade: tamamen iade kalanı kapatır, yenisi reddedilir' t,
+       exists (select 1 from transactions r where r.refund_of = (select exp from rf) and r.amount = 1400)
+   and refundable_amount((select exp from rf)) = 0
+   and raises(format('select refund_transaction(%L)', (select exp from rf))) ok;
+select 'iade: düzenlenen iade kalanı aşamaz; iadesi olan harcama iade toplamının altına inemez' t,
+       raises(format('select update_transaction(%L, ''refund'', 700, current_date, %L, %L)', r.id, r.account_id, r.category_id))
+   and raises(format('select update_transaction(%L, ''expense'', 1000, current_date, %L, %L)', o.id, o.account_id, o.category_id)) ok
+  from transactions r join transactions o on o.id = r.refund_of
+ where o.id = (select exp from rf) and r.amount = 600;
+select 'iade: harcama silinince iadeleri de silinir; gelir iade edilemez' t,
+       (select count(*) from transactions where refund_of = (select exp from rf)) = 2
+   and raises(format('select refund_transaction(%L)', (select t.id from transactions t where t.kind = 'income' limit 1))) ok;
+delete from transactions where id = (select exp from rf);
+select 'iade: harcama silinince bağlı iadeler de silinir' t,
+       not exists (select 1 from transactions where refund_of = (select exp from rf)) ok;
+reset role;
+drop table rf;

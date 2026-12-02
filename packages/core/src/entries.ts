@@ -251,7 +251,7 @@ export function entryErrorMessage(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e);
   if (/yetkin yok|row-level security/i.test(m)) return 'Bu bütçeye ekleme yetkin yok.';
   if (/fetch|network/i.test(m)) return 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.';
-  if (/gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez|eklenemez|taşınamaz|bulunamadı|kalmadı|kapatılmış|kullanılamaz|ödenebilir|ödenemez|kapatılabilir|desteklenmiyor|yapılmalı|tutarını yaz/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
+  if (/edilebilir|edilmiş|olamaz|yazılır|gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez|eklenemez|taşınamaz|bulunamadı|kalmadı|kapatılmış|kullanılamaz|ödenebilir|ödenemez|kapatılabilir|desteklenmiyor|yapılmalı|tutarını yaz/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
   return 'Kaydedilemedi. Biraz sonra tekrar dene.';
 }
 
@@ -373,6 +373,8 @@ export async function fetchInstallments(db: Db, budgetId: string, today: ISODate
 /** Harcama, iade ya da tek seferlik gelir */
 export type EntryKind = 'expense' | 'refund' | 'income';
 export const entryKindLabel: Record<EntryKind, string> = { expense: 'Harcama', refund: 'İade', income: 'Gelir' };
+/** Yeni kayıtta seçilebilen türler; iade harcamanın üzerinden yapılır */
+export const newEntryKinds: EntryKind[] = ['expense', 'income'];
 
 export interface ExpenseForm {
   kind: EntryKind;
@@ -457,29 +459,88 @@ export interface TransactionRow {
   category_id: string | null;
   /** Harcamanın yapıldığı hesap (kart, banka ya da nakit) */
   account_id: string | null;
+  /** İade ise bağlı olduğu harcama */
+  refund_of: string | null;
+  /** Harcama ise iade edilen toplam ve kalan (hesabın para biriminde) */
+  refunded: number;
+  refundable: number;
 }
 
 /** Bir tarih aralığındaki harcama, iade ve tek seferlik gelirler, yeniden eskiye */
 export async function fetchTransactions(db: Db, budgetId: string, from: ISODate, to: ISODate): Promise<TransactionRow[]> {
   const { data, error } = await db.from('transactions')
-    .select('id, kind, occurred_on, occurred_time, amount, currency, amount_base, description, category_id, account_id, categories(name), accounts!transactions_account_id_fkey(name, kind)')
+    .select('id, kind, occurred_on, occurred_time, amount, currency, amount_base, description, category_id, account_id, refund_of, categories(name), accounts!transactions_account_id_fkey(name, kind)')
     .eq('budget_id', budgetId).in('kind', ['expense', 'refund', 'income']).is('deleted_at', null)
     .gte('occurred_on', from).lte('occurred_on', to)
     .order('occurred_on', { ascending: false }).order('occurred_time', { ascending: false, nullsFirst: false })
     .order('created_at', { ascending: false });
   if (error) throw new Error(error.message);
-  return (data as {
+  const list = data as {
     id: string; kind: TransactionRow['kind']; occurred_on: ISODate; occurred_time: string | null; amount: number; currency: string; amount_base: number; description: string | null;
-    category_id: string | null; account_id: string;
+    category_id: string | null; account_id: string; refund_of: string | null;
     categories: { name: string } | null; accounts: { name: string; kind: string } | null;
-  }[]).map((r) => ({
+  }[];
+  // Harcamaların iadeleri (başka dönemde de olabilir); id listesi parça parça sorgulanır
+  const refunded = new Map<string, number>();
+  const ids = list.filter((r) => r.kind === 'expense').map((r) => r.id);
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data: refunds, error: rErr } = await db.from('transactions').select('refund_of, amount')
+      .eq('kind', 'refund').is('deleted_at', null).in('refund_of', ids.slice(i, i + 100));
+    if (rErr) throw new Error(rErr.message);
+    for (const r of refunds as { refund_of: string; amount: number }[]) refunded.set(r.refund_of, (refunded.get(r.refund_of) ?? 0) + Number(r.amount));
+  }
+  return list.map((r) => ({
     id: r.id, kind: r.kind, occurred_on: r.occurred_on, occurred_time: r.occurred_time?.slice(0, 5) ?? null, amount: Number(r.amount_base), original_amount: Number(r.amount), currency: r.currency, description: r.description,
     category: r.categories?.name ?? null, account: r.accounts?.name ?? '', is_card: r.accounts?.kind === 'credit_card',
-    category_id: r.category_id, account_id: r.account_id,
+    category_id: r.category_id, account_id: r.account_id, refund_of: r.refund_of,
+    refunded: refunded.get(r.id) ?? 0,
+    refundable: r.kind === 'expense' ? Math.round((Number(r.amount) - (refunded.get(r.id) ?? 0)) * 100) / 100 : 0,
   }));
 }
 
 export interface CategoryOption { id: string; name: string }
+
+// ---------------------------------------------------------------- iade
+
+export interface RefundForm {
+  mode: 'full' | 'partial';
+  amount: string;
+  occurredOn: string; // GG.AA.YYYY
+  description: string;
+}
+export const emptyRefundForm = (today: ISODate): RefundForm => ({ mode: 'full', amount: '', occurredOn: formatDateTR(today), description: '' });
+
+export interface RefundInput {
+  /** null: kalanın tamamı */
+  amount: number | null;
+  occurredOn: ISODate;
+  description: string | null;
+}
+
+/** remaining: harcamanın iade edilmemiş kısmı; spentOn: harcama tarihi */
+export function validateRefund(f: RefundForm, remaining: number, spentOn: ISODate): Result<RefundInput, keyof RefundForm> {
+  const errors: FieldErrors<keyof RefundForm> = {};
+  let amount: number | null = null;
+  if (f.mode === 'partial') {
+    amount = parseAmount(f.amount);
+    if (amount == null || amount <= 0) errors.amount = 'İade edilen tutarı yaz (ör. 600).';
+    else if (amount > remaining) errors.amount = 'Kalan tutardan fazla olamaz.';
+    else if (amount === remaining) amount = null;
+  }
+  const occurredOn = parseDateTR(f.occurredOn);
+  if (!occurredOn) errors.occurredOn = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  else if (occurredOn < spentOn) errors.occurredOn = 'İade tarihi harcamadan önce olamaz.';
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return { ok: true, value: { amount, occurredOn: occurredOn!, description: f.description.trim() || null } };
+}
+
+export async function refundTransaction(db: Db, originalId: string, r: RefundInput): Promise<string> {
+  const { data, error } = await db.rpc('refund_transaction', {
+    p_original: originalId, p_amount: r.amount, p_occurred_on: r.occurredOn, p_description: r.description,
+  });
+  if (error) throw new Error(error.message);
+  return data as string;
+}
 
 /** Gider (ya da gelir) kategorileri ağaç sırasıyla; alt kategoriler "Market › Manav" biçiminde */
 export async function fetchExpenseCategories(db: Db, budgetId: string, kind: 'expense' | 'income' = 'expense'): Promise<CategoryOption[]> {

@@ -10,6 +10,7 @@ import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
 
 import { ExpenseForm } from "./expense-form";
+import { RefundForm } from "./refund-form";
 
 export const metadata: Metadata = { title: "Harcama ve gelir · Savoop" };
 
@@ -22,7 +23,7 @@ export default function SpendingPage({ searchParams }: PageProps<"/spending">) {
 }
 
 async function Spending({ searchParams }: { searchParams: PageProps<"/spending">["searchParams"] }) {
-  const { edit, tur } = await searchParams;
+  const { edit, tur, iade } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
@@ -34,10 +35,12 @@ async function Spending({ searchParams }: { searchParams: PageProps<"/spending">
     fetchAccounts(supabase, budget.id, today),
   ]);
   const editing = rows.find((r) => r.id === edit) ?? null;
+  const refunding = rows.find((r) => r.id === iade && r.kind === "expense" && r.refundable > 0) ?? null;
   const totals = entryTotals(rows);
   const initialKind = tur === "gelir" ? "income" : "expense";
   return (
     <>
+      {refunding ? <RefundForm key={refunding.id} expense={refunding} today={today} /> : null}
       <ExpenseForm key={editing?.id ?? `new-${initialKind}`} editing={editing} initialKind={initialKind} budgetId={budget.id} today={today}
         cards={cards} accounts={accounts} categories={categories} incomeCategories={incomeCategories} />
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
@@ -55,11 +58,17 @@ async function Spending({ searchParams }: { searchParams: PageProps<"/spending">
                   <span className="text-xs text-muted">
                     {shortDate(r.occurred_on)}{r.occurred_time ? ` ${r.occurred_time}` : ""} · {r.description && r.category ? `${r.category} · ` : ""}{r.account}
                   </span>
+                  {r.kind === "expense" && r.refunded ? (
+                    <span className="text-xs text-primary">{r.refundable <= 0 ? "Tamamen iade edildi" : `${money(r.refunded, r.currency)} iade edildi`}</span>
+                  ) : null}
                 </span>
                 <span className={`text-sm font-semibold tabular-nums ${r.kind === "expense" ? "" : "text-primary"}`}>
                   {r.kind === "expense" ? "−" : "+"}{money(r.amount)}
                   {r.currency !== "TRY" ? <span className="block text-xs font-normal text-muted">{money(r.original_amount, r.currency)}</span> : null}
                 </span>
+                {r.kind === "expense" && r.refundable > 0 ? (
+                  <Link href={`?iade=${r.id}#iade`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline">İade al</Link>
+                ) : null}
                 <Link href={`?edit=${r.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">Düzenle</Link>
                 <DeleteButton kind="transaction" id={r.id} name={r.description ?? r.category ?? entryKindLabel[r.kind as keyof typeof entryKindLabel]} tone="muted" />
               </li>

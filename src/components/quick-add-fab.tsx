@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 /** Günlük hareketler büyük, tanımlar küçük; her biri ilgili sayfanın formuna götürür */
 const moves = [
-  { label: "Harcama", hint: "ya da iade", href: "/spending#duzenle", primary: true },
+  { label: "Harcama", hint: "nakit ya da kart", href: "/spending#duzenle", primary: true },
   { label: "Gelir", hint: "tek seferlik", href: "/spending?tur=gelir#duzenle" },
   { label: "Taksitli alışveriş", hint: "kartla", href: "/installments#duzenle" },
   { label: "Transfer / ödeme", hint: "kart, kredi, hesap", href: "/transfer#transfer" },

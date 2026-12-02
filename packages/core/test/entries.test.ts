@@ -125,3 +125,14 @@ test('tek seferlik gelir: kategori zorunlu değil, toplamlar ayrı', async () =>
   assert.ok(r.ok);
   assert.deepEqual(entryTotals([{ kind: 'expense', amount: 500 }, { kind: 'refund', amount: 100 }, { kind: 'income', amount: 4000 }]), { spent: 400, income: 4000 });
 });
+
+test('iade: tamamı, kısmi ve sınırlar', async () => {
+  const { validateRefund } = await import('../src/entries.ts');
+  const base = { occurredOn: '02.12.2026', description: '' };
+  const full = validateRefund({ ...base, mode: 'full', amount: '' }, 1400, '2026-11-20');
+  assert.ok(full.ok && full.value.amount === null);
+  const part = validateRefund({ ...base, mode: 'partial', amount: '600' }, 1400, '2026-11-20');
+  assert.ok(part.ok && part.value.amount === 600);
+  assert.ok(!validateRefund({ ...base, mode: 'partial', amount: '1.500' }, 1400, '2026-11-20').ok);
+  assert.ok(!validateRefund({ ...base, mode: 'full', amount: '' }, 1400, '2026-12-05').ok);
+});

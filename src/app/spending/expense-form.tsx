@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  addExpense, emptyExpenseForm, entryErrorMessage, entryKindLabel, expenseFormFrom, updateExpense, validateExpense,
+  addExpense, emptyExpenseForm, entryErrorMessage, entryKindLabel, newEntryKinds, expenseFormFrom, updateExpense, validateExpense,
   type AccountRow, type EntryKind, type CardSummary, type CategoryOption, type ExpenseForm as Form, type TransactionRow,
 } from "@savoop/core";
 import Link from "next/link";
@@ -74,14 +74,15 @@ export function ExpenseForm({
     <form id="duzenle" onSubmit={submit} noValidate className={`flex scroll-mt-6 flex-col gap-4 rounded-2xl border bg-surface p-5 ${editing ? "border-primary" : "border-line"}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">{entryKindLabel[form.kind]} {editing ? "düzenle" : "ekle"}</h2>
-        <div className="flex gap-2" role="radiogroup" aria-label="Tür">
-          {(["expense", "refund", "income"] as const).map((v) => (
+        {/* Tür yalnızca yeni kayıtta seçilir; iade harcamanın üzerinden yapılır */}
+        {editing ? null : <div className="flex gap-2" role="radiogroup" aria-label="Tür">
+          {newEntryKinds.map((v) => (
             <label key={v} className={`flex min-h-9 cursor-pointer items-center rounded-full border px-3 text-sm font-semibold has-focus-visible:ring-2 has-focus-visible:ring-primary ${form.kind === v ? "border-primary bg-primary-soft text-primary-strong" : "border-line"}`}>
               <input type="radio" name="exp-kind" value={v} checked={form.kind === v} className="sr-only" onChange={() => changeKind(v)} />
               {entryKindLabel[v]}
             </label>
           ))}
-        </div>
+        </div>}
       </div>
       {income ? (
         <p className="rounded-xl bg-primary-soft p-3 text-sm text-primary-strong">
@@ -98,12 +99,14 @@ export function ExpenseForm({
           error={errors.categoryId}
           onChange={(v) => setForm((f) => ({ ...f, categoryId: v || null }))}
         />
-        <SearchSelect
+        {editing?.refund_of ? (
+          <p className="self-end rounded-xl bg-surface-alt p-3 text-sm text-muted">İade {editing.account} hesabına yazıldı; hesabı değişmez.</p>
+        ) : <SearchSelect
           name="exp-account" label={income ? "Hangi hesaba yattı?" : form.kind === "refund" ? "Hangi hesaba?" : "Nereden ödendi?"} value={form.accountId ?? ""}
           options={accountSearchOptions(accounts, income ? [] : cards)} searchPlaceholder="Hesap ya da kart ara"
           hint={cards.some((c) => c.id === form.accountId) ? "Kart harcaması ekstreye eklenir; ödemesi son ödeme gününde düşer." : undefined}
           onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
-        />
+        />}
         <DateField label="Tarih" {...bind("occurredOn")} />
         <TimeField label="Saat (isteğe bağlı)" {...bind("occurredTime")} />
         <Field label="Not (isteğe bağlı)" placeholder={income ? "ör. Yılsonu ikramiyesi" : "ör. Migros"} {...bind("description")} />
