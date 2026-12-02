@@ -142,7 +142,7 @@ export function ExpenseForm({
           error={errors.categoryId}
           onChange={(v) => { setForm((f) => ({ ...f, categoryId: v || null })); setAutoCategory(false); }}
           hint={autoCategory ? "Geçmiş kayıtlarına göre seçildi" : undefined}
-          onCreate={createCategory} createNoun={income ? "gelir kategorisi" : "kategori"}
+          onCreate={createCategory} createNoun={income ? "gelir kategorisi" : "kategori"} nested
           createParents={categoryList.filter((c) => !c.name.includes(" › ")).map((c) => ({ value: c.id, label: c.name }))}
         />
         {editing?.refund_of ? (

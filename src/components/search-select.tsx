@@ -13,6 +13,10 @@ export interface SearchOption {
   group?: string;
 }
 
+const SEP = " › ";
+/** display: listede gösterilen kısa ad; children: seçilince alt seçeneklere inilir */
+type Item = { o: SearchOption; display?: string; children?: number; selectedChild?: string };
+
 /** Türkçe harfleri sadeleştirir: "Ulaşım" → "ulasim"; arama iki yazımı da bulur */
 const fold = (s: string) =>
   s.toLocaleLowerCase("tr-TR").replace(/[çğıöşüâî]/g, (ch) => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i" })[ch] ?? ch);
@@ -22,7 +26,7 @@ const fold = (s: string) =>
  * Klavye: ↑/↓ ile gez, Enter seç, Esc kapat; yazdıkça süzer.
  */
 export function SearchSelect({
-  name, label, value, options, onChange, error, hint, placeholder = "Seç", searchPlaceholder = "Ara", disabled, onCreate, createNoun = "seçenek", createParents,
+  name, label, value, options, onChange, error, hint, placeholder = "Seç", searchPlaceholder = "Ara", disabled, onCreate, createNoun = "seçenek", createParents, nested,
 }: {
   name: string; label: string; value: string; options: SearchOption[]; onChange: (v: string) => void;
   error?: string | null; hint?: string; placeholder?: string; searchPlaceholder?: string; disabled?: boolean;
@@ -32,6 +36,8 @@ export function SearchSelect({
   createNoun?: string;
   /** Verilirse yeni kayıt bunlardan birinin altına da eklenebilir (alt kategori); "Üst > Alt" yazımı da çalışır */
   createParents?: { value: string; label: string }[];
+  /** "Üst › Alt" etiketli seçenekler iki adımda seçilir: önce üst, sonra alt (aramada düz liste) */
+  nested?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -68,10 +74,33 @@ export function SearchSelect({
     }
   }
 
-  const hits = useMemo(() => {
+  // İki adımlı seçimde açık olan üst seçenek
+  const [drill, setDrill] = useState<string | null>(null);
+
+  const hits = useMemo<Item[]>(() => {
     const q = fold(query.trim());
-    return q ? options.filter((o) => fold(`${o.label} ${o.hint ?? ""} ${o.group ?? ""}`).includes(q)) : options;
-  }, [options, query]);
+    if (nested && !q) {
+      const childrenOf = (label: string) => options.filter((o) => o.label.startsWith(label + SEP));
+      if (drill) {
+        const parent = options.find((o) => o.label === drill);
+        return [
+          ...(parent ? [{ o: parent, display: `${drill} (genel)` }] : []),
+          ...childrenOf(drill).map((o) => ({ o, display: o.label.slice(drill.length + SEP.length) })),
+        ];
+      }
+      const selectedLabel = options.find((o) => o.value === value)?.label;
+      return options.filter((o) => !o.label.includes(SEP)).map((o) => ({
+        o, children: childrenOf(o.label).length || undefined,
+        selectedChild: selectedLabel?.startsWith(o.label + SEP) ? selectedLabel.slice(o.label.length + SEP.length) : undefined,
+      }));
+    }
+    return (q ? options.filter((o) => fold(`${o.label} ${o.hint ?? ""} ${o.group ?? ""}`).includes(q)) : options).map((o) => ({ o }));
+  }, [options, query, nested, drill, value]);
+
+  const goDrill = (label: string | null) => {
+    setDrill(label);
+    setActive(0);
+  };
 
   // Dışarı tıklanınca kapanır
   useEffect(() => {
@@ -88,7 +117,10 @@ export function SearchSelect({
     setQuery("");
     setCreateError(null);
     setPickParentFor(null);
-    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    // Seçili bir alt seçenek varsa liste doğrudan onun üstünde açılır
+    const sel = options.find((o) => o.value === value);
+    setDrill(nested && sel?.label.includes(SEP) ? sel.label.split(SEP)[0]! : null);
+    setActive(nested ? 0 : Math.max(0, options.findIndex((o) => o.value === value)));
     const r = button.current?.getBoundingClientRect();
     setDropUp(!!r && window.innerHeight - r.bottom < 340 && r.top > window.innerHeight - r.bottom);
     setOpen(true);
@@ -98,10 +130,13 @@ export function SearchSelect({
     setOpen(false);
     button.current?.focus();
   };
+  const pick = (it: Item) => (it.children ? goDrill(it.o.label) : choose(it.o));
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, hits.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
-    else if (e.key === "Enter") { e.preventDefault(); if (hits[active]) choose(hits[active]); else if (intent) create(intent.name, intent.parent?.value ?? null); }
+    else if (e.key === "ArrowRight" && !query && hits[active]?.children) { e.preventDefault(); goDrill(hits[active].o.label); }
+    else if ((e.key === "ArrowLeft" || e.key === "Backspace") && !query && drill) { e.preventDefault(); goDrill(null); }
+    else if (e.key === "Enter") { e.preventDefault(); if (hits[active]) pick(hits[active]); else if (intent) create(intent.name, intent.parent?.value ?? null); }
     else if (e.key === "Escape") { e.preventDefault(); setOpen(false); button.current?.focus(); }
   };
 
@@ -168,23 +203,35 @@ export function SearchSelect({
               {createError ? <p role="alert" className="px-3 pb-1 text-xs text-accent-text">{createError}</p> : null}
             </div>
           ) : null}
+          {nested && drill && !typed && !pickParentFor ? (
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => goDrill(null)}
+              className="flex items-center gap-2 border-b border-line px-3 py-2 text-left text-sm hover:bg-surface-alt">
+              <span className="font-semibold text-primary">‹ Tümü</span>
+              <span className="font-semibold">{drill}</span>
+            </button>
+          ) : null}
           <ul id={listId} role="listbox" aria-label={label} className="overflow-y-auto py-1">
-            {hits.length ? hits.map((o, i) => {
-              const header = o.group && o.group !== hits[i - 1]?.group;
+            {hits.length ? hits.map((it, i) => {
+              const o = it.o;
+              const header = o.group && o.group !== hits[i - 1]?.o.group;
               const on = o.value === value;
               return (
                 <li key={`${o.value}-${i}`} role="presentation">
                   {header ? <span className="block px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">{o.group}</span> : null}
                   <div
                     id={`${listId}-${i}`} role="option" aria-selected={on}
-                    onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => choose(o)}
+                    onMouseEnter={() => setActive(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(it)}
                     className={`flex cursor-pointer items-center gap-2 px-3 py-2 ${i === active ? "bg-surface-alt" : ""}`}
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className={`truncate text-sm ${on ? "font-semibold text-primary" : ""}`}>{o.label}</span>
+                      <span className={`truncate text-sm ${on || it.selectedChild ? "font-semibold text-primary" : ""}`}>{it.display ?? o.label}</span>
                       {o.hint ? <span className="truncate text-xs text-muted">{o.hint}</span> : null}
+                      {it.children ? (
+                        <span className="truncate text-xs text-muted">{it.selectedChild ? `Seçili: ${it.selectedChild} · ` : ""}{it.children} alt kategori</span>
+                      ) : null}
                     </span>
                     {on ? <span aria-hidden className="text-primary">✓</span> : null}
+                    {it.children ? <span aria-hidden className="text-muted">›</span> : null}
                   </div>
                 </li>
               );
