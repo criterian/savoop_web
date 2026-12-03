@@ -95,11 +95,9 @@ export function AccountForm({ budgetId, editing }: { budgetId: string; editing?:
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>
+        <Link href="/accounts" scroll={false} className="text-sm font-semibold text-primary">Vazgeç</Link>
         {editing ? (
-          <>
-            <Link href="/accounts" className="text-sm font-semibold text-primary">Vazgeç</Link>
-            <button type="button" onClick={remove} disabled={busy} className="ml-auto text-sm font-semibold text-accent-text hover:underline">Hesabı sil</button>
-          </>
+          <button type="button" onClick={remove} disabled={busy} className="ml-auto text-sm font-semibold text-accent-text hover:underline">Hesabı sil</button>
         ) : null}
       </div>
     </form>

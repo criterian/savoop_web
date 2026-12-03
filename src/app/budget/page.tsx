@@ -31,8 +31,7 @@ async function Estimates() {
         <p className="text-sm text-muted">
           {spent > 0
             ? "Tahminler ilk tam dönem bittikten sonra oluşur; o zamana kadar bu dönemin harcamaları görünür."
-            : "Harcama girdikçe her kategori için son 3 dönemin ortalaması burada tahmin olarak görünür."}{" "}
-          <a href="/spending" className="font-semibold text-primary underline-offset-2 hover:underline">Harcama ekle</a>
+            : "Harcama girdikçe her kategori için son 3 dönemin ortalaması burada tahmin olarak görünür."}{" "}Harcamaları sağ alttaki + düğmesinden ekleyebilirsin.
         </p>
       ) : null}
       <ul className="flex flex-col gap-4">

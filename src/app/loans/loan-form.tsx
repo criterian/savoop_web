@@ -107,7 +107,7 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>
-        {editing ? <Link href="/loans" className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
+        <Link href="/loans" scroll={false} className="text-sm font-semibold text-primary">Vazgeç</Link>
         {editing ? (
           <button type="button" disabled={busy} className="ml-auto text-sm font-semibold text-accent-text hover:underline"
             onClick={() => window.confirm(`${editing.name} silinsin mi?\n\nKredi ve planlı taksitleri silinir. Yanlış girişi düzeltmek içindir; geri alınamaz.`) && run(() => deleteLoan(createClient(), editing.id), "")}>

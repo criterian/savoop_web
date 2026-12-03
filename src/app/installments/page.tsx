@@ -64,7 +64,7 @@ async function Installments({ searchParams }: { searchParams: PageProps<"/instal
         <InstallmentForm key={editing?.id ?? "new"} editing={editing} budgetId={budget.id} today={today} cards={cards.map((c) => ({ id: c.id, name: c.name }))} />
       ) : (
         <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">
-          Taksit eklemek için önce <a href="/cards" className="font-semibold text-primary underline-offset-2 hover:underline">bir kart ekle</a>.
+          Taksit eklemek için önce <a href="/cards?yeni=1#duzenle" className="font-semibold text-primary underline-offset-2 hover:underline">bir kart tanımla</a>.
         </p>
       )}
     </>

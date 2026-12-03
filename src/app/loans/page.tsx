@@ -2,6 +2,7 @@ import { fetchAccounts, fetchLoans, loanKindLabel, loanSummary } from "@savoop/c
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { DefHead } from "@/components/def-head";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
@@ -20,7 +21,7 @@ export default function LoansPage({ searchParams }: PageProps<"/loans">) {
 }
 
 async function Loans({ searchParams }: { searchParams: PageProps<"/loans">["searchParams"] }) {
-  const { edit } = await searchParams;
+  const { edit, yeni } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const [rows, accounts] = await Promise.all([fetchLoans(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today)]);
@@ -30,10 +31,7 @@ async function Loans({ searchParams }: { searchParams: PageProps<"/loans">["sear
   return (
     <>
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold">Krediler</h2>
-          {open.length ? <span className="text-sm font-semibold tabular-nums">{money(total)} kalan anapara</span> : null}
-        </div>
+        <DefHead title="Krediler" addLabel="Kredi" addHref="?yeni=1#duzenle" meta={open.length ? `${money(total)} kalan anapara` : null} />
         {rows.length ? (
           <ul className="flex flex-col divide-y divide-line">
             {rows.map((l) => {
@@ -72,7 +70,7 @@ async function Loans({ searchParams }: { searchParams: PageProps<"/loans">["sear
           <p className="text-sm text-muted">İhtiyaç, taşıt ya da konut kredini ekle; taksitler projeksiyona ve nakit akışına girer, kalan borcun görünür.</p>
         )}
       </section>
-      <LoanForm key={editing?.id ?? "new"} budgetId={budget.id} today={today} accounts={accounts} editing={editing} />
+      {editing || yeni ? <LoanForm key={editing?.id ?? "new"} budgetId={budget.id} today={today} accounts={accounts} editing={editing} /> : null}
     </>
   );
 }

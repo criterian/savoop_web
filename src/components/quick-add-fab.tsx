@@ -2,23 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
-/** Günlük hareketler büyük, tanımlar küçük; her biri ilgili sayfanın formuna götürür */
+/** Yalnızca hareketler (para hareket ettiren kayıtlar); her biri ilgili sayfanın formuna götürür. Tanımlar menüde. */
 const moves = [
   { label: "Hesap hareketi", hint: "harcama ya da tek seferlik gelir", href: "/spending#duzenle", primary: true },
   { label: "Taksitli alışveriş", hint: "kartla", href: "/installments#duzenle" },
   { label: "Transfer / ödeme", hint: "kart, kredi, hesap", href: "/transfer#transfer" },
   { label: "Borç verdim / aldım", hint: "kişiler arası", href: "/debts#duzenle" },
   { label: "Planlı / muhtemel", hint: "ileri tarihli", href: "/planned#duzenle" },
-];
-const definitions = [
-  { label: "Düzenli gelir", href: "/recurring#duzenle" },
-  { label: "Sabit gider", href: "/recurring#duzenle" },
-  { label: "Abonelik", href: "/bills?yeni=abonelik#duzenle" },
-  { label: "Fatura", href: "/bills?yeni=fatura#duzenle" },
-  { label: "Hesap", href: "/accounts#duzenle" },
-  { label: "Kredi kartı", href: "/cards#duzenle" },
-  { label: "Kredi", href: "/loans#duzenle" },
-  { label: "Vadeli hesap", href: "/wealth#vadeli" },
 ];
 
 /** Her sayfada sağ altta "+" düğmesi; mobildeki işlem panelinin web karşılığı */
@@ -63,15 +53,12 @@ export function QuickAddFab() {
               </a>
             ))}
           </div>
-          <span className="text-xs text-muted">Tanımla</span>
-          <div className="flex flex-wrap gap-2">
-            {definitions.map((d) => (
-              <a key={d.label} role="menuitem" href={d.href} onClick={() => setOpen(false)}
-                className="flex min-h-9 items-center rounded-full border border-line bg-surface px-3 text-xs font-semibold hover:bg-surface-alt">
-                + {d.label}
-              </a>
-            ))}
-          </div>
+          <a href="/accounts" onClick={() => setOpen(false)}
+            className="flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs hover:bg-surface-alt">
+            <span className="flex-1"><span className="font-semibold">Hesap, kart ya da düzenli ödeme mi tanımlayacaksın?</span>
+              <span className="block text-muted">Tanımlar menüde, &ldquo;Tanımlar&rdquo; başlığı altında.</span></span>
+            <span aria-hidden className="text-muted">›</span>
+          </a>
         </div>
       ) : null}
       <button

@@ -129,7 +129,7 @@ export function ExpenseForm({
       {aiNote ? <Notice tone="info">{aiNote}</Notice> : null}
       {income ? (
         <p className="rounded-xl bg-primary-soft p-3 text-sm text-primary-strong">
-          İkramiye, hediye, eşya satışı gibi bir kerelik gelirler için. Maaş gibi her ay gelenleri <Link href="/recurring" className="font-semibold underline">Düzenli gelir</Link> olarak tanımla.
+          İkramiye, hediye, eşya satışı gibi bir kerelik gelirler için. Maaş gibi her ay gelenleri <Link href="/recurring?yeni=gelir#duzenle" className="font-semibold underline">Düzenli gelir</Link> olarak tanımla.
         </p>
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">

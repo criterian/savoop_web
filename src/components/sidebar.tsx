@@ -2,22 +2,28 @@ import Link from "next/link";
 
 import { Logo } from "@/components/logo";
 
-const nav = [
-  { label: "Özet", href: "/" },
-  { label: "İşlemler", href: "/transactions" },
-  { label: "Projeksiyon", href: "/projection" },
-  { label: "Hesaplar", href: "/accounts" },
-  { label: "Transfer / ödeme", href: "/transfer" },
-  { label: "Krediler", href: "/loans" },
-  { label: "Borç / alacak", href: "/debts" },
-  { label: "Birikim ve varlıklar", href: "/wealth" },
-  { label: "Hesap hareketleri", href: "/spending" },
-  { label: "Kartlar", href: "/cards" },
-  { label: "Taksitler", href: "/installments" },
-  { label: "Gelir ve ödemeler", href: "/recurring" },
-  { label: "Abonelik ve faturalar", href: "/bills" },
-  { label: "Planlı / muhtemel", href: "/planned" },
-  { label: "Tahmini bütçe", href: "/budget" },
+/** Menü üç grup: genel görünümler, hareketler (para hareket ettiren kayıtlar) ve tanımlar */
+const groups: { title: string | null; items: { label: string; href: string }[] }[] = [
+  { title: null, items: [
+    { label: "Özet", href: "/" },
+    { label: "İşlemler", href: "/transactions" },
+    { label: "Projeksiyon", href: "/projection" },
+    { label: "Tahmini bütçe", href: "/budget" },
+  ] },
+  { title: "Hareketler", items: [
+    { label: "Hesap hareketleri", href: "/spending" },
+    { label: "Taksitler", href: "/installments" },
+    { label: "Transfer / ödeme", href: "/transfer" },
+    { label: "Borç / alacak", href: "/debts" },
+    { label: "Planlı / muhtemel", href: "/planned" },
+  ] },
+  { title: "Tanımlar", items: [
+    { label: "Hesaplar", href: "/accounts" },
+    { label: "Kartlar", href: "/cards" },
+    { label: "Düzenli gelir ve giderler", href: "/recurring" },
+    { label: "Krediler", href: "/loans" },
+    { label: "Birikim ve varlıklar", href: "/wealth" },
+  ] },
 ];
 
 export function Sidebar({ active }: { active: string }) {
@@ -26,25 +32,26 @@ export function Sidebar({ active }: { active: string }) {
       <Link href="/" aria-label="Savoop, özet" className="self-start">
         <Logo className="h-8 w-auto text-ink" />
       </Link>
-      <nav aria-label="Ana menü" className="flex gap-1 overflow-x-auto md:flex-col">
-        {nav.map((n) =>
-          n.href ? (
-            <a
-              key={n.label}
-              href={n.href}
-              aria-current={n.href === active ? "page" : undefined}
-              className={`flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm ${
-                n.href === active ? "bg-primary-soft font-semibold text-primary-strong" : "text-muted hover:bg-surface-alt"
-              }`}
-            >
-              {n.label}
-            </a>
-          ) : (
-            <span key={n.label} className="flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-3 text-sm text-muted/60" title="Yakında">
-              {n.label}
-            </span>
-          ),
-        )}
+      <nav aria-label="Ana menü" className="flex gap-1 overflow-x-auto md:flex-col md:gap-4 md:overflow-visible">
+        {groups.map((g) => (
+          <div key={g.title ?? "genel"} className="flex shrink-0 gap-1 md:flex-col">
+            {g.title ? (
+              <span className="hidden px-3 pb-0.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted md:block">{g.title}</span>
+            ) : null}
+            {g.items.map((n) => (
+              <a
+                key={n.href}
+                href={n.href}
+                aria-current={n.href === active ? "page" : undefined}
+                className={`flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm ${
+                  n.href === active ? "bg-primary-soft font-semibold text-primary-strong" : "text-muted hover:bg-surface-alt"
+                }`}
+              >
+                {n.label}
+              </a>
+            ))}
+          </div>
+        ))}
       </nav>
     </aside>
   );

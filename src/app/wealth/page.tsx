@@ -5,6 +5,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { DefHead } from "@/components/def-head";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
@@ -30,7 +31,7 @@ const card = "flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5"
 const editLink = "min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline";
 
 async function Wealth({ searchParams }: { searchParams: PageProps<"/wealth">["searchParams"] }) {
-  const { edit } = await searchParams;
+  const { edit, yeni } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const [nw, deposits, holdings, goals, accounts, rates] = await Promise.all([
@@ -69,7 +70,7 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/wealth">["se
       </section>
 
       <section className={card}>
-        <h2 className="text-sm font-semibold">Vadeli hesaplar</h2>
+        <DefHead title="Vadeli hesaplar" addLabel="Vadeli hesap" addHref="?yeni=vadeli#vadeli" />
         {deposits.length ? (
           <ul className="flex flex-col divide-y divide-line">
             {deposits.map((d) => (
@@ -94,13 +95,11 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/wealth">["se
           <p className="text-sm text-muted">Vadeli hesabını ekle; vade sonunda beklenen net faiz hesaplanır, vade günü hatırlatılır ve faiz işlenince yenileyebilir ya da vadesize aktarabilirsin.</p>
         )}
       </section>
-      <DepositForm key={editingDeposit?.id ?? "new-deposit"} budgetId={budget.id} today={today} accounts={accounts} editing={editingDeposit} />
+      {editingDeposit || yeni === "vadeli" ? <DepositForm key={editingDeposit?.id ?? "new-deposit"} budgetId={budget.id} today={today} accounts={accounts} editing={editingDeposit} /> : null}
 
       <section className={card}>
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold">Döviz, altın ve yatırımlar</h2>
-          {holdings.length ? <span className="text-sm font-semibold tabular-nums">{money(holdingsTotal)}</span> : null}
-        </div>
+        <DefHead title="Döviz, altın ve yatırımlar" addLabel="Döviz / altın" addHref="?yeni=varlik#varlik"
+          meta={holdings.length ? `Toplam ${money(holdingsTotal)}` : null} />
         {ticker.length ? (
           <p className="text-xs text-muted tabular-nums">
             {ticker.map((r) => `${r.code === "GRAM" ? "Gram altın" : r.code === "CEYREK" ? "Çeyrek" : r.code} ${r.price.toLocaleString("tr-TR", { maximumFractionDigits: 2 })} ₺`).join(" · ")}
@@ -130,10 +129,10 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/wealth">["se
           <p className="text-sm text-muted">Elindeki dövizi, altını, hisse ya da fonu ekle. Döviz ve altının fiyatı saatte bir otomatik güncellenir; hisse ve fonda fiyatı sen girersin.</p>
         )}
       </section>
-      <HoldingForm key={editingHolding?.id ?? "new-holding"} budgetId={budget.id} editing={editingHolding} rates={rates} />
+      {editingHolding || yeni === "varlik" ? <HoldingForm key={editingHolding?.id ?? "new-holding"} budgetId={budget.id} editing={editingHolding} rates={rates} /> : null}
 
       <section className={card}>
-        <h2 className="text-sm font-semibold">Birikim hedefleri</h2>
+        <DefHead title="Birikim hedefleri" addLabel="Hedef" addHref="?yeni=hedef#hedef" />
         {goals.length ? (
           <ul className="flex flex-col gap-4 py-2">
             {goals.map((g) => {
@@ -164,7 +163,7 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/wealth">["se
           <p className="text-sm text-muted">Tatil, araba, acil durum fonu gibi bir hedef koy; bir hesaba bağlarsan ilerleme o hesabın bakiyesinden izlenir ve her ay ne kadar ayırman gerektiği hesaplanır.</p>
         )}
       </section>
-      <GoalForm key={editingGoal?.id ?? "new-goal"} budgetId={budget.id} accounts={goalAccounts} editing={editingGoal} />
+      {editingGoal || yeni === "hedef" ? <GoalForm key={editingGoal?.id ?? "new-goal"} budgetId={budget.id} accounts={goalAccounts} editing={editingGoal} /> : null}
     </>
   );
 }

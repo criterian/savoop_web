@@ -1,10 +1,10 @@
-import { accountKindLabel, fetchAccounts, fetchCashFlow, fetchLiquidity, fetchTransferTargets } from "@savoop/core";
+import { accountKindLabel, fetchAccounts, fetchCashFlow, fetchLiquidity } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
 import { CashFlowTable } from "@/components/cash-flow";
+import { DefHead, MovementHint } from "@/components/def-head";
 import { PageShell } from "@/components/page-shell";
-import { TransferPanel } from "@/components/transfer-panel";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
 
@@ -22,21 +22,18 @@ export default function AccountsPage({ searchParams }: PageProps<"/accounts">) {
 }
 
 async function Accounts({ searchParams }: { searchParams: PageProps<"/accounts">["searchParams"] }) {
-  const { edit } = await searchParams;
+  const { edit, yeni } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
-  const [rows, flow, liq, targets] = await Promise.all([
+  const [rows, flow, liq] = await Promise.all([
     fetchAccounts(supabase, budget.id, today), fetchCashFlow(supabase, budget.id, today, DAYS), fetchLiquidity(supabase, budget.id, today),
-    fetchTransferTargets(supabase, budget.id, today),
   ]);
   const editing = rows.find((a) => a.id === edit) ?? null;
   return (
     <>
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold">Hesaplar</h2>
-          {rows.length ? <span className={`text-sm font-semibold tabular-nums ${liq.balance < 0 ? "text-accent-text" : ""}`}>{money(liq.balance)}</span> : null}
-        </div>
+        <DefHead title="Hesaplar" addLabel="Hesap" addHref="?yeni=1#duzenle"
+          meta={rows.length ? <span className={liq.balance < 0 ? "text-accent-text" : ""}>Toplam {money(liq.balance)}</span> : null} />
         {rows.length ? (
           <ul className="flex flex-col divide-y divide-line">
             {rows.map((a) => (
@@ -66,8 +63,8 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/accounts">
           <p className="text-sm text-muted">Vadesiz hesabını ve cüzdanındaki nakdi ekle; kart ödemesi, kira ve maaş bu hesaplardan düşer, eksiye düşeceğin gün önceden görünür.</p>
         )}
       </section>
-      <AccountForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} />
-      {rows.length ? <TransferPanel targets={targets} today={today} /> : null}
+      {editing || yeni ? <AccountForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} /> : null}
+      {rows.length ? <MovementHint>Hesaplar arası transfer, harcama ve gelir sağ alttaki + düğmesinden eklenir.</MovementHint> : null}
       <CashFlowTable rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={DAYS} />
     </>
   );

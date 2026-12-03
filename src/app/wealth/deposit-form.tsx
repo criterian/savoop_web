@@ -82,7 +82,7 @@ export function DepositForm({ budgetId, today, accounts, editing }: { budgetId: 
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="flex items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>
-        {editing ? <Link href="/wealth" className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
+        <Link href="/wealth" scroll={false} className="text-sm font-semibold text-primary">Vazgeç</Link>
       </div>
     </form>
   );

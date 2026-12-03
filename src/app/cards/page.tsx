@@ -2,6 +2,7 @@ import { dayOfMonth, fetchAccounts, fetchCards, fetchStatements, shiftNote, stat
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { DefHead, MovementHint } from "@/components/def-head";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
@@ -23,7 +24,7 @@ export default function CardsPage({ searchParams }: PageProps<"/cards">) {
 const cardBg = ["bg-teal", "bg-deep-teal", "bg-ember-deep"];
 
 async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["searchParams"] }) {
-  const { edit } = await searchParams;
+  const { edit, yeni } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const [cards, statements, accounts] = await Promise.all([
@@ -32,6 +33,11 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["sear
   const editing = cards.find((c) => c.id === edit) ?? null;
   return (
     <>
+      <section className="rounded-2xl border border-line bg-surface p-5">
+        <DefHead title="Kredi kartları" addLabel="Kart" addHref="?yeni=1#duzenle"
+          meta={cards.length ? `${cards.length} kart` : "Kartını eklediğinde son ödeme ve kesim tarihleri otomatik hesaplanır."} />
+      </section>
+      {editing || yeni ? <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} /> : null}
       {cards.length ? (
         <ul className="grid gap-4 sm:grid-cols-2">
           {cards.map((c, i) => (
@@ -53,11 +59,13 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["sear
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">
-          Henüz kart yok. Kartını eklediğinde son ödeme ve kesim tarihleri otomatik hesaplanır.
-        </p>
-      )}
+      ) : null}
+      {cards.length ? (
+        <div className="mt-2 flex flex-col gap-1">
+          <span className="text-xs font-semibold uppercase tracking-wider text-muted">Kart hareketleri</span>
+          <MovementHint>Kartla harcama, taksitli alışveriş ve kart borcu ödemesi sağ alttaki + düğmesinden eklenir.</MovementHint>
+        </div>
+      ) : null}
       {statements.length ? (
         <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
           <h2 className="text-sm font-semibold">Ekstreler</h2>
@@ -90,7 +98,6 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/cards">["sear
           </ul>
         </section>
       ) : null}
-      <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} />
     </>
   );
 }

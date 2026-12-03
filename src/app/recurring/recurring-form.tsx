@@ -170,7 +170,7 @@ export function RecurringForm({
       ) : null}
       <div className="flex items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>
-        {editing ? <Link href={basePath} className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
+        <Link href={basePath} scroll={false} className="text-sm font-semibold text-primary">Vazgeç</Link>
       </div>
     </form>
   );

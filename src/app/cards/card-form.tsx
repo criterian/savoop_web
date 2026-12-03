@@ -66,7 +66,7 @@ export function CardForm({ budgetId, editing }: { budgetId: string; editing?: Ca
       {editing ? <Notice>Son ödeme ya da kesim günü değişirse harcamalar, taksitler ve karttaki faturalar ekstrelere yeniden dağıtılır.</Notice> : null}
       <div className="flex items-center gap-3">
         <Button type="submit" busy={busy}>{editing ? "Kaydet" : "Kartı kaydet"}</Button>
-        {editing ? <Link href="/cards" className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
+        <Link href="/cards" scroll={false} className="text-sm font-semibold text-primary">Vazgeç</Link>
       </div>
     </form>
   );

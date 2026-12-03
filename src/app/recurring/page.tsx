@@ -1,27 +1,48 @@
-import { dayOfMonth, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, intervalLabel, monthlyEquivalent, occurrencePhaseLabel, recurringTypeLabel } from "@savoop/core";
+import {
+  dayOfMonth, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, intervalLabel, monthlyEquivalent, occurrencePhaseLabel,
+  type RecurringRow,
+} from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { DefHead } from "@/components/def-head";
 import { DeleteButton } from "@/components/delete-button";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
 import { money, shortDate, todayISO } from "@/lib/format";
 
 import { OccurrenceActions } from "./occurrence-actions";
-import { RecurringForm } from "./recurring-form";
+import { RecurringForm, type RecurringType } from "./recurring-form";
 
-export const metadata: Metadata = { title: "Gelir ve ödemeler · Savoop" };
+export const metadata: Metadata = { title: "Düzenli gelir ve giderler · Savoop" };
 
 export default function RecurringPage({ searchParams }: PageProps<"/recurring">) {
   return (
-    <PageShell active="/recurring" title="Gelir ve düzenli ödemeler" eyebrow="Her ay ya da birkaç ayda bir tekrar eden kalemler">
+    <PageShell active="/recurring" title="Düzenli gelir ve giderler" eyebrow="Tanım · her ay ya da birkaç ayda bir tekrar edenler">
       <Recurring searchParams={searchParams} />
     </PageShell>
   );
 }
 
+type Slot = "gelir" | "sabit" | "abonelik" | "fatura";
+const slotType: Record<Slot, RecurringType> = { gelir: "income", sabit: "fixed_expense", abonelik: "subscription", fatura: "variable_expense" };
+
+/** "her ayın 15'i · Bonus · karttan 3'ü çekilir · 4 ay kaldı · sıradaki 3 Oca" */
+function detail(r: RecurringRow) {
+  const day = dayOfMonth(r.day_of_month);
+  const when = r.interval_months > 1 ? intervalLabel[r.interval_months].toLowerCase() : r.kind === "variable_expense" ? `son ödeme ${day}` : `her ayın ${day}`;
+  const parts = [when, r.account_name ?? "Banka / nakit"];
+  if (r.on_card && r.charge_day) parts.push(`karttan ${dayOfMonth(r.charge_day)} çekilir`);
+  if (r.months_count) parts.push(`${r.remaining} ${r.interval_months > 1 ? "kez" : "ay"} kaldı`);
+  if (r.interval_months > 1 && r.kind !== "income") parts.push(`aylık karşılığı ${money(monthlyEquivalent(r.amount, r.interval_months))}`);
+  if (r.next_due) parts.push(`sıradaki ${shortDate(r.next_due)}`);
+  return parts.join(" · ");
+}
+
+const monthly = (list: RecurringRow[]) => list.reduce((s, r) => s + monthlyEquivalent(r.next_amount ?? r.amount, r.interval_months), 0);
+
 async function Recurring({ searchParams }: { searchParams: PageProps<"/recurring">["searchParams"] }) {
-  const { edit } = await searchParams;
+  const { edit, yeni } = await searchParams;
   const { supabase, budget } = await requireBudget();
   const today = todayISO();
   const [rows, cards, occurrences, accounts] = await Promise.all([
@@ -29,11 +50,57 @@ async function Recurring({ searchParams }: { searchParams: PageProps<"/recurring
     fetchAccounts(supabase, budget.id, today),
   ]);
   const editing = rows.find((r) => r.id === edit) ?? null;
+  const slot = typeof yeni === "string" && yeni in slotType ? (yeni as Slot) : null;
+  const groups: { slot: Slot; title: string; add: string; list: RecurringRow[]; empty: string; sign?: string }[] = [
+    { slot: "gelir", title: "Düzenli gelirler", add: "Gelir", list: rows.filter((r) => r.kind === "income"), sign: "+",
+      empty: "Maaş, kira geliri, burs gibi düzenli gelirlerini ekle; dönem sonu tahmini bunlara göre hesaplanır." },
+    { slot: "sabit", title: "Sabit giderler", add: "Sabit gider", list: rows.filter((r) => r.kind === "fixed_expense" && !r.is_subscription),
+      empty: "Kira, aidat, okul taksiti gibi her ay aynı tutarı; kasko, MTV, emlak vergisi gibi yılda bir ya da birkaç kez ödediklerini ekle." },
+    { slot: "abonelik", title: "Abonelikler", add: "Abonelik", list: rows.filter((r) => r.is_subscription),
+      empty: "Netflix, Spotify, iCloud gibi her ay aynı ücreti ödediğin abonelikleri ekle; hangi karttan çekildiğini seç, ekstreye kendiliğinden girsin." },
+    { slot: "fatura", title: "Faturalar", add: "Fatura", list: rows.filter((r) => r.kind === "variable_expense"), sign: "~",
+      empty: "Elektrik, su, doğalgaz, internet gibi tutarı her ay değişen faturaları ekle. Gerçek tutarları girdikçe tahmin son 3 ayın ortalamasına döner." },
+  ];
+  const form = editing || slot ? (
+    <RecurringForm key={editing?.id ?? `new-${slot}`} budgetId={budget.id} editing={editing} cards={cards} accounts={accounts}
+      initialType={slot ? slotType[slot] : undefined} />
+  ) : null;
+  const formSlot = editing ? null : slot;
+
   return (
     <>
+      {groups.map((g) => (
+        <div key={g.slot} className="contents">
+          <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
+            <DefHead title={g.title} addLabel={g.add} addHref={`?yeni=${g.slot}#duzenle`}
+              meta={g.list.length ? `aylık ${g.sign === "~" ? "~" : ""}${money(monthly(g.list))}` : null} />
+            {g.list.length ? (
+              <ul className="flex flex-col divide-y divide-line">
+                {g.list.map((r) => (
+                  <li key={r.id} className="flex items-center gap-3 py-3">
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-sm font-semibold">{r.name}</span>
+                      <span className="text-xs text-muted">{detail(r)}</span>
+                    </span>
+                    <span className={`text-sm font-semibold tabular-nums ${r.kind === "income" ? "text-primary" : ""}`}>
+                      {g.sign ?? ""}{money(r.next_amount ?? r.amount)}
+                    </span>
+                    <Link href={`?edit=${r.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">Düzenle</Link>
+                    <DeleteButton kind="recurring" id={r.id} name={r.name} tone="muted" />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-sm text-muted">{g.empty}</p>
+            )}
+          </section>
+          {/* Form, açıldığı bölümün hemen altında */}
+          {formSlot === g.slot || (editing && g.list.some((r) => r.id === editing.id)) ? form : null}
+        </div>
+      ))}
       {occurrences.length ? (
         <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
-          <h2 className="text-sm font-semibold">Faturalar ve ödemeler · son 45 gün, önümüzdeki 35 gün</h2>
+          <h2 className="text-sm font-semibold">Tekrarlar · son 45 gün, önümüzdeki 35 gün</h2>
           <p className="text-xs text-muted">Gelen faturanın tutarını yaz ve kaydet; değişken faturalarda sonraki ayların tahmini buna göre güncellenir.</p>
           <ul className="flex flex-col divide-y divide-line">
             {occurrences.map((o) => (
@@ -56,36 +123,6 @@ async function Recurring({ searchParams }: { searchParams: PageProps<"/recurring
           </ul>
         </section>
       ) : null}
-      <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
-        {rows.length ? (
-          <ul className="flex flex-col divide-y divide-line">
-            {rows.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 py-3">
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-sm font-semibold">{r.name}</span>
-                  <span className="text-xs text-muted">
-                    {recurringTypeLabel(r)} · {r.interval_months > 1 ? `${intervalLabel[r.interval_months].toLowerCase()}` : `her ayın ${dayOfMonth(r.day_of_month)}`}
-                    {r.account_name ? ` · ${r.account_name}` : ""}
-                    {r.on_card && r.charge_day ? ` · karttan ${dayOfMonth(r.charge_day)} çekilir` : ""}
-                    {r.months_count ? ` · ${r.remaining} ${r.interval_months > 1 ? "kez" : "ay"} kaldı` : ""}
-                    {r.interval_months > 1 && r.kind !== "income" ? ` · aylık karşılığı ${money(monthlyEquivalent(r.amount, r.interval_months))}` : ""}
-                    {r.next_due ? ` · sıradaki ${shortDate(r.next_due)}` : ""}
-                  </span>
-                </span>
-                <span className={`text-sm font-semibold tabular-nums ${r.kind === "income" ? "text-primary" : ""}`}>
-                  {r.kind === "income" ? "+" : r.kind === "variable_expense" ? "~" : ""}
-                  {money(r.next_amount ?? r.amount)}
-                </span>
-                <Link href={`?edit=${r.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">Düzenle</Link>
-                <DeleteButton kind="recurring" id={r.id} name={r.name} tone="muted" />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted">Maaş, kira, aidat, telefon ya da elektrik gibi her ay tekrar eden kalemleri; kasko, MTV, emlak vergisi gibi yılda bir ya da birkaç kez ödenenleri ekle.</p>
-        )}
-      </section>
-      <RecurringForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} cards={cards} accounts={accounts} />
     </>
   );
 }

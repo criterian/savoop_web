@@ -96,8 +96,14 @@ async function Overview() {
           <h2 className="text-sm font-semibold">Başlamak için ekle</h2>
           <p className="text-sm text-muted">Maaşını, kartlarını ve kira, fatura gibi düzenli ödemelerini girince dönem sonu tahmini hesaplanır.</p>
           <div className="flex flex-wrap gap-2">
-            <a href="/recurring" className="flex min-h-10 items-center rounded-full bg-primary-soft px-4 text-sm font-semibold text-primary-strong">+ Gelir ve ödemeler</a>
-            <a href="/cards" className="flex min-h-10 items-center rounded-full bg-primary-soft px-4 text-sm font-semibold text-primary-strong">+ Kart</a>
+            {[
+              { label: "Düzenli gelir", href: "/recurring?yeni=gelir#duzenle" },
+              { label: "Kart", href: "/cards?yeni=1#duzenle" },
+              { label: "Sabit gider", href: "/recurring?yeni=sabit#duzenle" },
+              { label: "Fatura", href: "/recurring?yeni=fatura#duzenle" },
+            ].map((d) => (
+              <a key={d.href} href={d.href} className="flex min-h-10 items-center rounded-full bg-primary-soft px-4 text-sm font-semibold text-primary-strong">+ {d.label}</a>
+            ))}
           </div>
         </section>
       ) : null}

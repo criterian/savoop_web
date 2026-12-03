@@ -89,7 +89,7 @@ export function HoldingForm({ budgetId, editing, rates }: { budgetId: string; ed
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" busy={busy}>Kaydet</Button>
-        {editing ? <Link href="/wealth" className="text-sm font-semibold text-primary">Vazgeç</Link> : null}
+        <Link href="/wealth" scroll={false} className="text-sm font-semibold text-primary">Vazgeç</Link>
         {editing ? (
           <button type="button" disabled={busy} className="ml-auto text-sm font-semibold text-accent-text hover:underline"
             onClick={() => window.confirm(`${editing.name} silinsin mi?`) && run(() => deleteHolding(createClient(), editing.id), "")}>
