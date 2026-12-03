@@ -1,19 +1,22 @@
 "use client";
 
-import { authErrorMessage } from "@savoop/core";
+import { authErrorMessage, type AuthProviders } from "@savoop/core";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { Button, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 
-export function LoginForm() {
+import { OAuthButtons } from "./oauth-buttons";
+
+export function LoginForm({ providers }: { providers: AuthProviders }) {
   const router = useRouter();
   const params = useSearchParams();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(
-    params.get("onay") === "hata" ? "Onay bağlantısı geçersiz ya da süresi dolmuş. Giriş yapmayı dene." : null,
+    params.get("onay") === "hata" ? "Onay bağlantısı geçersiz ya da süresi dolmuş. Giriş yapmayı dene."
+      : params.get("giris") ? authErrorMessage(params.get("giris")!) : null,
   );
   const [info, setInfo] = useState<string | null>(null);
   const signin = mode === "signin";
@@ -61,6 +64,7 @@ export function LoginForm() {
       <h1 className="font-display text-2xl font-semibold">{signin ? "Giriş yap" : "Hesap oluştur"}</h1>
       {info && <Notice>{info}</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
+      <OAuthButtons providers={providers} onError={setError} />
       <Field label="E-posta" name="email" type="email" autoComplete="email" required placeholder="ornek@eposta.com" />
       <Field
         label="Şifre"

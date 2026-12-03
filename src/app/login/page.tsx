@@ -1,4 +1,6 @@
+import { fetchAuthProviders } from "@savoop/core";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { Logo } from "@/components/logo";
@@ -7,7 +9,10 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Giriş · Savoop" };
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  // Sağlayıcılar sunucuda açılıp kapanabilir: her istekte okunur
+  await connection();
+  const providers = await fetchAuthProviders(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
   return (
     <main className="grid min-h-screen place-items-center px-4 py-10">
       <div className="flex w-full max-w-md flex-col gap-6">
@@ -20,7 +25,7 @@ export default function LoginPage() {
           </p>
         </div>
         <Suspense>
-          <LoginForm />
+          <LoginForm providers={providers} />
         </Suspense>
       </div>
     </main>
