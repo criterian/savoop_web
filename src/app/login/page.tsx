@@ -9,10 +9,7 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Giriş · Savoop" };
 
-export default async function LoginPage() {
-  // Sağlayıcılar sunucuda açılıp kapanabilir: her istekte okunur
-  await connection();
-  const providers = await fetchAuthProviders(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+export default function LoginPage() {
   return (
     <main className="grid min-h-screen place-items-center px-4 py-10">
       <div className="flex w-full max-w-md flex-col gap-6">
@@ -24,10 +21,17 @@ export default async function LoginPage() {
             Kart, taksit ve faturalarını tek yerde gör; dönem sonunda ne kalacağını önceden bil.
           </p>
         </div>
-        <Suspense>
-          <LoginForm providers={providers} />
+        <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl border border-line bg-surface" aria-label="Yükleniyor" />}>
+          <LoginWithProviders />
         </Suspense>
       </div>
     </main>
   );
+}
+
+/** Google / Apple sunucuda açılıp kapanabilir: her istekte okunur */
+async function LoginWithProviders() {
+  await connection();
+  const providers = await fetchAuthProviders(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  return <LoginForm providers={providers} />;
 }
