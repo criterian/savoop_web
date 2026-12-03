@@ -31,7 +31,7 @@ uygulamasının adresidir.
 2. **Identifiers › Services IDs › +** → ör. `app.savoop.web` (web ve Android için).
    *Sign in with Apple › Configure*: Primary App ID `app.savoop`; Domains: `<SUPABASE_URL>` alan adı (https:// olmadan);
    Return URLs: `<SUPABASE_URL>/auth/v1/callback`.
-   > Apple, kendi sahibi olunmayan alan adlarını (ör. sslip.io) reddedebilir. Reddederse Supabase'e kendi alan adını
+   > Apple, kendi sahibi olunmayan alan adlarını (ör. IP tabanlı geçici alan adları) reddedebilir. Reddederse Supabase'e kendi alan adını
    > bağla (ör. `api.savoop.app`) ve adresleri ona göre güncelle.
 3. **Keys › +** → *Sign in with Apple* yetkili yeni anahtar (Primary App ID `app.savoop`). `.p8` dosyası yalnızca bir
    kez indirilir; **Key ID**'yi not et. (Push bildirimi için olan anahtarda bu yetki yoksa ayrı anahtar gerekir.)
