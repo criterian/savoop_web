@@ -20,7 +20,8 @@ const groups: { title: string | null; items: { label: string; href: string }[] }
   { title: "Tanımlar", items: [
     { label: "Hesaplar", href: "/accounts" },
     { label: "Kartlar", href: "/cards" },
-    { label: "Düzenli gelir ve giderler", href: "/recurring" },
+    { label: "Gelir tanımları", href: "/income" },
+    { label: "Gider tanımları", href: "/recurring" },
     { label: "Krediler", href: "/loans" },
     { label: "Birikim ve varlıklar", href: "/wealth" },
   ] },

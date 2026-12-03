@@ -97,7 +97,7 @@ async function Overview() {
           <p className="text-sm text-muted">Maaşını, kartlarını ve kira, fatura gibi düzenli ödemelerini girince dönem sonu tahmini hesaplanır.</p>
           <div className="flex flex-wrap gap-2">
             {[
-              { label: "Düzenli gelir", href: "/recurring?yeni=gelir#duzenle" },
+              { label: "Düzenli gelir", href: "/income?yeni=gelir#duzenle" },
               { label: "Kart", href: "/cards?yeni=1#duzenle" },
               { label: "Sabit gider", href: "/recurring?yeni=sabit#duzenle" },
               { label: "Fatura", href: "/recurring?yeni=fatura#duzenle" },
