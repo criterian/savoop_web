@@ -474,3 +474,76 @@ export function toggleCode(codes: string[], code: string): string[] {
   if (codes.includes(code)) return codes.filter((c) => c !== code);
   return codes.length >= 12 ? codes : [...codes, code];
 }
+
+// ---------------------------------------------------------------- Pro: kur ve altın alarmları
+
+export type AlertDirection = 'above' | 'below';
+export const alertDirectionLabel: Record<AlertDirection, string> = { above: 'Üstüne çıkınca', below: 'Altına inince' };
+
+export interface RateAlert {
+  id: string;
+  code: string;
+  direction: AlertDirection;
+  target: number;
+  /** kurulduğu andaki fiyat */
+  created_price: number | null;
+  /** null: bekliyor */
+  triggered_at: string | null;
+  triggered_price: number | null;
+  created_at: string;
+}
+
+export const RATE_ALERT_MAX = 20;
+export const rateAlertMessage: Record<string, string> = {
+  pro_required: 'Kur ve altın alarmları Pro üyelikte.',
+  rate_alert_limit: `En çok ${RATE_ALERT_MAX} alarm kurabilirsin; önce birini sil.`,
+  rate_alert_already_above: 'Fiyat şu an zaten bu değerin üstünde; daha yüksek bir hedef gir ya da “Altına inince”yi seç.',
+  rate_alert_already_below: 'Fiyat şu an zaten bu değerin altında; daha düşük bir hedef gir ya da “Üstüne çıkınca”yı seç.',
+};
+const rateAlertError = (m: string) => new Error(rateAlertMessage[m] ?? m);
+
+/** Bekleyenler önce, sonra en yeni */
+export async function fetchRateAlerts(db: Db): Promise<RateAlert[]> {
+  const { data, error } = await db.from('rate_alerts').select('*').order('created_at', { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data as RateAlert[])
+    .map((a) => ({
+      ...a, target: num(a.target), created_price: a.created_price == null ? null : num(a.created_price),
+      triggered_price: a.triggered_price == null ? null : num(a.triggered_price),
+    }))
+    .sort((a, b) => Number(!!a.triggered_at) - Number(!!b.triggered_at));
+}
+
+/** Hedef fiyatı doğrular; boş ya da geçersizse hata metni */
+export function validateAlertTarget(raw: string): { ok: true; value: number } | { ok: false; error: string } {
+  const v = parseDecimal(raw);
+  if (v == null || v <= 0) return { ok: false, error: 'Geçerli bir fiyat gir (ör. 45,50).' };
+  return { ok: true, value: v };
+}
+
+/** Alarm kurar; id verilirse düzenler ve yeniden kurar */
+export async function saveRateAlert(db: Db, code: string, direction: AlertDirection, target: number, id?: string): Promise<string> {
+  const { data, error } = await db.rpc('save_rate_alert', { p_code: code, p_direction: direction, p_target: target, p_alert: id ?? null });
+  if (error) throw rateAlertError(error.message);
+  return data as string;
+}
+
+export async function deleteRateAlert(db: Db, id: string): Promise<void> {
+  const { error } = await db.from('rate_alerts').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+}
+
+/** "≥ 45,00 ₺" / "≤ 3.100,00 ₺" */
+export const alertTargetText = (a: Pick<RateAlert, 'direction' | 'target'>) => `${a.direction === 'above' ? '≥' : '≤'} ${rateText(a.target)}`;
+
+/** Hedefe kalan yüzde (her zaman pozitif); fiyat yoksa null */
+export function alertDistancePct(price: number | null | undefined, target: number): number | null {
+  if (!price) return null;
+  return Math.round(Math.abs(target / price - 1) * 1000) / 10;
+}
+
+/** Hedef girilince yönü tahmin eder: şu anki fiyattan yüksekse "üstüne", düşükse "altına" */
+export const guessDirection = (price: number, target: number): AlertDirection => (target >= price ? 'above' : 'below');
+
+/** Forma ilk değer: şu anki fiyat, iki ondalıkla */
+export const alertTargetDraft = (price: number) => price.toLocaleString('tr-TR', { minimumFractionDigits: price < 1 ? 4 : 2, maximumFractionDigits: price < 1 ? 4 : 2, useGrouping: false });

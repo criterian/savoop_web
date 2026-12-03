@@ -79,3 +79,17 @@ test('özet kurları: seçim ve gösterim', async () => {
   assert.equal(rateShortName({ code: 'USD', name: 'Amerikan doları', kind: 'fx' }), 'USD');
   assert.equal(rateShortName({ code: 'GRAM', name: 'Gram altın', kind: 'gold' }), 'Gram altın');
 });
+
+test('kur alarmı yardımcıları', async () => {
+  const { alertDistancePct, alertTargetDraft, alertTargetText, guessDirection, validateAlertTarget } = await import('../src/savings.ts');
+  assert.deepEqual(validateAlertTarget('45,50'), { ok: true, value: 45.5 });
+  assert.deepEqual(validateAlertTarget('3.100'), { ok: true, value: 3100 });
+  assert.equal(validateAlertTarget('0').ok, false);
+  assert.equal(validateAlertTarget('abc').ok, false);
+  assert.equal(alertDistancePct(40, 42), 5);
+  assert.equal(alertDistancePct(null, 42), null);
+  assert.equal(guessDirection(40, 42), 'above');
+  assert.equal(guessDirection(40, 38), 'below');
+  assert.equal(alertTargetDraft(4321.5), '4321,50');
+  assert.match(alertTargetText({ direction: 'below', target: 3100 }), /^≤ 3\.100,00 ₺$/);
+});

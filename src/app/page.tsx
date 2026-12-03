@@ -1,4 +1,4 @@
-import { budgetPeriod, fetchCashFlow, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchNetWorth, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
+import { budgetPeriod, fetchCashFlow, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchRateAlerts, fetchNetWorth, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
 import { Suspense } from "react";
 
 import { CashSummary } from "@/components/cash-flow";
@@ -6,6 +6,7 @@ import { NetWorthChart } from "@/components/net-worth-chart";
 import { AppBar } from "@/components/app-bar";
 import { QuickAddFab } from "@/components/quick-add-fab";
 import { RatesCard } from "@/components/rates-card";
+import { getAccount } from "@/lib/account";
 import { Sidebar } from "@/components/sidebar";
 import { requireBudget } from "@/lib/data";
 import { money, shiftNote, shortDate, todayISO } from "@/lib/format";
@@ -29,7 +30,7 @@ async function Overview() {
   // Not: sunucu saat dilimi; kullanıcı saat dilimi profiles.timezone'dan okunacak.
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [projection, upcoming, flow, liq, nw, myRates, allRates] = await Promise.all([
+  const [projection, upcoming, flow, liq, nw, myRates, allRates, alerts, me] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today),
     fetchUpcoming(supabase, budget.id, today, 30),
     fetchCashFlow(supabase, budget.id, today, 45),
@@ -37,6 +38,8 @@ async function Overview() {
     fetchNetWorth(supabase, budget.id, today),
     fetchMyRates(supabase),
     fetchMarketRates(supabase),
+    fetchRateAlerts(supabase).catch(() => []),
+    getAccount(),
   ]);
   const p = projection[0];
   const load = p.fixed + p.variable + p.installments + p.estimated_spending + p.planned_expense;
@@ -86,7 +89,7 @@ async function Overview() {
 
       <NetWorthChart nw={nw} />
 
-      <RatesCard rates={myRates} all={allRates} />
+      <RatesCard rates={myRates} all={allRates} alerts={alerts} isPro={me.isPro} />
 
       {load === 0 && income === 0 ? (
         <section className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">

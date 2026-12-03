@@ -261,11 +261,11 @@ select update_budget_settings(b.id, 'Yeni Ev', 1) from budgets b where b.name = 
 select 'update_budget_settings: ad ve devir günü' t, count(*) = 1 ok from budgets b where b.name = 'Yeni Ev' and b.period_start_day = 1;
 select update_budget_settings(b.id, 'Yeni', 15) from budgets b where b.name = 'Yeni Ev';
 
--- ekstre ödemesi (Bonus: bu döngüde 1. taksit 2000,05 + kart harcaması 300 = 2300,05)
+-- ekstre ödemesi (Bonus: bu döngüde en az 1. taksit 2000,05 + kart harcaması 300; ayın gününe göre karttan çekilen düzenli ödemeler de girebilir)
 select pay_statement(o.id) from budgets b, statement_overview(b.id) o
  where b.name = 'Yeni' and o.card_name = 'Bonus' and o.statement_date = (select min(statement_date) from statement_overview(b.id));
 select 'pay_statement: tamamı ödendi, ödeme toplama girmez' t,
-       o.total = 2300.05 and o.paid = 2300.05 and o.remaining = 0 and o.phase = 'paid' ok
+       o.total >= 2300.05 and o.paid = o.total and o.remaining = 0 and o.phase = 'paid' ok
   from budgets b, statement_overview(b.id) o
  where b.name = 'Yeni' and o.statement_date = (select min(statement_date) from statement_overview(b.id));
 select 'pay_statement: ödenen ekstre yaklaşanlarda yok' t,
@@ -992,3 +992,42 @@ set role authenticated;
 delete from saved_filters where name = 'Market';
 select 'kayıtlı filtre: sahibi silebilir' t, not exists (select 1 from saved_filters where name = 'Market') ok;
 reset role;
+-- kur alarmları (Pro)
+insert into market_rates (code, name, kind, unit, price, source, rate_date) values ('TSTX', 'Test kuru', 'fx', 'TSTX', 9, 'test', current_date);
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select save_rate_alert('TSTX', 'above', 10);
+select save_rate_alert('TSTX', 'below', 8.5);
+select 'kur alarmı: sağlanmış koşulla kurulmaz' t,
+       error_of($$select save_rate_alert('TSTX', 'above', 8)$$) = 'rate_alert_already_above'
+   and error_of($$select save_rate_alert('TSTX', 'below', 9.5)$$) = 'rate_alert_already_below'
+   and (select count(*) from rate_alerts where code = 'TSTX') = 2 ok;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select 'kur alarmı: başkası göremez' t, not exists (select 1 from rate_alerts where code = 'TSTX') ok;
+reset role;
+update market_rates set price = 10.25 where code = 'TSTX';
+select check_rate_alerts();
+select 'kur alarmı: eşik geçince yalnızca o alarm tetiklenir, ikinci kontrolde tekrar tetiklenmez' t,
+       check_rate_alerts() = 0
+   and (select triggered_price from rate_alerts where code = 'TSTX' and direction = 'above') = 10.25
+   and (select triggered_at from rate_alerts where code = 'TSTX' and direction = 'below') is null
+   and not exists (select 1 from rate_alerts a join market_rates m on m.code = a.code
+                    where a.code = 'TSTX' and a.triggered_at is null
+                      and ((a.direction = 'above' and m.price >= a.target) or (a.direction = 'below' and m.price <= a.target))) ok;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select save_rate_alert('TSTX', 'above', 11, (select id from rate_alerts where code = 'TSTX' and direction = 'above'));
+select 'kur alarmı: düzenleyince yeniden kurulur' t,
+       (select triggered_at is null and target = 11 and created_price = 10.25 from rate_alerts where code = 'TSTX' and direction = 'above') ok;
+reset role;
+update subscriptions set status = 'canceled' where user_id = '00000000-0000-0000-0000-000000000001';
+update market_rates set price = 12 where code = 'TSTX';
+select check_rate_alerts();
+select 'kur alarmı: Pro bitince tetiklenmez' t,
+       true
+   and (select triggered_at is null from rate_alerts where code = 'TSTX' and direction = 'above') ok;
+set role authenticated;
+select 'kur alarmı: Pro olmayan kuramaz' t, error_of($$select save_rate_alert('TSTX', 'above', 20)$$) = 'pro_required' ok;
+reset role;
+update subscriptions set status = 'active' where user_id = '00000000-0000-0000-0000-000000000001';
+select 'kur alarmı: fiyat yazımı' t, tr_price(45.123) = '45,12 ₺' and tr_price(1234.5) = '1.234,50 ₺' and tr_price(0.0532) = '0,0532 ₺' ok;
