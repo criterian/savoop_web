@@ -44,34 +44,26 @@ uygulamasının adresidir.
 
    Süresi dolmadan aynı komutla yeniden üretip sunucudaki `APPLE_SECRET` değerini değiştir.
 
-## 3. Sunucu (Coolify › savoop › Supabase › auth servisi)
+## 3. Sunucu (Coolify › savoop › Supabase › Environment Variables)
 
-Değerler Coolify ortam değişkenlerine girilir. Coolify'ın Supabase şablonunda auth servisinin ortamı
-`ANAHTAR: 'değer'` biçimindedir; `- 'ANAHTAR=değer'` liste satırları karıştırılırsa YAML bozulur ve kayıt tutmaz.
-`supabase-auth` › `environment:` altına (ör. `GOTRUE_SMS_AUTOCONFIRM` satırından sonra), aynı girintiyle:
+Compose'a dokunmak gerekmez: Coolify bu listedeki her değişkeni `.env` dosyasına yazar ve her servis onu okur
+(`env_file`). Değişkenler doğrudan Supabase Auth (GoTrue) adlarıyla eklenir:
 
-```yaml
-      GOTRUE_EXTERNAL_GOOGLE_ENABLED: 'true'
-      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: '${GOOGLE_CLIENT_ID}'
-      GOTRUE_EXTERNAL_GOOGLE_SECRET: '${GOOGLE_SECRET}'
-      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: '<SUPABASE_URL>/auth/v1/callback'
-      GOTRUE_EXTERNAL_APPLE_ENABLED: 'true'
-      # Services ID (web/Android) + bundle kimliği (iOS) + Expo Go (geliştirmede iOS yerel giriş)
-      GOTRUE_EXTERNAL_APPLE_CLIENT_ID: 'app.savoop.web,app.savoop,host.exp.Exponent'
-      GOTRUE_EXTERNAL_APPLE_SECRET: '${APPLE_SECRET}'
-      GOTRUE_EXTERNAL_APPLE_REDIRECT_URI: '<SUPABASE_URL>/auth/v1/callback'
-```
+| Değişken | Değer |
+|---|---|
+| `GOTRUE_EXTERNAL_GOOGLE_ENABLED` | `true` |
+| `GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID` | Google Client ID |
+| `GOTRUE_EXTERNAL_GOOGLE_SECRET` | Google Client secret |
+| `GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI` | `<SUPABASE_URL>/auth/v1/callback` |
+| `GOTRUE_EXTERNAL_APPLE_ENABLED` | `true` |
+| `GOTRUE_EXTERNAL_APPLE_CLIENT_ID` | `app.savoop.web,app.savoop,host.exp.Exponent` (Services ID, iOS bundle, Expo Go) |
+| `GOTRUE_EXTERNAL_APPLE_SECRET` | `scripts/apple-client-secret.mjs` çıktısı (6 ayda bir yenilenir) |
+| `GOTRUE_EXTERNAL_APPLE_REDIRECT_URI` | `<SUPABASE_URL>/auth/v1/callback` |
+| `API_EXTERNAL_URL` | `<SUPABASE_URL>/auth/v1` (e-posta onay bağlantıları buna göre kurulur) |
+| `ADDITIONAL_REDIRECT_URLS` | `<WEB_URL>/auth/callback,http://localhost:3000/auth/callback,savoop://**,exp://**` (virgülle, **boşluksuz**) |
 
-`API_EXTERNAL_URL` ortam değişkeni `<SUPABASE_URL>/auth/v1` olmalı (e-posta onay bağlantıları buna göre kurulur).
-
-Dönüş adresleri izin listesine (`ADDITIONAL_REDIRECT_URLS`, virgülle, **boşluksuz**):
-
-```
-<WEB_URL>/auth/callback,http://localhost:3000/auth/callback,savoop://**,exp://**
-```
-
-Kaydedip yeniden başlat; ardından sunucudaki compose dosyasında `GOOGLE` satırlarının göründüğünü kontrol et. `<SUPABASE_URL>/auth/v1/settings` yanıtında `"google": true`,
-`"apple": true` görününce düğmeler web'de ve uygulamada kendiliğinden çıkar.
+Kaydedip yeniden başlat. `<SUPABASE_URL>/auth/v1/settings` yanıtında `"google": true`, `"apple": true`
+görününce düğmeler web'de ve uygulamada kendiliğinden çıkar.
 
 ## Mağaza notları
 
