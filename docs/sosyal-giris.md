@@ -70,7 +70,7 @@ Dönüş adresleri izin listesine (`ADDITIONAL_REDIRECT_URLS`, virgülle, **boş
 <WEB_URL>/auth/callback,http://localhost:3000/auth/callback,savoop://**,exp://**
 ```
 
-Kaydedip **Deploy** et (yalnızca Restart, compose değişikliğini uygulamaz). `<SUPABASE_URL>/auth/v1/settings` yanıtında `"google": true`,
+Kaydedip yeniden başlat; ardından sunucudaki compose dosyasında `GOOGLE` satırlarının göründüğünü kontrol et. `<SUPABASE_URL>/auth/v1/settings` yanıtında `"google": true`,
 `"apple": true` görününce düğmeler web'de ve uygulamada kendiliğinden çıkar.
 
 ## Mağaza notları
