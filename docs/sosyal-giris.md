@@ -46,27 +46,31 @@ uygulamasının adresidir.
 
 ## 3. Sunucu (Coolify › savoop › Supabase › auth servisi)
 
-Değerler Coolify ortam değişkenlerine girilir; compose dosyasındaki auth servisine şu satırlar eklenir:
+Değerler Coolify ortam değişkenlerine girilir. Coolify'ın Supabase şablonunda auth servisinin ortamı
+`ANAHTAR: 'değer'` biçimindedir; `- 'ANAHTAR=değer'` liste satırları karıştırılırsa YAML bozulur ve kayıt tutmaz.
+`supabase-auth` › `environment:` altına (ör. `GOTRUE_SMS_AUTOCONFIRM` satırından sonra), aynı girintiyle:
 
 ```yaml
-- 'GOTRUE_EXTERNAL_GOOGLE_ENABLED=true'
-- 'GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}'
-- 'GOTRUE_EXTERNAL_GOOGLE_SECRET=${GOOGLE_SECRET}'
-- 'GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI=<SUPABASE_URL>/auth/v1/callback'
-- 'GOTRUE_EXTERNAL_APPLE_ENABLED=true'
-# Services ID (web/Android) + bundle kimliği (iOS) + Expo Go (geliştirmede iOS yerel giriş)
-- 'GOTRUE_EXTERNAL_APPLE_CLIENT_ID=app.savoop.web,app.savoop,host.exp.Exponent'
-- 'GOTRUE_EXTERNAL_APPLE_SECRET=${APPLE_SECRET}'
-- 'GOTRUE_EXTERNAL_APPLE_REDIRECT_URI=<SUPABASE_URL>/auth/v1/callback'
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: 'true'
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: '${GOOGLE_CLIENT_ID}'
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: '${GOOGLE_SECRET}'
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: '<SUPABASE_URL>/auth/v1/callback'
+      GOTRUE_EXTERNAL_APPLE_ENABLED: 'true'
+      # Services ID (web/Android) + bundle kimliği (iOS) + Expo Go (geliştirmede iOS yerel giriş)
+      GOTRUE_EXTERNAL_APPLE_CLIENT_ID: 'app.savoop.web,app.savoop,host.exp.Exponent'
+      GOTRUE_EXTERNAL_APPLE_SECRET: '${APPLE_SECRET}'
+      GOTRUE_EXTERNAL_APPLE_REDIRECT_URI: '<SUPABASE_URL>/auth/v1/callback'
 ```
 
-Dönüş adresleri izin listesine (`ADDITIONAL_REDIRECT_URLS` / `GOTRUE_URI_ALLOW_LIST`, virgülle):
+`API_EXTERNAL_URL` ortam değişkeni `<SUPABASE_URL>/auth/v1` olmalı (e-posta onay bağlantıları buna göre kurulur).
+
+Dönüş adresleri izin listesine (`ADDITIONAL_REDIRECT_URLS`, virgülle, **boşluksuz**):
 
 ```
 <WEB_URL>/auth/callback,http://localhost:3000/auth/callback,savoop://**,exp://**
 ```
 
-Kaydedip auth servisini yeniden başlat. `<SUPABASE_URL>/auth/v1/settings` yanıtında `"google": true`,
+Kaydedip **Deploy** et (yalnızca Restart, compose değişikliğini uygulamaz). `<SUPABASE_URL>/auth/v1/settings` yanıtında `"google": true`,
 `"apple": true` görününce düğmeler web'de ve uygulamada kendiliğinden çıkar.
 
 ## Mağaza notları
