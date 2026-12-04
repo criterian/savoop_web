@@ -27,19 +27,19 @@ uygulamasının adresidir.
 
 ## 2. Apple Developer
 
-1. **Identifiers › App IDs › app.savoop** → *Sign in with Apple* işaretle (iOS yerel giriş için).
-2. **Identifiers › Services IDs › +** → ör. `app.savoop.web` (web ve Android için).
-   *Sign in with Apple › Configure*: Primary App ID `app.savoop`; Domains: `<SUPABASE_URL>` alan adı (https:// olmadan);
+1. **Identifiers › App IDs › com.gacara.savoop** → *Sign in with Apple* işaretle (iOS yerel giriş için).
+2. **Identifiers › Services IDs › +** → ör. `com.gacara.savoop.web` (web ve Android için).
+   *Sign in with Apple › Configure*: Primary App ID `com.gacara.savoop`; Domains: `<SUPABASE_URL>` alan adı (https:// olmadan);
    Return URLs: `<SUPABASE_URL>/auth/v1/callback`.
    > Apple, kendi sahibi olunmayan alan adlarını (ör. IP tabanlı geçici alan adları) reddedebilir. Reddederse Supabase'e kendi alan adını
    > bağla (ör. `api.savoop.app`) ve adresleri ona göre güncelle.
-3. **Keys › +** → *Sign in with Apple* yetkili yeni anahtar (Primary App ID `app.savoop`). `.p8` dosyası yalnızca bir
+3. **Keys › +** → *Sign in with Apple* yetkili yeni anahtar (Primary App ID `com.gacara.savoop`). `.p8` dosyası yalnızca bir
    kez indirilir; **Key ID**'yi not et. (Push bildirimi için olan anahtarda bu yetki yoksa ayrı anahtar gerekir.)
 4. **Membership** sayfasından **Team ID**.
 5. Gizli anahtarı üret (6 ay geçerli; `.p8` depoya konmaz):
 
    ```bash
-   node scripts/apple-client-secret.mjs --team <TEAM_ID> --key-id <KEY_ID> --client-id app.savoop.web --p8 ~/Downloads/AuthKey_<KEY_ID>.p8
+   node scripts/apple-client-secret.mjs --team <TEAM_ID> --key-id <KEY_ID> --client-id com.gacara.savoop.web --p8 ~/Downloads/AuthKey_<KEY_ID>.p8
    ```
 
    Süresi dolmadan aynı komutla yeniden üretip sunucudaki `APPLE_SECRET` değerini değiştir.
@@ -56,7 +56,7 @@ Compose'a dokunmak gerekmez: Coolify bu listedeki her değişkeni `.env` dosyas�
 | `GOTRUE_EXTERNAL_GOOGLE_SECRET` | Google Client secret |
 | `GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI` | `<SUPABASE_URL>/auth/v1/callback` |
 | `GOTRUE_EXTERNAL_APPLE_ENABLED` | `true` |
-| `GOTRUE_EXTERNAL_APPLE_CLIENT_ID` | `app.savoop.web,app.savoop,host.exp.Exponent` (Services ID, iOS bundle, Expo Go) |
+| `GOTRUE_EXTERNAL_APPLE_CLIENT_ID` | `com.gacara.savoop.web,com.gacara.savoop,host.exp.Exponent` (Services ID, iOS bundle, Expo Go) |
 | `GOTRUE_EXTERNAL_APPLE_SECRET` | `scripts/apple-client-secret.mjs` çıktısı (6 ayda bir yenilenir) |
 | `GOTRUE_EXTERNAL_APPLE_REDIRECT_URI` | `<SUPABASE_URL>/auth/v1/callback` |
 | `API_EXTERNAL_URL` | `<SUPABASE_URL>/auth/v1` (e-posta onay bağlantıları buna göre kurulur) |

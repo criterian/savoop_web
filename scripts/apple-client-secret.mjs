@@ -3,11 +3,11 @@
 // Apple bu anahtarı en çok 6 ay geçerli kabul eder; süresi dolmadan yeniden üretip sunucuya koymak gerekir.
 //
 // Kullanım:
-//   node scripts/apple-client-secret.mjs --team ABCDE12345 --key-id XYZ987WVUT --client-id app.savoop.web --p8 ~/Downloads/AuthKey_XYZ987WVUT.p8
+//   node scripts/apple-client-secret.mjs --team ABCDE12345 --key-id XYZ987WVUT --client-id com.gacara.savoop.web --p8 ~/Downloads/AuthKey_XYZ987WVUT.p8
 //
 // --team       Apple Developer hesabının Team ID'si (Membership sayfasında)
 // --key-id     "Sign in with Apple" yetkili anahtarın Key ID'si
-// --client-id  Web için oluşturulan Services ID (ör. app.savoop.web)
+// --client-id  Web için oluşturulan Services ID (ör. com.gacara.savoop.web)
 // --p8         Apple'dan indirilen .p8 dosyasının yolu (depoya koyma)
 //
 // Çıktı yalnızca JWT'dir; ekrana yazılır, hiçbir yere kaydedilmez.
@@ -20,7 +20,7 @@ const args = Object.fromEntries(
 );
 for (const k of ['team', 'key-id', 'client-id', 'p8']) {
   if (!args[k]) {
-    console.error(`Eksik: --${k}\nÖrnek: node scripts/apple-client-secret.mjs --team ABCDE12345 --key-id XYZ987WVUT --client-id app.savoop.web --p8 ~/Downloads/AuthKey_XYZ987WVUT.p8`);
+    console.error(`Eksik: --${k}\nÖrnek: node scripts/apple-client-secret.mjs --team ABCDE12345 --key-id XYZ987WVUT --client-id com.gacara.savoop.web --p8 ~/Downloads/AuthKey_XYZ987WVUT.p8`);
     process.exit(1);
   }
 }
