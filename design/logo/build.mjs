@@ -1,57 +1,83 @@
-// Savoop logosu: metni Montserrat Bold'dan vektöre çevirir, sıkı viewBox hesaplar,
-// Çalıştırma: cd design/logo && npm i --no-save opentype.js@1.3.4 sharp@0.34.3 @expo-google-fonts/montserrat@0.4.1 && node build.mjs ../../..  (Savoop klasörü: içinde web/ ve mobile/ olmalı), sonra web/scripts/sync-core.sh
+// Savoop logosu (yazı + iç içe iki halka): metni Manrope Bold'dan vektöre çevirir, sıkı viewBox hesaplar,
 // SVG varyantlarını, ortak TS modülünü ve uygulama simgelerini üretir.
+// Çalıştırma (web/ klasöründen):
+//   npm i --no-save --no-package-lock opentype.js@1.3.4 sharp@0.34.3 @expo-google-fonts/manrope@0.4.1
+//   node design/logo/build.mjs .. && bash scripts/sync-core.sh   (argüman: içinde web/ ve mobile/ olan Savoop klasörü)
+// Tasarım kaynağı: "Savoop Logo — Minimal Redesign" tasarım tuvali (birincil logo, uygulama ikonu, renk paleti).
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import opentype from 'opentype.js';
-import sharp from 'sharp';
 
-const ROOT = process.argv[2]; // Savoop repo kökü
-const here = path.dirname(new URL(import.meta.url).pathname);
-const font = opentype.loadSync(path.join(here, 'node_modules/@expo-google-fonts/montserrat/700Bold/Montserrat_700Bold.ttf'));
+const require = createRequire(import.meta.url);
+const opentype = require('opentype.js');
+const sharp = require('sharp');
 
-// ---- kaynak SVG'deki geometri (1120x280 tuval koordinatları)
-const iconGrad = [['0%', '#0575C6'], ['50%', '#149EA8'], ['100%', '#228B6D']];
-const loopGrad = [['0%', '#0477CA'], ['50%', '#1491A6'], ['100%', '#25A183']];
-const mark = {
-  // translate(55,35) içinde
-  s: 'M48 160C24 166 16 196 36 212C56 228 86 214 86 190C86 170 66 154 46 134C24 112 18 92 24 72C30 54 48 46 72 46L196 46C218 46 232 60 232 82L232 108',
-  tail: 'M232 162L232 192C232 212 218 224 196 224L104 224',
-  chip: { x: 174, y: 110, w: 72, h: 50, r: 25 },
-  dot: { cx: 201, cy: 135, r: 8, fill: '#189B99' },
+const ROOT = process.argv[2]; // Savoop klasörü
+if (!ROOT) throw new Error('Kullanım: node design/logo/build.mjs <Savoop klasörü>');
+const font = opentype.loadSync(require.resolve('@expo-google-fonts/manrope/700Bold/Manrope_700Bold.ttf'));
+
+// ---- palet (tasarımdaki "Renk paleti")
+const C = { ink: '#0A0F14', deepTeal: '#0F3D3E', teal: '#2E6F73', mist: '#7FB3B8', sand: '#EADCC8', ember: '#C6601F' };
+
+// ---- halkalar (kendi koordinatları, viewBox "12 2 150 96"): sol halka döngü, sağ halka birikim.
+// Sağ halka sol halkanın üstünden, sol halka alt kesişimde sağın üstünden geçer; geçişlerdeki boşluk maskeyle açılır
+// (zemin rengine bağlı değil).
+const R = {
+  viewBox: [12, 2, 150, 96],
+  left: { cx: 60, cy: 50, r: 38 },
+  right: { cx: 114, cy: 50, r: 38 },
+  /** sol halkanın sağ halkanın üstünden geçen yayı (alt kesişim) */
+  over: 'M 95.71 63 A 38 38 0 0 1 73 85.71',
+  stroke: 18,
+  gap: 28,
 };
-const loop = 'M392 152C372 122 348 108 322 108C292 108 272 128 272 152C272 176 292 196 322 196C348 196 372 182 392 152C412 122 436 108 462 108C492 108 512 128 512 152C512 176 492 196 462 196C436 196 412 182 392 152Z';
 
-// metin: translate(365,0) içinde "Sav" x=0 ve "p" x=532, taban çizgisi y=198, 148px
-const sav = font.getPath('Sav', 365, 198, 148, { letterSpacing: -2 / 148 }).toPathData(2);
-const p = font.getPath('p', 365 + 532, 198, 148).toPathData(2);
-
-const markSvg = (stroke, dot) => `
-  <g transform="translate(55 35)" fill="none" stroke="${stroke}" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
-    <path d="${mark.s}"/>
-    <path d="${mark.tail}"/>
-    <rect x="${mark.chip.x}" y="${mark.chip.y}" width="${mark.chip.w}" height="${mark.chip.h}" rx="${mark.chip.r}" stroke-width="16"/>
-    <circle cx="${mark.dot.cx}" cy="${mark.dot.cy}" r="${mark.dot.r}" fill="${dot}" stroke="none"/>
+/** Halka SVG'si. `id` maskeler için benzersiz önek; `sw`/`gap` küçük boyutlarda kalınlaştırmak için. */
+function ringsSvg({ id, loop, value, sw = R.stroke, gap = R.gap, transform = '' }) {
+  const { left: L, right: Rt } = R;
+  const box = `x="0" y="-10" width="200" height="120"`;
+  return `<defs>
+    <mask id="${id}a" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="#fff"/><circle cx="${Rt.cx}" cy="${Rt.cy}" r="${Rt.r}" fill="none" stroke="#000" stroke-width="${gap}"/></mask>
+    <mask id="${id}b" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="#fff"/><path d="${R.over}" fill="none" stroke="#000" stroke-width="${gap}"/></mask>
+  </defs>
+  <g${transform ? ` transform="${transform}"` : ''} fill="none" stroke-width="${sw}">
+    <circle cx="${L.cx}" cy="${L.cy}" r="${L.r}" stroke="${loop}" mask="url(#${id}a)"/>
+    <circle cx="${Rt.cx}" cy="${Rt.cy}" r="${Rt.r}" stroke="${value}" mask="url(#${id}b)"/>
+    <path d="${R.over}" stroke="${loop}"/>
   </g>`;
-const grad = (id, stops) =>
-  `<linearGradient id="${id}" x1="0%" y1="50%" x2="100%" y2="50%">${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+}
 
-const fullBody = (text) => `
-  <defs>${grad('svIcon', iconGrad)}${grad('svLoop', loopGrad)}</defs>
-  ${markSvg('url(#svIcon)', mark.dot.fill)}
-  <path d="${sav}" fill="${text}"/>
-  <path d="${loop}" transform="translate(365 0)" fill="none" stroke="url(#svLoop)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="${p}" fill="${text}"/>`;
+// ---- yazı: "sav" + halkalar + "p" — tasarımdaki gibi 200 px, harf aralığı -0.045em, halkalar 0.852em × 0.545em,
+// solda 0.02em, sağda 0.035em boşluk, alt kenarı taban çizgisinde.
+const S = 200;
+const BASE = 200;
+const ls = -0.045 * S;
+let x = 20;
+const glyphs = font.stringToGlyphs('sav');
+let savPath = '';
+glyphs.forEach((g, i) => {
+  savPath += g.getPath(x, BASE, S).toPathData(2);
+  x += (g.advanceWidth * S) / font.unitsPerEm + ls;
+  if (glyphs[i + 1]) x += (font.getKerningValue(g, glyphs[i + 1]) * S) / font.unitsPerEm;
+});
+const ringW = 0.852 * S, ringH = 0.545 * S;
+const k = Math.min(ringW / R.viewBox[2], ringH / R.viewBox[3]);
+const ringX = x + 0.02 * S + (ringW - R.viewBox[2] * k) / 2;
+const ringY = BASE - ringH + (ringH - R.viewBox[3] * k) / 2;
+const ringsTransform = `translate(${ringX.toFixed(2)} ${ringY.toFixed(2)}) scale(${k.toFixed(4)}) translate(${-R.viewBox[0]} ${-R.viewBox[1]})`;
+const pPath = font.getPath('p', x + 0.02 * S + ringW + 0.035 * S, BASE, S).toPathData(2);
+
+const wordBody = (id, { text, loop, value }) =>
+  `<path d="${savPath}" fill="${text}"/>${ringsSvg({ id, loop, value, transform: ringsTransform })}<path d="${pPath}" fill="${text}"/>`;
 
 // ---- sıkı sınırlar: tuvali saydam çizip kırp
-async function bbox(body, w = 1120, h = 280) {
+async function bbox(body, w = 900, h = 320) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w * 4}" height="${h * 4}">${body}</svg>`;
   const { info } = await sharp(Buffer.from(svg)).trim({ threshold: 1 }).toBuffer({ resolveWithObject: true });
-  const x = -info.trimOffsetLeft / 4, y = -info.trimOffsetTop / 4;
-  return [Math.floor(x) - 2, Math.floor(y) - 2, Math.ceil(info.width / 4) + 4, Math.ceil(info.height / 4) + 4];
+  const bx = -info.trimOffsetLeft / 4, by = -info.trimOffsetTop / 4;
+  return [Math.floor(bx) - 2, Math.floor(by) - 2, Math.ceil(info.width / 4) + 4, Math.ceil(info.height / 4) + 4];
 }
-const fullBox = await bbox(fullBody('#000'));
-const markBox = await bbox(markSvg('#000', '#000'));
+const fullBox = await bbox(wordBody('b', { text: '#000', loop: '#000', value: '#000' }));
 const svgDoc = (box, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}">${body}\n</svg>\n`;
 
 const out = (rel, data) => {
@@ -61,60 +87,68 @@ const out = (rel, data) => {
   console.log('yazıldı', rel);
 };
 
+const tones = {
+  onLight: { text: C.ink, loop: C.teal, value: C.ember },
+  onDark: { text: C.sand, loop: C.mist, value: C.ember },
+};
+
 // ---- SVG varyantları (tasarım klasörü)
-out('web/design/logo/savoop-logo-on-dark.svg', svgDoc(fullBox, fullBody('#FFFFFF')));
-out('web/design/logo/savoop-logo-on-light.svg', svgDoc(fullBox, fullBody('#0A0F14')));
-out('web/design/logo/savoop-mark.svg', svgDoc(markBox, `<defs>${grad('svIcon', iconGrad)}</defs>${markSvg('url(#svIcon)', mark.dot.fill)}`));
+out('web/design/logo/savoop-logo-on-dark.svg', svgDoc(fullBox, wordBody('sv', tones.onDark)));
+out('web/design/logo/savoop-logo-on-light.svg', svgDoc(fullBox, wordBody('sv', tones.onLight)));
+out('web/design/logo/savoop-mark.svg', svgDoc(R.viewBox, ringsSvg({ id: 'sv', loop: C.teal, value: C.ember })));
+fs.rmSync(path.join(ROOT, 'web/design/logo/savoop-logo-source.svg'), { force: true });
 
 // ---- ortak TS modülü (web ve mobil bileşenleri buradan çizer)
 out('web/packages/core/src/logo.ts', `/**
- * Savoop logosu: geometri ve renkler. design/logo/ altındaki SVG'lerle aynıdır.
- * Metin Montserrat Bold'dan vektöre çevrildi; yazı tipine bağımlı değildir.
- * Bu dosya üretilir — elle değiştirmeyin.
+ * Savoop logosu: "sav" + iç içe iki halka + "p". design/logo/ altındaki SVG'lerle aynıdır.
+ * Metin Manrope Bold'dan vektöre çevrildi; yazı tipine bağımlı değildir.
+ * Bu dosya design/logo/build.mjs ile üretilir — elle değiştirmeyin.
  */
 export const logo = {
-  /** Tam logo (işaret + yazı) için viewBox */
+  /** Tam logo (yazı + halkalar) için viewBox */
   viewBox: ${JSON.stringify(fullBox.join(' '))},
-  /** Yalnızca işaret için viewBox */
-  markViewBox: ${JSON.stringify(markBox.join(' '))},
-  markTransform: 'translate(55 35)',
-  wordTransform: 'translate(365 0)',
-  iconGradient: ${JSON.stringify(iconGrad)} as [string, string][],
-  loopGradient: ${JSON.stringify(loopGrad)} as [string, string][],
-  mark: ${JSON.stringify(mark)},
-  loop: ${JSON.stringify(loop)},
-  sav: ${JSON.stringify(sav)},
-  p: ${JSON.stringify(p)},
-  /** Koyu zeminde yazı rengi / açık zeminde yazı rengi */
-  textOnDark: '#FFFFFF',
-  textOnLight: '#0A0F14',
-  /** Uygulama simgesi zemini (logonun özgün zemini) */
-  iconBackground: '#191C2D',
+  /** Yalnızca halkalar (işaret) için viewBox */
+  markViewBox: ${JSON.stringify(R.viewBox.join(' '))},
+  sav: ${JSON.stringify(savPath)},
+  p: ${JSON.stringify(pPath)},
+  /** Halkaları tam logoda yerine oturtan dönüşüm */
+  ringsTransform: ${JSON.stringify(ringsTransform)},
+  /** Halkalar: sol döngü, sağ birikim. \`over\`: sol halkanın alt kesişimde öne geçen yayı; \`gap\`: geçişlerdeki boşluk kalınlığı */
+  rings: ${JSON.stringify({ left: R.left, right: R.right, over: R.over, stroke: R.stroke, gap: R.gap })},
+  /** Renkler: açık zeminde / koyu zeminde (Deep Teal, Ink) */
+  onLight: ${JSON.stringify(tones.onLight)},
+  onDark: ${JSON.stringify(tones.onDark)},
+  /** Uygulama simgesi zemini */
+  iconBackground: '${C.ink}',
 } as const;
 `);
 
-// ---- PNG'ler
-const BG = '#191C2D';
-async function markPng(size, { bg = null, scale = 0.62, color = null, radius = 0 } = {}) {
-  const [x, y, w, h] = markBox;
-  const side = Math.max(w, h) / scale;
-  const vx = x + w / 2 - side / 2, vy = y + h / 2 - side / 2;
-  const stroke = color ?? 'url(#svIcon)';
-  const dot = color ?? mark.dot.fill;
+// ---- PNG'ler: koyu zeminde Mist + Ember halkalar (tasarımdaki "Uygulama ikonu")
+const BG = C.ink;
+/**
+ * `scale`: halkaların genişliği / kenar. Küçük boyutta çizgi kalınlaşır (tasarım: 96 px'de 20, 56 px'de 22).
+ * `mono`: tek renk (Android tematik simge).
+ */
+async function markPng(size, { bg = null, scale = 0.62, radius = 0, mono = null, sw = R.stroke, gap = R.gap } = {}) {
+  const [vx0, vy0, vw, vh] = R.viewBox;
+  const side = vw / scale;
+  const vx = vx0 + vw / 2 - side / 2, vy = vy0 + vh / 2 - side / 2;
   const bgRect = bg ? `<rect x="${vx}" y="${vy}" width="${side}" height="${side}" rx="${radius * side}" fill="${bg}"/>` : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${side} ${side}" width="${size}" height="${size}"><defs>${grad('svIcon', iconGrad)}</defs>${bgRect}${markSvg(stroke, dot)}</svg>`;
+  const rings = ringsSvg({ id: 'm', loop: mono ?? C.mist, value: mono ?? C.ember, sw, gap });
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${side} ${side}" width="${size}" height="${size}">${bgRect}${rings}</svg>`;
   let img = sharp(Buffer.from(svg)).png();
   if (bg && !radius) img = img.flatten({ background: bg });
   return img.toBuffer();
 }
 
 const m = (rel) => path.join(ROOT, rel);
-fs.writeFileSync(m('mobile/assets/images/icon.png'), await markPng(1024, { bg: BG, scale: 0.6 }));
-fs.writeFileSync(m('mobile/assets/images/android-icon-foreground.png'), await markPng(1024, { scale: 0.5 }));
+fs.writeFileSync(m('mobile/assets/images/icon.png'), await markPng(1024, { bg: BG, scale: 0.62 }));
+// Android uyarlanabilir simge: ön plan güvenli alanın (orta %61) içinde kalır
+fs.writeFileSync(m('mobile/assets/images/android-icon-foreground.png'), await markPng(1024, { scale: 0.46 }));
 fs.writeFileSync(m('mobile/assets/images/android-icon-background.png'), await sharp({ create: { width: 1024, height: 1024, channels: 3, background: BG } }).png().toBuffer());
-fs.writeFileSync(m('mobile/assets/images/android-icon-monochrome.png'), await markPng(1024, { scale: 0.5, color: '#FFFFFF' }));
+fs.writeFileSync(m('mobile/assets/images/android-icon-monochrome.png'), await markPng(1024, { scale: 0.46, mono: '#FFFFFF' }));
 fs.writeFileSync(m('mobile/assets/images/splash-icon.png'), await markPng(1024, { scale: 0.92 }));
-fs.writeFileSync(m('mobile/assets/images/favicon.png'), await markPng(96, { bg: BG, scale: 0.7, radius: 0.22 }));
+fs.writeFileSync(m('mobile/assets/images/favicon.png'), await markPng(96, { bg: BG, scale: 0.66, radius: 0.23, sw: 20, gap: 30 }));
 fs.writeFileSync(m('web/src/app/apple-icon.png'), await markPng(180, { bg: BG, scale: 0.62 }));
-fs.writeFileSync(m('web/src/app/icon.png'), await markPng(512, { bg: BG, scale: 0.7, radius: 0.22 }));
-console.log('PNG\'ler yazıldı; viewBox', fullBox, 'işaret', markBox);
+fs.writeFileSync(m('web/src/app/icon.png'), await markPng(512, { bg: BG, scale: 0.66, radius: 0.23 }));
+console.log("PNG'ler yazıldı; viewBox", fullBox);

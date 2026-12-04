@@ -15,7 +15,7 @@ export default function LoginPage() {
       <div className="flex w-full max-w-md flex-col gap-6">
         <div className="flex flex-col gap-4 rounded-3xl bg-hero p-6 text-white">
           <h1>
-            <Logo className="h-11 w-auto text-white" />
+            <Logo onDark className="h-11 w-auto" />
           </h1>
           <p className="text-sm text-hero-muted">
             Kart, taksit ve faturalarını tek yerde gör; dönem sonunda ne kalacağını önceden bil.
