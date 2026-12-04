@@ -3,7 +3,7 @@
 import { createBudget } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { Button, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
@@ -12,6 +12,18 @@ export function OnboardingForm() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    createClient().auth.getUser().then(({ data }) => setEmail(data.user?.email ?? null));
+  }, []);
+
+  // Yanlış hesapla girildiyse (ör. Apple'da e-posta gizlendiyse) bütçe kurmadan yalnızca bu tarayıcıdan çıkılır
+  async function switchAccount() {
+    await createClient().auth.signOut({ scope: "local" });
+    router.replace("/login");
+    router.refresh();
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -51,6 +63,10 @@ export function OnboardingForm() {
       />
       <Button type="submit" busy={busy}>Bütçeyi oluştur</Button>
       <Link href="/join" className="self-center text-sm font-semibold text-primary hover:underline">Davet kodum var, ortak bütçeye katıl</Link>
+      <div className="flex flex-col items-center gap-0.5 text-center text-xs text-muted">
+        {email ? <span>{email} olarak giriş yaptın</span> : null}
+        <button type="button" onClick={switchAccount} className="text-sm font-semibold text-muted hover:underline">Farklı hesapla giriş yap</button>
+      </div>
     </form>
   );
 }
