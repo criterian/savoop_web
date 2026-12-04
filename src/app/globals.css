@@ -23,6 +23,7 @@
   --hero-muted: #7fb3b8;
   --chart-assets: #00897b;
   --chart-debts: #c6601f;
+  --tab-on: var(--surface);   /* sekme seçicide seçili sekme: zeminden belirgin */
 }
 
 /* Koyu değerler iki yerde: sistem koyu ve seçim yoksa, ya da koyu seçildiyse */
@@ -42,6 +43,7 @@
     --accent: #c6601f;
     --accent-text: #e8894a;    /* koyu zeminde 4.5:1 */
     --accent-soft: #3a1f10;
+    --tab-on: var(--border);
     --hero: #0f3d3e;
     --hero-muted: #7fb3b8;
     --chart-assets: #16a3ac;
@@ -63,6 +65,7 @@
   --accent: #c6601f;
   --accent-text: #e8894a;
   --accent-soft: #3a1f10;
+    --tab-on: var(--border);
   --hero: #0f3d3e;
   --hero-muted: #7fb3b8;
   --chart-assets: #16a3ac;
@@ -85,6 +88,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-hero: var(--hero);
   --color-hero-muted: var(--hero-muted);
+  --color-tab-on: var(--tab-on);
   --color-chart-assets: var(--chart-assets);
   --color-chart-debts: var(--chart-debts);
   /* temadan bağımsız palet renkleri (kart yüzleri gibi her iki temada aynı kalanlar) */

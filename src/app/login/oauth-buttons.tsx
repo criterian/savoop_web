@@ -42,16 +42,19 @@ export function OAuthButtons({ providers, onError }: { providers: AuthProviders;
     }
   }
 
+  const half = shown.length > 1;
   return (
-    <div className="flex flex-col gap-3">
-      {shown.map((p) => (
-        <button key={p} type="button" disabled={busy != null} onClick={() => go(p)}
-          className={`flex min-h-12 items-center justify-center gap-3 rounded-xl border text-sm font-semibold transition disabled:opacity-60 ${
-            p === "apple" ? "border-ink bg-ink text-background hover:opacity-90" : "border-line bg-background text-ink hover:bg-surface-alt"}`}>
-          <Mark provider={p} />
-          {busy === p ? "Yönlendiriliyor…" : oauthLabel[p]}
-        </button>
-      ))}
+    <div className="flex flex-col gap-4">
+      <div className={`grid gap-2.5 ${half ? "grid-cols-2" : ""}`}>
+        {shown.map((p) => (
+          <button key={p} type="button" disabled={busy != null} onClick={() => go(p)} aria-label={oauthLabel[p]}
+            className={`flex min-h-12 items-center justify-center gap-2.5 rounded-xl border px-3 text-sm font-semibold transition disabled:opacity-60 ${
+              p === "apple" ? "border-ink bg-ink text-background hover:opacity-90" : "border-line bg-background text-ink hover:bg-surface-alt"}`}>
+            <Mark provider={p} />
+            {busy === p ? "Yönlendiriliyor…" : half ? (p === "google" ? "Google" : "Apple") : oauthLabel[p]}
+          </button>
+        ))}
+      </div>
       <div className="flex items-center gap-3 text-xs text-muted" aria-hidden>
         <span className="h-px flex-1 bg-line" />ya da e-postayla<span className="h-px flex-1 bg-line" />
       </div>
