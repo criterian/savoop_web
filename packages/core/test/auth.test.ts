@@ -11,3 +11,18 @@ test('Google / Apple dönüş adresi ve Apple adı', async () => {
   assert.equal(appleFullName(null), null);
   assert.equal(authErrorMessage('Unsupported provider: provider is not enabled'), 'Bu giriş yöntemi henüz açık değil.');
 });
+
+test('şifre sıfırlama: yeni şifre kontrolü ve kurtarma oturumu', async () => {
+  const { newPasswordError, isRecoverySession, authErrorMessage } = await import('../src/auth.ts');
+  assert.equal(newPasswordError('12345', '12345'), 'Şifre en az 6 karakter olmalı.');
+  assert.equal(newPasswordError('123456', '123457'), 'Şifreler aynı değil.');
+  assert.equal(newPasswordError('123456', '123456'), null);
+  const jwt = (payload: object) => `x.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.y`;
+  assert.equal(isRecoverySession(jwt({ amr: [{ method: 'recovery', timestamp: 1 }] })), true);
+  assert.equal(isRecoverySession(jwt({ amr: [{ method: 'password', timestamp: 1 }] })), false);
+  assert.equal(isRecoverySession(jwt({ sub: 'ü' })), false);
+  assert.equal(isRecoverySession('bozuk'), false);
+  assert.equal(isRecoverySession(null), false);
+  assert.match(authErrorMessage('New password should be different from the old password.'), /farklı/);
+  assert.match(authErrorMessage('invalid flow state, no valid flow state found'), /süresi dolmuş/);
+});

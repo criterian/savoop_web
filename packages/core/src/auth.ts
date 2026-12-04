@@ -11,7 +11,39 @@ export function authErrorMessage(message: string): string {
   if (m.includes('provider is not enabled') || m.includes('unsupported provider')) return 'Bu giriş yöntemi henüz açık değil.';
   if (m.includes('nonce') || m.includes('id token') || m.includes('audience')) return 'Apple girişi doğrulanamadı. Tekrar dene.';
   if (m.includes('access_denied') || m.includes('cancel')) return 'Giriş iptal edildi.';
+  if (m.includes('different from the old')) return 'Yeni şifre eskisinden farklı olmalı.';
+  if (m.includes('code verifier') || m.includes('flow state') || m.includes('otp_expired') || m.includes('expired') || m.includes('session missing'))
+    return 'Bağlantı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste; isteği yaptığın cihazda ve tarayıcıda aç.';
   return 'Bir sorun oluştu. Lütfen tekrar dene.';
+}
+
+// ---------------------------------------------------------------- Şifre sıfırlama
+
+/** Hesap var mı yok mu belli edilmez (e-posta taraması önlenir) */
+export const resetSentMessage = (email: string) =>
+  `${email} adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderdik. Bağlantıyı bu cihazda aç.`;
+
+/** Yeni şifre ve tekrarı için hata metni; sorun yoksa null */
+export function newPasswordError(password: string, confirm: string): string | null {
+  if (password.length < 6) return 'Şifre en az 6 karakter olmalı.';
+  if (password !== confirm) return 'Şifreler aynı değil.';
+  return null;
+}
+
+/**
+ * Oturum şifre sıfırlama bağlantısıyla mı açıldı? GoTrue erişim belirtecinin `amr` alanına
+ * yöntem olarak "recovery" yazar; bu durumda kullanıcıya önce yeni şifre sorulur.
+ */
+export function isRecoverySession(accessToken: string | null | undefined): boolean {
+  const part = accessToken?.split('.')[1];
+  if (!part) return false;
+  try {
+    const b64 = part.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (part.length % 4)) % 4);
+    const payload = JSON.parse(atob(b64)) as { amr?: { method?: string }[] };
+    return !!payload.amr?.some((a) => a.method === 'recovery');
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------- Google ve Apple ile giriş
