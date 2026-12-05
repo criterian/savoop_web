@@ -7,9 +7,7 @@ import { RecurringDefinitions } from "./definitions";
 
 export const metadata: Metadata = { title: "Gider tanımları · Savoop" };
 
-export default async function RecurringPage({ searchParams }: PageProps<"/recurring">) {
-  // Eski bağlantılar: /recurring?yeni=gelir → Gelir tanımları
-  if ((await searchParams).yeni === "gelir") redirect("/income?yeni=gelir#duzenle");
+export default function RecurringPage({ searchParams }: PageProps<"/recurring">) {
   return (
     <PageShell active="/recurring" title="Gider tanımları" eyebrow="Tanım · sabit giderler, abonelikler ve faturalar">
       <Expenses searchParams={searchParams} />
@@ -18,5 +16,8 @@ export default async function RecurringPage({ searchParams }: PageProps<"/recurr
 }
 
 async function Expenses({ searchParams }: { searchParams: PageProps<"/recurring">["searchParams"] }) {
-  return <RecurringDefinitions params={await searchParams} scope="expense" />;
+  const params = await searchParams;
+  // Eski bağlantılar: /recurring?yeni=gelir → Gelir tanımları
+  if (params.yeni === "gelir") redirect("/income?yeni=gelir#duzenle");
+  return <RecurringDefinitions params={params} scope="expense" />;
 }

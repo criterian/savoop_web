@@ -1,0 +1,14 @@
+# Derlemeye gerekmeyenler ve gizli dosyalar imaja girmez
+node_modules
+.next
+.git
+.env*
+!.env.example
+*.tsbuildinfo
+supabase
+design
+docs
+scripts
+**/node_modules
+Dockerfile
+.dockerignore
