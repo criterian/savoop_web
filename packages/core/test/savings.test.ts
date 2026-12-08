@@ -75,8 +75,8 @@ test('özet kurları: seçim ve gösterim', async () => {
   assert.deepEqual(toggleCode(['USD', 'EUR'], 'EUR'), ['USD']);
   assert.deepEqual(toggleCode(['USD'], 'GRAM'), ['USD', 'GRAM']);
   assert.equal(toggleCode(Array.from({ length: 12 }, (_, i) => `C${i}`), 'X').length, 12);
-  assert.equal(rateText(50.7195, trI18n.f), '50,72 ₺');
-  assert.equal(rateText(0.316863, trI18n.f), '0,3169 ₺');
+  assert.equal(rateText(50.7195, trI18n.f), '50,72\u00a0₺');
+  assert.equal(rateText(0.316863, trI18n.f), '0,3169\u00a0₺');
   assert.equal(rateShortName({ code: 'USD', name: 'Amerikan doları', kind: 'fx' }, trI18n), 'USD');
   assert.equal(rateShortName({ code: 'GRAM', name: 'Gram altın', kind: 'gold' }, trI18n), 'Gram altın');
   assert.equal(rateShortName({ code: 'GRAM', name: 'Gram altın', kind: 'gold' }, enI18n), 'Gram gold');
@@ -93,5 +93,5 @@ test('kur alarmı yardımcıları', async () => {
   assert.equal(guessDirection(40, 42), 'above');
   assert.equal(guessDirection(40, 38), 'below');
   assert.equal(alertTargetDraft(4321.5, trI18n.f), '4321,50');
-  assert.match(alertTargetText({ direction: 'below', target: 3100 }, trI18n.f), /^≤ 3\.100,00 ₺$/);
+  assert.match(alertTargetText({ direction: 'below', target: 3100 }, trI18n.f), /^≤ 3\.100,00\u00a0₺$/);
 });

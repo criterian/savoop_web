@@ -108,10 +108,10 @@ export function createFormat(locale: Locale, numberFormat: NumberFormatId = 'aut
     money(n: number, currency = 'TRY'): string {
       // -0,00 yazılmasın
       const v = Object.is(n, -0) || Math.abs(n) < 0.005 ? 0 : n;
-      // Türkçede alışılan yazım: tutar önce, simge sonra (1.250,00 ₺, 12,50 $)
+      // Türkçede alışılan yazım: tutar önce, simge sonra (1.250,00 ₺, 12,50 $); araya bölünmez boşluk, satır tutarla simge arasından kırılmasın
       if (locale === 'tr') {
         const d = currencyDigits(currency);
-        return respell(`${v.toLocaleString(tag, { minimumFractionDigits: d, maximumFractionDigits: d })} ${symbol(currency)}`);
+        return respell(`${v.toLocaleString(tag, { minimumFractionDigits: d, maximumFractionDigits: d })}\u00a0${symbol(currency)}`);
       }
       try {
         return respell(moneyFormat(currency).format(v));
@@ -122,13 +122,13 @@ export function createFormat(locale: Locale, numberFormat: NumberFormatId = 'aut
     /** Fiyat: her zaman iki ondalıkla (79,99 ₺ · ₺79.99) */
     price(n: number, currency = 'TRY'): string {
       const d = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-      if (locale === 'tr') return respell(`${n.toLocaleString(tag, d)} ${symbol(currency)}`);
+      if (locale === 'tr') return respell(`${n.toLocaleString(tag, d)}\u00a0${symbol(currency)}`);
       return respell(new Intl.NumberFormat(tag, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', ...d }).format(n));
     },
     /** Kur fiyatı (TL): küçük kurlarda dört, diğerlerinde iki ondalık */
     rate(price: number): string {
       const d = price < 1 ? 4 : 2;
-      if (locale === 'tr') return respell(`${price.toLocaleString(tag, { minimumFractionDigits: d, maximumFractionDigits: d })} ₺`);
+      if (locale === 'tr') return respell(`${price.toLocaleString(tag, { minimumFractionDigits: d, maximumFractionDigits: d })}\u00a0₺`);
       return respell(new Intl.NumberFormat(tag, { style: 'currency', currency: 'TRY', currencyDisplay: 'narrowSymbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(price));
     },
     currencySymbol: symbol,

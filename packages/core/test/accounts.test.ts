@@ -52,11 +52,11 @@ test('accountChoices: varsayılan hesap null, döviz hesabı kodla, TL-only seç
 test('money: her para birimi kuruşuyla ve sembollü', async () => {
   const { currencyLabel } = await import('../src/format.ts');
   const money = trI18n.f.money;
-  assert.equal(money(1250.6), '1.250,60 ₺');
-  assert.equal(money(-0.001), '0,00 ₺');
-  assert.equal(money(1234567, 'JPY'), '1.234.567 ¥');
-  assert.equal(money(1250.5, 'USD'), '1.250,50 $');
-  assert.equal(money(99, 'CHF'), '99,00 CHF');
+  assert.equal(money(1250.6), '1.250,60\u00a0₺');
+  assert.equal(money(-0.001), '0,00\u00a0₺');
+  assert.equal(money(1234567, 'JPY'), '1.234.567\u00a0¥');
+  assert.equal(money(1250.5, 'USD'), '1.250,50\u00a0$');
+  assert.equal(money(99, 'CHF'), '99,00\u00a0CHF');
   assert.equal(currencyLabel('EUR', trI18n.t), 'EUR · Euro');
   assert.equal(enI18n.f.money(1250.5, 'USD'), '$1,250.50');
   assert.equal(enI18n.f.money(1250.6), '₺1,250.60');
@@ -92,12 +92,12 @@ test('formatAmountInput: yazarken binlik ayraç, ondalık korunur', async () => 
 
 test('sayı yazımı seçimi: gösterim ve giriş seçilen ayraçlarla', async () => {
   const { createFormat, formatAmountInput, parseLocaleNumber, numberFormatSample } = await import('../src/i18n/format.ts');
-  assert.equal(createFormat('tr', 'period').money(1234567.5), '1,234,567.50 ₺');
+  assert.equal(createFormat('tr', 'period').money(1234567.5), '1,234,567.50\u00a0₺');
   assert.equal(createFormat('en', 'comma').money(1234567.5), '₺1.234.567,50');
   assert.equal(createFormat('de', 'apostrophe').money(1250, 'USD'), "1'250.00\u00a0$");
   assert.equal(createFormat('en', 'space').number(1234), '1 234');
   assert.equal(createFormat('tr', 'period').numericDate('2026-12-08'), '08.12.2026'); // tarihler değişmez
-  assert.equal(createFormat('tr', 'auto').money(1234.5), '1.234,50 ₺');
+  assert.equal(createFormat('tr', 'auto').money(1234.5), '1.234,50\u00a0₺');
   let v = '';
   for (const k of '1250000.5') v = formatAmountInput(v + k, v, 'tr', 2, 'period');
   assert.equal(v, '1,250,000.5');

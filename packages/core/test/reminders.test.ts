@@ -25,8 +25,8 @@ test('bir gün önce ve o gün, saat 09:00; kesim kapalı', () => {
     [13, 9, 'Bonus · son ödeme yarın'],
     [14, 9, 'Bonus · son ödeme bugün'],
   ]);
-  assert.match(r[0].body, /~1\.300,00 ₺/);
-  assert.match(r[2].body, /Ekstre 2\.750,00 ₺/);
+  assert.match(r[0].body, /~1\.300,00\u00a0₺/);
+  assert.match(r[2].body, /Ekstre 2\.750,00\u00a0₺/);
 });
 
 test('geçmiş zamanlar atlanır, kesim açık, 3 gün önce', () => {

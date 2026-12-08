@@ -58,9 +58,9 @@ test('validateUnifiedTransfer: döviz', () => {
 });
 
 test('transferDetail: kart borcu kullanıcının dilinde ve kuruşuyla', () => {
-  const card = { ...targets[3], detail: 'Toplam borç 4.250,50 ₺' } as TransferTarget;
+  const card = { ...targets[3], detail: 'Toplam borç 4.250,50\u00a0₺' } as TransferTarget;
   assert.equal(transferDetail(card, enI18n), enI18n.t('transfer.detail.cardTotal', { amount: '₺4,250.50' }));
-  assert.equal(transferDetail(card, trI18n), trI18n.t('transfer.detail.cardTotal', { amount: '4.250,50 ₺' }));
+  assert.equal(transferDetail(card, trI18n), trI18n.t('transfer.detail.cardTotal', { amount: '4.250,50\u00a0₺' }));
   // eski sunucu biçimi (kuruşsuz)
-  assert.equal(transferDetail({ ...card, detail: 'Toplam borç 4.250 ₺' }, enI18n), enI18n.t('transfer.detail.cardTotal', { amount: '₺4,250.00' }));
+  assert.equal(transferDetail({ ...card, detail: 'Toplam borç 4.250\u00a0₺' }, enI18n), enI18n.t('transfer.detail.cardTotal', { amount: '₺4,250.00' }));
 });
