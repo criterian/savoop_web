@@ -1399,6 +1399,11 @@ export const tr: Messages = {
       placeholder: 'Boş: ülke varsayılanı ({rate})',
       title: 'Asgari ödeme oranı',
     },
+    numberFormat: {
+      auto: 'Dilin varsayılanı ({sample})',
+      hint: 'Tutarlarda ve tutar alanlarında kullanılan binlik ve ondalık ayraçları.',
+      label: 'Sayı biçimi',
+    },
     password: {
       hint: 'En az 8 karakter; harf ve rakam içersin.',
       submit: 'Şifreyi değiştir',

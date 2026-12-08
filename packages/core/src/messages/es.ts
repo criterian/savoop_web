@@ -1399,6 +1399,11 @@ export const es: Messages = {
       placeholder: 'Vacío: valor del país ({rate})',
       title: 'Porcentaje de pago mínimo',
     },
+    numberFormat: {
+      auto: 'Según el idioma ({sample})',
+      hint: 'Separadores de miles y decimales para los importes y los campos de importe.',
+      label: 'Formato de números',
+    },
     password: {
       hint: 'Al menos 8 caracteres, con letras y números.',
       submit: 'Cambiar contraseña',

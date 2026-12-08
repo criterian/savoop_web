@@ -1,7 +1,7 @@
-import { fetchAccountLanguage, isLocale, isRecoverySession, matchLocale, parseAcceptLanguage, syncEmailLanguage } from "@savoop/core";
+import { fetchAccountLanguage, fetchAccountNumberFormat, isLocale, isNumberFormat, isRecoverySession, matchLocale, parseAcceptLanguage, syncEmailLanguage } from "@savoop/core";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { LANG_COOKIE } from "@/i18n/cookie";
+import { LANG_COOKIE, NUMBER_COOKIE } from "@/i18n/cookie";
 import { createClient } from "@/lib/supabase/server";
 
 /**
@@ -28,6 +28,11 @@ export async function GET(request: NextRequest) {
       if (!lang && data.user) {
         lang = await fetchAccountLanguage(supabase, data.user.id).catch(() => null);
         if (lang) res.cookies.set(LANG_COOKIE, lang, { path: "/", maxAge: 31536000, sameSite: "lax" });
+      }
+      // Sayı yazımı da: bu tarayıcıda seçilmemişse hesaptaki
+      if (data.user && !isNumberFormat(request.cookies.get(NUMBER_COOKIE)?.value)) {
+        const format = await fetchAccountNumberFormat(supabase, data.user.id).catch(() => "auto" as const);
+        if (format !== "auto") res.cookies.set(NUMBER_COOKIE, format, { path: "/", maxAge: 31536000, sameSite: "lax" });
       }
       // E-postalar bu dilde gelsin (Google / Apple ile ilk girişte hesapta dil yoktur)
       lang ??= matchLocale(parseAcceptLanguage(request.headers.get("accept-language")));

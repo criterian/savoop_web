@@ -4,6 +4,7 @@
  */
 import { addDays, type ISODate } from './dates.ts';
 import { isLocale, type Locale } from './i18n/locales.ts';
+import { isNumberFormat, type NumberFormatId } from './i18n/format.ts';
 import type { Translate } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -112,6 +113,17 @@ export async function fetchAccountLanguage(db: Db, userId: string): Promise<Loca
 /** Dil seçimini hesaba yazar (null: cihazın dili) */
 export async function saveAccountLanguage(db: Db, userId: string, lang: Locale | null): Promise<void> {
   await db.from('profiles').update({ language: lang }).eq('id', userId);
+}
+
+/** Hesapta kayıtlı sayı yazımı ('auto': dilin yazımı) */
+export async function fetchAccountNumberFormat(db: Db, userId: string): Promise<NumberFormatId> {
+  const { data } = await db.from('profiles').select('number_format').eq('id', userId).maybeSingle();
+  return isNumberFormat(data?.number_format) ? data.number_format : 'auto';
+}
+
+/** Sayı yazımı seçimini hesaba yazar */
+export async function saveAccountNumberFormat(db: Db, userId: string, format: NumberFormatId): Promise<void> {
+  await db.from('profiles').update({ number_format: format === 'auto' ? null : format }).eq('id', userId);
 }
 
 export async function fetchProjection(db: Db, budgetId: string, periods: number, today: ISODate): Promise<ProjectionRow[]> {

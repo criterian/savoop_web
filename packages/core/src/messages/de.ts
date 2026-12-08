@@ -1399,6 +1399,11 @@ export const de: Messages = {
       placeholder: 'Leer: Landesstandard ({rate})',
       title: 'Mindestzahlungssatz',
     },
+    numberFormat: {
+      auto: 'Wie die Sprache ({sample})',
+      hint: 'Tausender- und Dezimaltrennzeichen für Beträge und Betragsfelder.',
+      label: 'Zahlenformat',
+    },
     password: {
       hint: 'Mindestens 8 Zeichen, mit Buchstaben und Zahlen.',
       submit: 'Passwort ändern',

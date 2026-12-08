@@ -1,8 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
-import { isLocale, matchLocale, parseAcceptLanguage, type Locale } from "@savoop/core";
+import { isLocale, isNumberFormat, matchLocale, parseAcceptLanguage, type Locale } from "@savoop/core";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { LANG_COOKIE } from "@/i18n/cookie";
+import { LANG_COOKIE, langParam, NUMBER_COOKIE, parseLangParam } from "@/i18n/cookie";
 
 const PUBLIC_PATHS = ["/login", "/auth"];
 const INVITE_COOKIE = "savoop-invite";
@@ -21,17 +21,20 @@ function requestLocale(request: NextRequest): Locale {
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const first = path.split("/")[1];
+  const prefixed = parseLangParam(first) !== null;
   const locale = requestLocale(request);
+  const chosenFormat = request.cookies.get(NUMBER_COOKIE)?.value;
+  const numberFormat = isNumberFormat(chosenFormat) ? chosenFormat : "auto";
   const target = () => {
-    if (isLocale(first)) return null; // dil öneki zaten var
+    if (prefixed) return null; // dil öneki zaten var
     const url = request.nextUrl.clone();
-    url.pathname = `/${locale}${path === "/" ? "" : path}`;
+    url.pathname = `/${langParam(locale, numberFormat)}${path === "/" ? "" : path}`;
     return url;
   };
   const pass = () => {
     const url = target();
     const res = url ? NextResponse.rewrite(url, { request }) : NextResponse.next({ request });
-    // Aynı adres dile göre farklı içerik döndürür
+    // Aynı adres dile ve sayı yazımına göre farklı içerik döndürür
     res.headers.set("Vary", "Accept-Language, Cookie");
     return res;
   };
@@ -49,7 +52,7 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getUser();
-  const appPath = isLocale(first) ? path.slice(first.length + 1) || "/" : path;
+  const appPath = prefixed ? path.slice(first.length + 1) || "/" : path;
   const isPublic = PUBLIC_PATHS.some((p) => appPath === p || appPath.startsWith(`${p}/`));
 
   // Davet bağlantısı: oturum yoksa kodu çerezde tut, girişten sonra davete geri dön

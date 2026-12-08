@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
-import { locales } from "@savoop/core";
+import { locales, numberFormats } from "@savoop/core";
 import "../globals.css";
 
 import { themeInitScript } from "@/components/theme-toggle";
 import { I18nProvider } from "@/i18n/client";
 import { loadMessages } from "@/i18n/messages";
-import { getI18n, getLocale } from "@/i18n/server";
+import { langParam } from "@/i18n/cookie";
+import { getI18n, getLocale, getNumberFormat } from "@/i18n/server";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext", "cyrillic", "greek"] });
 const spaceGrotesk = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin", "latin-ext"] });
 
-/** Her dil için ayrı sayfa ağacı; proxy isteği kullanıcının diline yönlendirir */
+/** Her dil ve sayı yazımı için ayrı sayfa ağacı; proxy isteği kullanıcının diline ve seçtiği yazıma yönlendirir */
 export function generateStaticParams() {
-  return locales.map((lang) => ({ lang }));
+  return locales.flatMap((l) => numberFormats.map((nf) => ({ lang: langParam(l, nf) })));
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -23,6 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
   const locale = await getLocale();
+  const numberFormat = await getNumberFormat();
   const { dir } = await getI18n();
   const messages = await loadMessages(locale);
   return (
@@ -32,7 +34,7 @@ export default async function RootLayout({ children }: LayoutProps<"/[lang]">) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full font-sans">
-        <I18nProvider locale={locale} messages={messages}>
+        <I18nProvider locale={locale} numberFormat={numberFormat} messages={messages}>
           {children}
         </I18nProvider>
       </body>

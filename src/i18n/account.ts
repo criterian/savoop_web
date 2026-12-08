@@ -1,6 +1,6 @@
-import { fetchAccountLanguage, isLocale, matchLocale, syncEmailLanguage, type Locale } from "@savoop/core";
+import { fetchAccountLanguage, fetchAccountNumberFormat, isLocale, matchLocale, syncEmailLanguage, type Locale } from "@savoop/core";
 
-import { LANG_COOKIE } from "@/i18n/cookie";
+import { LANG_COOKIE, NUMBER_COOKIE } from "@/i18n/cookie";
 import { createClient } from "@/lib/supabase/client";
 
 /**
@@ -13,6 +13,17 @@ export async function adoptAccountLanguage(userId: string): Promise<void> {
     if (lang) document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
   } catch {
     // okunamazsa tarayıcının dili kullanılır
+  }
+}
+
+/** Girişten sonra: bu tarayıcıda sayı yazımı seçilmemişse hesapta kayıtlı yazım çereze yazılır */
+export async function adoptAccountNumberFormat(userId: string): Promise<void> {
+  if (document.cookie.split("; ").some((c) => c.startsWith(`${NUMBER_COOKIE}=`))) return;
+  try {
+    const format = await fetchAccountNumberFormat(createClient(), userId);
+    if (format !== "auto") document.cookie = `${NUMBER_COOKIE}=${format}; path=/; max-age=31536000; samesite=lax`;
+  } catch {
+    // okunamazsa dilin yazımı kullanılır
   }
 }
 

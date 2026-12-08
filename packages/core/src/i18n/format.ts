@@ -21,11 +21,51 @@ export function currencyDigits(currency: string): number {
 }
 
 /**
+ * Kullanıcının seçebildiği sayı yazımı (Ayarlar). 'auto': dilin alışılmış yazımı.
+ * period 1,234.56 (ABD, İngiltere, Çin…) · comma 1.234,56 (Türkiye, Almanya, İtalya, İspanya, Brezilya…)
+ * space 1 234,56 (Fransa, Rusya, İskandinavya…) · apostrophe 1'234.56 (İsviçre)
+ */
+export const numberFormats = ['auto', 'period', 'comma', 'space', 'apostrophe'] as const;
+export type NumberFormatId = (typeof numberFormats)[number];
+export const isNumberFormat = (v: unknown): v is NumberFormatId => typeof v === 'string' && (numberFormats as readonly string[]).includes(v);
+const FIXED_SEPARATORS: Record<Exclude<NumberFormatId, 'auto'>, { group: string; decimal: string }> = {
+  period: { group: ',', decimal: '.' },
+  comma: { group: '.', decimal: ',' },
+  space: { group: '\u202f', decimal: ',' },
+  apostrophe: { group: "'", decimal: '.' },
+};
+/** Bir dil ve sayı yazımı için binlik ve ondalık ayraçları */
+export function numberSeparators(locale: Locale, format: NumberFormatId = 'auto'): { group: string; decimal: string } {
+  return format === 'auto' ? { group: groupSep(locale), decimal: decimalSep(locale) } : FIXED_SEPARATORS[format];
+}
+/** Ayarlarda gösterilen örnek: "1.234.567,89" */
+export const numberFormatSample = (locale: Locale, format: NumberFormatId) => {
+  const { group, decimal } = numberSeparators(locale, format);
+  return `${groupDigits('1234567', group)}${decimal}89`;
+};
+
+/**
  * Dile göre sayı, para ve tarih biçimleri. Para birimi kullanıcının verisidir (TL, dolar…); yalnızca yazılışı dile göre değişir.
  * Para tutarları para biriminin kuruş hanesiyle gösterilir (1.250,00 ₺ / ₺1,250.00; yen gibi kuruşsuz birimler tam sayı).
+ * `numberFormat` seçildiyse sayıların binlik ve ondalık ayraçları ona göre yazılır; simgenin yeri dile göre kalır.
  */
-export function createFormat(locale: Locale) {
+export function createFormat(locale: Locale, numberFormat: NumberFormatId = 'auto') {
   const tag = intlLocale[locale];
+  const own = numberSeparators(locale);
+  const chosen = numberSeparators(locale, numberFormat);
+  const ownGroup = own.group.trim() === '' && own.group !== '' ? /[\s\u00a0\u202f]/ : null;
+  /** Dilin yazdığı sayıyı seçilen ayraçlarla yeniden yazar ("1.234,5" → "1,234.5"); simge ve metin olduğu gibi kalır */
+  const respell = (s: string, grouping = true): string => {
+    if (numberFormat === 'auto') return s;
+    return s.replace(/\d(?:[\d.,'’\s\u00a0\u202f]*\d)?/g, (span) => {
+      const at = span.lastIndexOf(own.decimal);
+      const intPart = (at < 0 ? span : span.slice(0, at)).replace(/\D/g, '');
+      const frac = at < 0 ? '' : span.slice(at + 1).replace(/\D/g, '');
+      // Rakamlar arasında dilin ayracı olmayan bir karakter varsa (ör. boşlukla ayrılmış iki sayı) dokunma
+      if (at < 0 && !span.split('').every((c) => /\d/.test(c) || c === own.group || (ownGroup && ownGroup.test(c)))) return span;
+      return `${grouping ? groupDigits(intPart, chosen.group) : intPart}${frac ? chosen.decimal + frac : ''}`;
+    });
+  };
   const nf0 = new Intl.NumberFormat(tag, { maximumFractionDigits: 0 });
   const nf2 = new Intl.NumberFormat(tag, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   const df = new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -56,13 +96,14 @@ export function createFormat(locale: Locale) {
     locale,
     tag,
     /** 1.250 · 1,250 */
-    number: (n: number) => nf0.format(n),
+    number: (n: number) => respell(nf0.format(n)),
     /** en çok iki ondalık: 1.250,5 */
-    decimal: (n: number) => nf2.format(n),
+    decimal: (n: number) => respell(nf2.format(n)),
     /** Belirli ondalıkla */
     fixed: (n: number, digits: number, grouping = true) =>
-      n.toLocaleString(tag, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: grouping }),
-    percent: (ratio: number, digits = 0) => new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: digits }).format(ratio),
+      respell(n.toLocaleString(tag, { minimumFractionDigits: digits, maximumFractionDigits: digits, useGrouping: grouping }), grouping),
+    percent: (ratio: number, digits = 0) => respell(new Intl.NumberFormat(tag, { style: 'percent', maximumFractionDigits: digits }).format(ratio)),
+    numberFormat,
     /** Para: para biriminin kuruş hanesiyle (1.250,00 ₺ · $12.50 · ¥1,250) */
     money(n: number, currency = 'TRY'): string {
       // -0,00 yazılmasın
@@ -70,25 +111,25 @@ export function createFormat(locale: Locale) {
       // Türkçede alışılan yazım: tutar önce, simge sonra (1.250,00 ₺, 12,50 $)
       if (locale === 'tr') {
         const d = currencyDigits(currency);
-        return `${v.toLocaleString(tag, { minimumFractionDigits: d, maximumFractionDigits: d })} ${symbol(currency)}`;
+        return respell(`${v.toLocaleString(tag, { minimumFractionDigits: d, maximumFractionDigits: d })} ${symbol(currency)}`);
       }
       try {
-        return moneyFormat(currency).format(v);
+        return respell(moneyFormat(currency).format(v));
       } catch {
-        return `${new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${currency}`;
+        return respell(`${new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v)} ${currency}`);
       }
     },
     /** Fiyat: her zaman iki ondalıkla (79,99 ₺ · ₺79.99) */
     price(n: number, currency = 'TRY'): string {
       const d = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-      if (locale === 'tr') return `${n.toLocaleString(tag, d)} ${symbol(currency)}`;
-      return new Intl.NumberFormat(tag, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', ...d }).format(n);
+      if (locale === 'tr') return respell(`${n.toLocaleString(tag, d)} ${symbol(currency)}`);
+      return respell(new Intl.NumberFormat(tag, { style: 'currency', currency, currencyDisplay: 'narrowSymbol', ...d }).format(n));
     },
     /** Kur fiyatı (TL): küçük kurlarda dört, diğerlerinde iki ondalık */
     rate(price: number): string {
       const d = price < 1 ? 4 : 2;
-      if (locale === 'tr') return `${price.toLocaleString(tag, { minimumFractionDigits: d, maximumFractionDigits: d })} ₺`;
-      return new Intl.NumberFormat(tag, { style: 'currency', currency: 'TRY', currencyDisplay: 'narrowSymbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(price);
+      if (locale === 'tr') return respell(`${price.toLocaleString(tag, { minimumFractionDigits: d, maximumFractionDigits: d })} ₺`);
+      return respell(new Intl.NumberFormat(tag, { style: 'currency', currency: 'TRY', currencyDisplay: 'narrowSymbol', minimumFractionDigits: d, maximumFractionDigits: d }).format(price));
     },
     currencySymbol: symbol,
     /** 12 Ara · Dec 12 */
@@ -140,10 +181,14 @@ export type Format = ReturnType<typeof createFormat>;
  * doğrulayıcılar (parseAmount…) ve forma geri yazılan değerler bunu kullanır.
  */
 let inputLocale: Locale = 'en';
-export const setInputLocale = (l: Locale) => {
+let inputFormat: NumberFormatId = 'auto';
+/** Formların dili ve kullanıcının seçtiği sayı yazımı (Ayarlar) */
+export const setInputLocale = (l: Locale, format: NumberFormatId = 'auto') => {
   inputLocale = l;
+  inputFormat = format;
 };
 export const getInputLocale = () => inputLocale;
+export const getInputFormat = () => inputFormat;
 /** Dilin ondalık ayracı (formatToParts her ortamda yok: "1,5" yazımının ikinci karakteri) */
 const decimalSep = (l: Locale) => new Intl.NumberFormat(intlLocale[l], { minimumFractionDigits: 1, useGrouping: false }).format(1.5).charAt(1) || '.';
 /** Dilin binlik ayracı ("1.234.567" yazımının ikinci karakteri): . , boşluk */
@@ -158,10 +203,11 @@ const SPACES = /[\s\u00a0\u202f'’]/g;
 const SEPARATORS = new Set(['.', ',', ' ', '\u00a0', '\u202f', "'", '’']);
 
 /** Sayıyı forma geri yazar: giriş dilinin binlik ve ondalık ayracıyla (1250.5 → "1.250,5" / "1,250.5") */
-export function inputNumber(n: number, locale: Locale = inputLocale): string {
+export function inputNumber(n: number, locale: Locale = inputLocale, format: NumberFormatId = inputFormat): string {
   if (!Number.isFinite(n)) return '';
+  const { group, decimal } = numberSeparators(locale, format);
   const [int, frac] = String(Math.abs(n)).includes('e') ? Math.abs(n).toFixed(6).replace(/0+$/, '').replace(/\.$/, '').split('.') : String(Math.abs(n)).split('.');
-  return `${n < 0 ? '-' : ''}${groupDigits(int, groupSep(locale))}${frac ? decimalSep(locale) + frac : ''}`;
+  return `${n < 0 ? '-' : ''}${groupDigits(int, group)}${frac ? decimal + frac : ''}`;
 }
 
 /** İki metnin ilk farklı olduğu konum */
@@ -176,9 +222,8 @@ const firstDiff = (a: string, b: string) => {
  * `prev` alanın önceki değeridir: yeni yazılan ayraç (klavyedeki . ya da ,) ondalık sayılır; yalnızca bir binlik ayracı
  * silindiyse onun solundaki rakam silinir. Yapıştırılan metin ("1.250,50", "1,250.50") çözümlenip yeniden yazılır.
  */
-export function formatAmountInput(next: string, prev = '', locale: Locale = inputLocale, maxDecimals = 2): string {
-  const dec = decimalSep(locale);
-  const group = groupSep(locale);
+export function formatAmountInput(next: string, prev = '', locale: Locale = inputLocale, maxDecimals = 2, format: NumberFormatId = inputFormat): string {
+  const { group, decimal: dec } = numberSeparators(locale, format);
   let raw = next;
 
   // Yalnızca bir binlik ayracı silindi: ayraç yeniden ekleneceği için onun solundaki rakamı sil
@@ -194,8 +239,8 @@ export function formatAmountInput(next: string, prev = '', locale: Locale = inpu
 
   // Yapıştırma: birden çok karakter birden geldi
   if (s.length - p.length > 1 && /[.,]/.test(s)) {
-    const n = parseLocaleNumber(s, locale, maxDecimals);
-    if (n != null) return (negative ? '-' : '') + inputNumber(n, locale);
+    const n = parseLocaleNumber(s, locale, maxDecimals, format);
+    if (n != null) return (negative ? '-' : '') + inputNumber(n, locale, format);
   }
 
   // Ondalık ayracın yeri: dilin ondalık ayracı; yoksa yeni yazılan . ya da ,
@@ -229,10 +274,10 @@ export function amountCaret(raw: string, caret: number, formatted: string): numb
  * Kullanıcının yazdığı tutar: hem "1.250,50" hem "1,250.50" kabul edilir.
  * Tek ayraç varsa dilin ondalık ayracı belirleyicidir; 3 haneli gruplar binlik sayılır.
  */
-export function parseLocaleNumber(raw: string, locale: Locale, maxDecimals = 2): number | null {
-  const s = raw.replace(/[\s  ₺$€£¥']/g, '');
+export function parseLocaleNumber(raw: string, locale: Locale, maxDecimals = 2, format: NumberFormatId = inputFormat): number | null {
+  const s = raw.replace(/[\s  ₺$€£¥'’]/g, '');
   if (!s) return null;
-  const dec = decimalSep(locale);
+  const dec = numberSeparators(locale, format).decimal;
   const lastDot = s.lastIndexOf('.');
   const lastComma = s.lastIndexOf(',');
   let normalized: string;

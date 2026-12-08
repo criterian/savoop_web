@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 
 import { Button, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
-import { adoptAccountLanguage, syncBrowserEmailLanguage } from "@/i18n/account";
+import { adoptAccountLanguage, adoptAccountNumberFormat, syncBrowserEmailLanguage } from "@/i18n/account";
 import { useI18n } from "@/i18n/client";
 
 import { OAuthButtons } from "./oauth-buttons";
@@ -59,6 +59,7 @@ export function LoginForm({ providers }: { providers: AuthProviders }) {
         const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) return setError(t.msg(authErrorMessage(err.message)));
         await adoptAccountLanguage(data.user.id);
+        await adoptAccountNumberFormat(data.user.id);
         await syncBrowserEmailLanguage();
         router.replace("/");
         router.refresh();

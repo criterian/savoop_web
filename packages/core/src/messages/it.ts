@@ -1399,6 +1399,11 @@ export const it: Messages = {
       placeholder: 'Vuoto: valore del paese ({rate})',
       title: 'Tasso di pagamento minimo',
     },
+    numberFormat: {
+      auto: 'Come la lingua ({sample})',
+      hint: 'Separatori delle migliaia e dei decimali per gli importi e i campi importo.',
+      label: 'Formato dei numeri',
+    },
     password: {
       hint: 'Almeno 8 caratteri, con lettere e numeri.',
       submit: 'Cambia password',

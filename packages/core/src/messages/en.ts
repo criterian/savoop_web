@@ -1398,6 +1398,11 @@ export const en = {
       placeholder: 'Empty: country default ({rate})',
       title: 'Minimum payment rate',
     },
+    numberFormat: {
+      auto: 'Language default ({sample})',
+      hint: 'Thousands and decimal separators used for amounts and in amount fields.',
+      label: 'Number format',
+    },
     password: {
       hint: 'At least 8 characters, with letters and numbers.',
       submit: 'Change password',

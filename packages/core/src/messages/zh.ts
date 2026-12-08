@@ -1378,6 +1378,11 @@ export const zh: Messages = {
       placeholder: '留空：国家默认值（{rate}）',
       title: '最低还款比例',
     },
+    numberFormat: {
+      auto: '跟随语言（{sample}）',
+      hint: '金额及金额输入框使用的千位分隔符和小数点。',
+      label: '数字格式',
+    },
     password: {
       hint: '至少 8 个字符，包含字母和数字。',
       submit: '修改密码',

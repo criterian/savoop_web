@@ -8,6 +8,7 @@ import { Avatar, PlanBadge } from "@/components/account-menu";
 import { AppBar } from "@/components/app-bar";
 import { Sidebar } from "@/components/sidebar";
 import { LanguageSelect } from "@/components/language-select";
+import { NumberFormatSelect } from "@/components/number-format-select";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { getAccount } from "@/lib/account";
 import { requireBudget } from "@/lib/data";
@@ -167,6 +168,7 @@ async function Settings() {
       <Section id="gorunum" title={t("settings.appearance.title")} description={t("settings.appearance.description")}>
         <div className={card}>
           <div className="max-w-sm"><LanguageSelect current={isLocale(lang) ? lang : null} /></div>
+          <div className="max-w-sm"><NumberFormatSelect /></div>
           <div className="max-w-sm"><ThemeToggle /></div>
         </div>
       </Section>

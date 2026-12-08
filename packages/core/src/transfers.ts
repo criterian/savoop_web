@@ -59,7 +59,7 @@ export function transferDetail(x: TransferTarget, { t, f }: { t: Translate; f: F
       if (/^-?\d+(\.\d+)?$/.test(d)) return t('transfer.detail.cardTotal', { amount: f.money(Number(d), x.currency) });
       if (!d.startsWith('Toplam borç ')) return d;
       // Eski biçim: sunucu tutarı Türkçe yazıyor ("Toplam borç 1.250,50 ₺"); kullanıcının diline ve kartın para birimine çevrilir
-      const n = parseLocaleNumber(d.slice(12), 'tr', 2);
+      const n = parseLocaleNumber(d.slice(12), 'tr', 2, 'auto');
       return t('transfer.detail.cardTotal', { amount: n == null ? d.slice(12) : f.money(n, x.currency) });
     }
     case 'loan':
