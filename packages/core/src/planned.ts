@@ -49,8 +49,12 @@ export function plannedTotals(rows: PlannedRow[]) {
   const t = { expectedExpense: 0, expectedIncome: 0, possibleExpense: 0, possibleIncome: 0 };
   for (const r of rows) {
     if (r.transaction_id) continue;
-    if (r.certainty === 'expected') r.kind === 'expense' ? (t.expectedExpense += r.amount) : (t.expectedIncome += r.amount);
-    else r.kind === 'expense' ? (t.possibleExpense += r.amount) : (t.possibleIncome += r.amount);
+    const expense = r.kind === 'expense';
+    if (r.certainty === 'expected') {
+      if (expense) t.expectedExpense += r.amount;
+      else t.expectedIncome += r.amount;
+    } else if (expense) t.possibleExpense += r.amount;
+    else t.possibleIncome += r.amount;
   }
   return t;
 }

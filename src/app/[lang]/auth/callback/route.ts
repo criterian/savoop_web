@@ -12,7 +12,7 @@ const to = (path: string) => new NextResponse(null, { status: 307, headers: { Lo
 
 /**
  * E-posta onay bağlantısı, şifre sıfırlama bağlantısı ve Google / Apple girişi buraya döner: kod oturuma çevrilir.
- * Sıfırlama bağlantısıyla açılan oturumda önce yeni şifre sorulur (/sifre).
+ * Sıfırlama bağlantısıyla açılan oturumda önce yeni şifre sorulur (/new-password).
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      const res = to(isRecoverySession(data.session?.access_token) ? "/sifre" : "/");
+      const res = to(isRecoverySession(data.session?.access_token) ? "/new-password" : "/");
       // Bu tarayıcıda dil seçilmemişse hesapta kayıtlı dil kullanılır
       const cookieLang = request.cookies.get(LANG_COOKIE)?.value;
       let lang = isLocale(cookieLang) ? cookieLang : null;

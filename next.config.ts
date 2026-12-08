@@ -7,6 +7,13 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   // Ortak paket (@savoop/core) packages/core altında; npm onu node_modules'a symlink olarak bağlar.
   transpilePackages: ["@savoop/core"],
+  // Eski adres: yeni şifre sayfası /sifre'den /new-password'e taşındı
+  async redirects() {
+    return [
+      { source: "/sifre", destination: "/new-password", permanent: true },
+      { source: "/:lang/sifre", destination: "/:lang/new-password", permanent: true },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
