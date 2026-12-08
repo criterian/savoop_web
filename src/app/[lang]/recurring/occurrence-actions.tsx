@@ -8,6 +8,7 @@ import { useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
+import { AmountInput } from "@/components/form";
 
 /** Tekrar satırındaki işlemler: gerçek tutar + ödendi/geldi, bu ay yok, geri al */
 export function OccurrenceActions({ o }: { o: OccurrenceRow }) {
@@ -37,7 +38,7 @@ export function OccurrenceActions({ o }: { o: OccurrenceRow }) {
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <input
+        <AmountInput
           aria-label={t("recurring.occ.amountAria", { name: o.name })} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
           placeholder={o.expected_amount != null ? `~${f.money(o.expected_amount)}` : t("common.amount")}
           className="min-h-9 w-28 rounded-lg border border-line bg-surface px-2 text-end text-sm tabular-nums outline-none focus:ring-2 focus:ring-primary"

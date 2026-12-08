@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
+import { AmountInput } from "@/components/form";
 
 /** Gerçekleşti (gerçek tutar ve tarihle işlem oluşturur) ya da geri al */
 export function PlannedActions({ item, today }: { item: PlannedRow; today: string }) {
@@ -54,7 +55,7 @@ export function PlannedActions({ item, today }: { item: PlannedRow; today: strin
   return (
     <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-surface-alt p-3 text-xs text-muted">
       <span>{t("planned.actualPrompt")}</span>
-      <input aria-label={t("common.amount")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${input} w-28`} />
+      <AmountInput aria-label={t("common.amount")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${input} w-28`} />
       <input aria-label={t("form.date")} type="date" lang={locale} value={parseDateTR(date) ?? ""} onChange={(e) => setDate(e.target.value ? formatDateTR(e.target.value) : "")} className={`${input} w-36`} />
       <input aria-label={t("form.timeOptional")} type="time" lang={locale} step={60} value={time} onChange={(e) => setTime(e.target.value.slice(0, 5))} className={`${input} w-28`} />
       <button type="button" disabled={busy}

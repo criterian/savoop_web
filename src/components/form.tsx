@@ -1,6 +1,6 @@
 "use client";
 
-import { currencies, formatDateTR, parseDateTR, type Msg } from "@savoop/core";
+import { amountCaret, currencies, formatAmountInput, formatDateTR, parseDateTR, type Msg } from "@savoop/core";
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 
 import { SearchSelect } from "@/components/search-select";
@@ -14,18 +14,48 @@ function useErrorText(error: FieldError): string | null {
 }
 import { useI18n } from "@/i18n/client";
 
-export function Field({ label, hint, error: err, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: FieldError }) {
+/**
+ * Sayı alanı: yazarken binlik ayraçlar kendiliğinden eklenir (1250000 → 1.250.000), imleç yerinde kalır.
+ * `decimals` en çok kaç ondalık yazılabileceğidir (tutar 2, miktar/birim fiyat 6).
+ */
+export function AmountInput({ decimals = 2, onChange, ...props }: InputHTMLAttributes<HTMLInputElement> & { decimals?: number }) {
+  return (
+    <input
+      inputMode="decimal"
+      autoComplete="off"
+      {...props}
+      onChange={(e) => {
+        const el = e.target;
+        const raw = el.value;
+        const next = formatAmountInput(raw, String(props.value ?? ""), undefined, decimals);
+        if (next !== raw) {
+          const pos = amountCaret(raw, el.selectionStart ?? raw.length, next);
+          el.value = next;
+          try {
+            el.setSelectionRange(pos, pos);
+          } catch {
+            // bazı alan türleri imleç konumunu desteklemez
+          }
+        }
+        onChange?.(e);
+      }}
+    />
+  );
+}
+
+export function Field({ label, hint, error: err, decimals, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; error?: FieldError; decimals?: number }) {
   const error = useErrorText(err);
   const id = props.id ?? props.name;
+  const inputProps = {
+    id,
+    "aria-invalid": error ? true : undefined,
+    className: `min-h-12 rounded-xl border bg-surface px-3.5 text-base outline-none focus:ring-2 focus:ring-primary ${error ? "border-accent" : "border-line"}`,
+    ...props,
+  };
   return (
     <label htmlFor={id} className="flex flex-col gap-1.5">
       <span className="text-sm font-semibold">{label}</span>
-      <input
-        id={id}
-        aria-invalid={error ? true : undefined}
-        className={`min-h-12 rounded-xl border bg-surface px-3.5 text-base outline-none focus:ring-2 focus:ring-primary ${error ? "border-accent" : "border-line"}`}
-        {...props}
-      />
+      {props.inputMode === "decimal" ? <AmountInput decimals={decimals} {...inputProps} /> : <input {...inputProps} />}
       {error ? <span className="text-xs text-accent-text">{error}</span> : hint ? <span className="text-xs text-muted">{hint}</span> : null}
     </label>
   );

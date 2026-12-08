@@ -83,8 +83,8 @@ export function HoldingForm({ budgetId, editing, rates }: { budgetId: string; ed
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("common.name")} placeholder={t("wealth.holdings.namePlaceholder")} {...bind("name")} />
         <Field label={t("wealth.holdings.unit")} placeholder={t("wealth.holdings.unitPlaceholder")} {...bind("unit")} />
-        <Field label={t("wealth.holdings.quantity")} placeholder={t("rates.alert.example", { value: fmt.number(100) })} inputMode="decimal" {...bind("quantity")} />
-        {rate ? null : <Field label={t("wealth.holdings.unitPrice", { unit: fmt.currencySymbol("TRY") })} placeholder={t("rates.alert.example", { value: fmt.decimal(42.35) })} inputMode="decimal" hint={t("wealth.holdings.unitPriceHint")} {...bind("unitPrice")} />}
+        <Field label={t("wealth.holdings.quantity")} placeholder={t("rates.alert.example", { value: fmt.number(100) })} inputMode="decimal" decimals={6} {...bind("quantity")} />
+        {rate ? null : <Field label={t("wealth.holdings.unitPrice", { unit: fmt.currencySymbol("TRY") })} placeholder={t("rates.alert.example", { value: fmt.decimal(42.35) })} inputMode="decimal" decimals={6} hint={t("wealth.holdings.unitPriceHint")} {...bind("unitPrice")} />}
         <Field label={t("wealth.holdings.cost", { unit: fmt.currencySymbol("TRY") })} placeholder={t("wealth.holdings.costPlaceholder")} inputMode="decimal" {...bind("costTotal")} />
         <Field label={t("wealth.noteOptional")} placeholder={t("wealth.holdings.notePlaceholder")} {...bind("note")} />
       </div>

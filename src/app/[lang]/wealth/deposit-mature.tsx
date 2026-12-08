@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
+import { AmountInput } from "@/components/form";
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -64,7 +65,7 @@ export function DepositMature({ deposit, accounts, today }: { deposit: DepositRo
     <div className="flex w-full flex-col gap-2 rounded-xl bg-surface-alt p-3 text-xs text-muted">
       <label className="flex flex-wrap items-center gap-2">
         {t("wealth.mature.interest", { unit: f.currencySymbol(deposit.currency) })}
-        <input inputMode="decimal" value={interest} onChange={(e) => setInterest(e.target.value)} className={`${input} w-28`} />
+        <AmountInput inputMode="decimal" value={interest} onChange={(e) => setInterest(e.target.value)} className={`${input} w-28`} />
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex items-center gap-1.5"><input type="radio" checked={mode === "renew"} onChange={() => setMode("renew")} /> {t("wealth.mature.renew")}</label>
@@ -73,7 +74,7 @@ export function DepositMature({ deposit, accounts, today }: { deposit: DepositRo
       {mode === "renew" ? (
         <div className="flex flex-wrap items-center gap-2">
           <input aria-label={t("wealth.mature.newDate")} type="date" lang={locale} value={until} onChange={(e) => setUntil(e.target.value)} className={`${input} w-40`} />
-          <input aria-label={t("wealth.mature.newRate")} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} className={`${input} w-20`} />
+          <AmountInput aria-label={t("wealth.mature.newRate")} inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} className={`${input} w-20`} />
           <span>{t("wealth.mature.perYear")}</span>
         </div>
       ) : (

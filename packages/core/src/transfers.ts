@@ -7,7 +7,7 @@ import type { ISODate } from './dates.ts';
 import { formatDateTR, optionalTime, parseAmount, parseDateTR, withEntryTime, type FieldErrors } from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
 import { addDebtPayment } from './loans.ts';
-import { inputNumber, type Format } from './i18n/format.ts';
+import { inputNumber, parseLocaleNumber, type Format } from './i18n/format.ts';
 import { msg, type MessageKey, type Msg, type Translate } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -57,7 +57,10 @@ export function transferDetail(x: TransferTarget, { t, f }: { t: Translate; f: F
       return t(d === 'cash' || d === 'Nakit' ? 'transfer.detail.cash' : isBankTarget(x) ? 'transfer.detail.bank' : 'transfer.detail.savings');
     case 'card': {
       if (/^-?\d+(\.\d+)?$/.test(d)) return t('transfer.detail.cardTotal', { amount: f.money(Number(d), x.currency) });
-      return d.startsWith('Toplam borç ') ? t('transfer.detail.cardTotal', { amount: d.slice(12) }) : d;
+      if (!d.startsWith('Toplam borç ')) return d;
+      // Eski biçim: sunucu tutarı Türkçe yazıyor ("Toplam borç 1.250,50 ₺"); kullanıcının diline ve kartın para birimine çevrilir
+      const n = parseLocaleNumber(d.slice(12), 'tr', 2);
+      return t('transfer.detail.cardTotal', { amount: n == null ? d.slice(12) : f.money(n, x.currency) });
     }
     case 'loan':
       return t('transfer.detail.nextInstallment');

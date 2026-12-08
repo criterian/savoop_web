@@ -10,6 +10,7 @@ import { useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
+import { AmountInput } from "@/components/form";
 
 
 interface Draft { id?: string; code: string; direction: AlertDirection; target: string }
@@ -135,7 +136,7 @@ export function RateAlertsPanel({ alerts, all, isPro, draftCode, onClose }: {
               </div>
             </fieldset>
             <label className="flex flex-col gap-1 text-xs font-semibold">{t("rates.alert.target", { symbol: f.currencySymbol("TRY") })}
-              <input className={input} inputMode="decimal" value={draft.target} autoFocus placeholder={current ? t("rates.alert.now", { price: alertTargetDraft(current.price, f) }) : t("rates.alert.example", { value: f.fixed(45.5, 2, false) })}
+              <AmountInput className={input} inputMode="decimal" decimals={4} value={draft.target} autoFocus placeholder={current ? t("rates.alert.now", { price: alertTargetDraft(current.price, f) }) : t("rates.alert.example", { value: f.fixed(45.5, 2, false) })}
                 onChange={(e) => {
                   const target = e.target.value;
                   const v = validateAlertTarget(target);

@@ -7,6 +7,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useI18n } from "@/i18n/client";
+import { AmountInput } from "@/components/form";
 
 export interface FilterChoices {
   accounts: { id: string; name: string }[];
@@ -144,10 +145,10 @@ export function TransactionFilters({ filter, choices, from, to }: {
               <input className={input} placeholder={t("entry.expenseNotePlaceholder")} value={draft.search} onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))} />
             </label>
             <label className="flex flex-col gap-1 text-sm font-semibold">{t("filters.min", { unit: fmt.currencySymbol("TRY") })}
-              <input className={input} inputMode="decimal" placeholder="0" value={draft.min} onChange={(e) => setDraft((d) => ({ ...d, min: e.target.value }))} />
+              <AmountInput className={input} inputMode="decimal" placeholder="0" value={draft.min} onChange={(e) => setDraft((d) => ({ ...d, min: e.target.value }))} />
             </label>
             <label className="flex flex-col gap-1 text-sm font-semibold">{t("filters.max", { unit: fmt.currencySymbol("TRY") })}
-              <input className={input} inputMode="decimal" placeholder={t("filters.unlimited")} value={draft.max} onChange={(e) => setDraft((d) => ({ ...d, max: e.target.value }))} />
+              <AmountInput className={input} inputMode="decimal" placeholder={t("filters.unlimited")} value={draft.max} onChange={(e) => setDraft((d) => ({ ...d, max: e.target.value }))} />
             </label>
           </div>
           {choices.members.length > 1 ? (

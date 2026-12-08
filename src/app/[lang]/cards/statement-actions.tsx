@@ -9,6 +9,7 @@ import { useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
+import { AmountInput } from "@/components/form";
 
 /** Ekstre satırındaki işlemler: tamamını / asgariyi / başka tutarı öde, ödemeyi geri al */
 export function StatementActions({ s, today, accounts }: { s: StatementRow; today: string; accounts: AccountRow[] }) {
@@ -70,7 +71,7 @@ export function StatementActions({ s, today, accounts }: { s: StatementRow; toda
           </button>
         ))}
         <span className="flex items-center gap-1">
-          <input aria-label={t("cards.otherAmount")} inputMode="decimal" placeholder={t("cards.otherAmount")} value={amount} onChange={(e) => setAmount(e.target.value)}
+          <AmountInput aria-label={t("cards.otherAmount")} inputMode="decimal" placeholder={t("cards.otherAmount")} value={amount} onChange={(e) => setAmount(e.target.value)}
             className="min-h-9 w-32 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:ring-2 focus:ring-primary" />
           <button type="button" disabled={busy} className={chip}
             onClick={() => {

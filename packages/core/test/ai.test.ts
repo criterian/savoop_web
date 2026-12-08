@@ -11,7 +11,7 @@ const draft: QuickEntryDraft = {
 
 test('taslak forma çevrilir', () => {
   assert.deepEqual(draftToExpenseForm(draft), {
-    kind: 'expense', amount: '1250,5', accountId: 'k1', categoryId: 'c1', occurredOn: '01.12.2026', occurredTime: '', description: 'Migros',
+    kind: 'expense', amount: '1.250,5', accountId: 'k1', categoryId: 'c1', occurredOn: '01.12.2026', occurredTime: '', description: 'Migros',
   });
   assert.ok(draftIsComplete(draft));
   assert.ok(!draftIsComplete({ ...draft, amount: null }));

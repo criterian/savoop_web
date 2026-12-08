@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
+import { AmountInput } from "@/components/form";
 
 /** Satır içi fiyat güncelleme */
 export function HoldingPrice({ holding }: { holding: HoldingRow }) {
@@ -44,7 +45,7 @@ export function HoldingPrice({ holding }: { holding: HoldingRow }) {
   return (
     <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-surface-alt p-3 text-xs text-muted">
       <span>1 {holding.unit} =</span>
-      <input aria-label={t("wealth.holdings.unitPriceAria")} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
+      <AmountInput aria-label={t("wealth.holdings.unitPriceAria")} inputMode="decimal" decimals={6} value={price} onChange={(e) => setPrice(e.target.value)}
         className="min-h-9 w-28 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:ring-2 focus:ring-primary" />
       <span>{f.currencySymbol("TRY")}</span>
       <button type="button" disabled={busy} onClick={save} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-semibold text-on-primary disabled:opacity-60">{t("common.save")}</button>

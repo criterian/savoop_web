@@ -4,7 +4,7 @@ import { effectiveMinPaymentRate, getInputLocale, inputNumber, parseLocaleNumber
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { Button, Notice } from "@/components/form";
+import { AmountInput, Button, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
 
@@ -45,7 +45,7 @@ export function MinRateForm({ budgetId, current, countryRate }: { budgetId: stri
       </p>
       <label className="flex max-w-xs items-center gap-2 rounded-xl border border-line bg-surface-alt px-3.5 focus-within:ring-2 focus-within:ring-primary">
         <span className="text-sm font-semibold text-muted">%</span>
-        <input
+        <AmountInput
           aria-label={t("settings.minRate.aria")}
           aria-invalid={!valid || undefined}
           inputMode="decimal"

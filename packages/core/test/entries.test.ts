@@ -90,7 +90,7 @@ test('form doldurma ve geri doğrulama aynı değeri verir', async () => {
   const e = await import('../src/entries.ts');
   const card = { id: 'c', name: 'Bonus', last4: '4321', credit_limit: 80000.5, due_day: 12, statement_day: null, min_payment_rate: 0.3 };
   const f = e.cardFormFrom(card);
-  assert.deepEqual(f, { name: 'Bonus', dueDay: '12', statementDay: '', creditLimit: '80000,5', last4: '4321', minRate: '30' });
+  assert.deepEqual(f, { name: 'Bonus', dueDay: '12', statementDay: '', creditLimit: '80.000,5', last4: '4321', minRate: '30' });
   const v = e.validateCard(f);
   assert.ok(v.ok && v.value.creditLimit === 80000.5 && v.value.minPaymentRate === 0.3);
   const bad = e.validateCard({ ...f, minRate: '150' });

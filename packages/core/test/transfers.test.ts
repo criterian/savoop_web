@@ -1,8 +1,8 @@
-import './i18n-setup.ts';
+import { enI18n, trI18n } from './i18n-setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { emptyUnifiedTransfer, suggestAmount, validateUnifiedTransfer, type TransferTarget } from '../src/transfers.ts';
+import { emptyUnifiedTransfer, suggestAmount, transferDetail, validateUnifiedTransfer, type TransferTarget } from '../src/transfers.ts';
 
 const targets = [
   { kind: 'account', id: 'a1', name: 'Vadesiz', detail: null, amount: 5000, due_date: null, currency: 'TRY' },
@@ -16,7 +16,7 @@ const targets = [
 ] as TransferTarget[];
 
 test('suggestAmount: kart, kredi, borçta önerilir; hesapta boş', () => {
-  assert.equal(suggestAmount(targets[3]), '4250,5');
+  assert.equal(suggestAmount(targets[3]), '4.250,5');
   assert.equal(suggestAmount(targets[0]), '');
 });
 
@@ -55,4 +55,12 @@ test('validateUnifiedTransfer: döviz', () => {
   assert.ok(usdLoanFromTl.ok);
   assert.equal(suggestAmount(targets.find((t) => t.id === 'l2'), 'TRY'), '');
   assert.equal(suggestAmount(targets.find((t) => t.id === 'l2'), 'USD'), '500');
+});
+
+test('transferDetail: kart borcu kullanıcının dilinde ve kuruşuyla', () => {
+  const card = { ...targets[3], detail: 'Toplam borç 4.250,50 ₺' } as TransferTarget;
+  assert.equal(transferDetail(card, enI18n), enI18n.t('transfer.detail.cardTotal', { amount: '₺4,250.50' }));
+  assert.equal(transferDetail(card, trI18n), trI18n.t('transfer.detail.cardTotal', { amount: '4.250,50 ₺' }));
+  // eski sunucu biçimi (kuruşsuz)
+  assert.equal(transferDetail({ ...card, detail: 'Toplam borç 4.250 ₺' }, enI18n), enI18n.t('transfer.detail.cardTotal', { amount: '₺4,250.00' }));
 });

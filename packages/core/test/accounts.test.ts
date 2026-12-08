@@ -49,13 +49,43 @@ test('accountChoices: varsayılan hesap null, döviz hesabı kodla, TL-only seç
   assert.deepEqual(accountChoices([], [], { cards: false, fallbackLabel: trI18n.t('accounts.bankOrCash') }), [{ value: null, label: 'Banka / nakit', currency: 'TRY' }]);
 });
 
-test('money: TL tam sayı, döviz kuruşlu ve sembollü', async () => {
+test('money: her para birimi kuruşuyla ve sembollü', async () => {
   const { currencyLabel } = await import('../src/format.ts');
   const money = trI18n.f.money;
-  assert.equal(money(1250.6), '1.251 ₺');
-  assert.equal(money(1250.5, 'USD'), '1.250,5 $');
-  assert.equal(money(99, 'CHF'), '99 CHF');
+  assert.equal(money(1250.6), '1.250,60 ₺');
+  assert.equal(money(-0.001), '0,00 ₺');
+  assert.equal(money(1234567, 'JPY'), '1.234.567 ¥');
+  assert.equal(money(1250.5, 'USD'), '1.250,50 $');
+  assert.equal(money(99, 'CHF'), '99,00 CHF');
   assert.equal(currencyLabel('EUR', trI18n.t), 'EUR · Euro');
-  assert.equal(enI18n.f.money(1250.5, 'USD'), '$1,250.5');
-  assert.equal(enI18n.f.money(1250.6), '₺1,251');
+  assert.equal(enI18n.f.money(1250.5, 'USD'), '$1,250.50');
+  assert.equal(enI18n.f.money(1250.6), '₺1,250.60');
+});
+
+test('formatAmountInput: yazarken binlik ayraç, ondalık korunur', async () => {
+  const { formatAmountInput: F, inputNumber } = await import('../src/i18n/format.ts');
+  const type = (locale: 'tr' | 'en' | 'fr', keys: string, max = 2) => {
+    let v = '';
+    for (const k of keys) v = F(k === '<' ? v.slice(0, -1) : v + k, v, locale, max);
+    return v;
+  };
+  assert.equal(type('tr', '1250000'), '1.250.000');
+  assert.equal(type('tr', '1250,5'), '1.250,5');
+  assert.equal(type('tr', '1250.5'), '1.250,5'); // klavyedeki nokta ondalık sayılır
+  assert.equal(type('tr', '12,345'), '12,34');
+  assert.equal(type('tr', '12,123456', 6), '12,123456');
+  assert.equal(type('en', '1250000.25'), '1,250,000.25');
+  assert.equal(type('en', '1250,5'), '1,250.5');
+  assert.equal(type('fr', '1234567,8'), '1 234 567,8');
+  assert.equal(type('tr', ',5'), '0,5');
+  assert.equal(type('tr', '007'), '7');
+  assert.equal(type('tr', '1250<'), '125');
+  assert.equal(F('-1500', '-150', 'tr'), '-1.500');
+  // binlik ayracı silinirse solundaki rakam silinir
+  assert.equal(F('1250', '1.250', 'tr'), '250');
+  // yapıştırma
+  assert.equal(F('1250.50', '', 'tr'), '1.250,5');
+  assert.equal(F('1.250,50', '', 'tr'), '1.250,5');
+  assert.equal(inputNumber(1250.5, 'tr'), '1.250,5');
+  assert.equal(inputNumber(-12500, 'en'), '-12,500');
 });

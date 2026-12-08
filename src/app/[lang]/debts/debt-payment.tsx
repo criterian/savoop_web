@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
+import { AmountInput } from "@/components/form";
 
 /** Satır içi tahsilat / ödeme (kısmi olabilir) */
 export function DebtPayment({ debt, accounts, today }: { debt: DebtRow; accounts: AccountRow[]; today: string }) {
@@ -47,7 +48,7 @@ export function DebtPayment({ debt, accounts, today }: { debt: DebtRow; accounts
   const input = "min-h-9 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:ring-2 focus:ring-primary";
   return (
     <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-surface-alt p-3 text-xs text-muted">
-      <input aria-label={t("common.amount")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${input} w-28`} />
+      <AmountInput aria-label={t("common.amount")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${input} w-28`} />
       <input type="date" lang={locale} aria-label={t("form.date")} value={date} onChange={(e) => setDate(e.target.value)} className={input} />
       <select aria-label={lent ? t("debts.toAccount") : t("debts.fromAccount")} value={accountId} onChange={(e) => setAccountId(e.target.value)} className={input}>
         <option value="">{t("debts.noAccount")}</option>
