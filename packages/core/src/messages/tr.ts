@@ -1132,6 +1132,10 @@ export const tr: Messages = {
     micDenied: 'Mikrofon izni verilmedi. Tarayıcının adres çubuğundan izin verebilirsin.',
     noSpeech: 'Ses algılanmadı. Tekrar dene.',
     placeholder: 'ör. Dün Migros\'ta 850 TL, Bonus\'la',
+    redirect: {
+      refund: 'İadeyi kaydetmek için ilgili harcamayı açıp “{action}” seç.',
+      section: 'Bu işlem “{menu}” altındaki “{section}” ile kaydedilir.',
+    },
     seeMembership: 'Üyeliği incele',
     speak: 'Sesle söyle',
     speechFailed: 'Ses tanınamadı. Yazarak deneyebilirsin.',

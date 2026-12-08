@@ -1132,6 +1132,10 @@ export const pt: Messages = {
     micDenied: 'O acesso ao microfone não foi permitido. Você pode permitir pela barra de endereço do navegador.',
     noSpeech: 'Nenhuma fala detectada. Tente de novo.',
     placeholder: 'ex.: 85 no mercado ontem, com meu Visa',
+    redirect: {
+      refund: 'Para registrar um reembolso, abra a despesa e escolha “{action}”.',
+      section: 'Isso é registrado em “{section}”, dentro de “{menu}”.',
+    },
     seeMembership: 'Ver assinatura',
     speak: 'Falar',
     speechFailed: 'Não foi possível reconhecer a fala. Tente digitar.',

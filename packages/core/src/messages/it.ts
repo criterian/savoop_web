@@ -1132,6 +1132,10 @@ export const it: Messages = {
     micDenied: 'L\'accesso al microfono non è stato consentito. Puoi consentirlo dalla barra degli indirizzi del browser.',
     noSpeech: 'Nessuna voce rilevata. Riprova.',
     placeholder: 'es. 25 al supermercato ieri, con la mia Visa',
+    redirect: {
+      refund: 'Per registrare un rimborso, apri la spesa e scegli «{action}».',
+      section: 'Si registra con «{section}» in «{menu}».',
+    },
     seeMembership: 'Vedi abbonamento',
     speak: 'Detta',
     speechFailed: 'Impossibile riconoscere la voce. Puoi provare a scrivere.',

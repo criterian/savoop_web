@@ -1,5 +1,6 @@
 // Savoop Pro: doğal dille hızlı giriş.
-// "Dün Migros'ta 850 TL, Bonus'la" → { tür, tutar, hesap, kategori, tarih, saat, not } taslağı.
+// "Dün Migros'ta 850 TL, Bonus'la" ya da "Lunch today 32" → { tür, tutar, hesap, kategori, tarih, saat, not } taslağı.
+// Metin herhangi bir dilde olabilir; soru ve uyarılar uygulamanın dilinde (lang) yazılır.
 // Hiçbir şey kaydedilmez; uygulama taslağı formda açar, kullanıcı kontrol edip kaydeder.
 //
 // Sunucuda gereken ortam değişkenleri: ANTHROPIC_API_KEY (Edge Functions servisine),
@@ -29,26 +30,33 @@ interface Context {
   examples: { text: string; category_id: string }[];
 }
 
-// Sabit talimat: önbelleğe uygun olsun diye kişisel veri içermez
-const SYSTEM = `Sen Savoop adlı kişisel bütçe uygulamasının hızlı giriş yardımcısısın.
-Kullanıcının yazdığı kısa Türkçe metinden TEK bir hesap hareketi taslağı çıkarırsın: bir harcama ya da tek seferlik bir gelir.
-Taslak kaydedilmez; kullanıcı formda kontrol edip kaydeder. Emin olmadığın alanı boş (null) bırak, uydurma.
+// Sabit talimat: önbelleğe uygun olsun diye kişisel veri ve dil içermez (dil kullanıcı mesajında)
+const SYSTEM = `You are the quick-entry assistant of Savoop, a personal budgeting app.
+From a short text the user typed or said, extract ONE account entry draft: an expense or a one-off income.
+The text can be in any language (English, Turkish, German, French, Italian, Spanish, Portuguese, Chinese, Russian, Arabic, …) and may mix languages.
+The draft is not saved; the user checks it in a form and saves it. Leave any field you are not sure about empty (null); never invent values.
 
-Kurallar:
-- kind: Para çıktıysa "expense", para girdiyse (ikramiye, prim, satış, hediye, serbest iş ödemesi, faiz dışı tek seferlik gelir) "income". Belirsizse "expense".
-- amount: Türk yazımını çöz: "1.250,50" = 1250.5, "2,5 bin" ya da "2.5k" = 2500, "850 lira/TL/₺" = 850. Tutar yoksa null.
-- account: Yalnızca listedeki referanslardan seç. Kart ya da hesap adı, bankası ya da takma adı geçiyorsa (ör. "Bonus'la", "Maximiles", "nakit", "cüzdandan") onu seç.
-  Sadece "kartla" denip tek kredi kartı varsa onu seç; birden çok kart varsa null. Hiç belirtilmemişse null (uygulama varsayılan hesabı kullanır).
-  Gelir kredi kartına yazılamaz; gelirde kart seçme.
-- category: Hareketin türüne uygun listeden (gider için gider, gelir için gelir kategorisi) en yakın olanı seç.
-  Bütçenin geçmiş örnekleri kullanıcının alışkanlığını gösterir; aynı ya da benzer yer/ürün için önce onlara uy. Makul bir eşleşme yoksa null.
-- occurred_on: YYYY-AA-GG. Göreli ifadeleri verilen bugüne göre çöz ("dün", "önceki gün", "geçen cuma", "3 gün önce", "ayın 5'i").
-  Tarih yoksa bugün.
-- occurred_time: SS:DD, yalnızca saat açıkça söylenmişse ("14.30'da", "sabah 9'da"). Yoksa null.
-- description: Kısa not: yer ya da ne alındığı ("Migros", "Kahve", "Eski telefon satışı"). Tam cümle yazma; metinde yoksa null.
-- question: Metin bir para hareketi değilse ya da tutar anlaşılmıyorsa kullanıcıya tek kısa Türkçe soru/uyarı yaz; aksi halde null.
-  İade, transfer, kart borcu ödemesi, taksitli alışveriş ya da borç verme gibi başka işlemler için: hareketi çıkarma, question alanında bunun uygulamada hangi bölümden yapılacağını söyle
-  (iade: ilgili harcamanın üzerinden "İade al"; transfer ve kart ödemesi: "Transfer / ödeme"; taksit: "Taksitli alışveriş"; borç: "Borç verdim / aldım").`;
+Rules:
+- kind: "expense" if money went out; "income" if money came in (bonus, sale, gift, freelance payment, one-off income other than interest). If unclear, "expense".
+- amount: Read the number the way the text's language writes it. Thousands and decimal separators differ: "1.250,50" (tr, de, es, it, pt) and "1,250.50" (en, zh) are both 1250.5; "1 250,50" (fr, ru) too.
+  Shorthands: "2,5 bin", "2.5k", "2,5 Tsd.", "2.5千", "2,5 тыс." = 2500; "3万" = 30000. Currency words or signs ("lira", "TL", "₺", "euros", "€", "$") are not part of the number. Arabic-Indic digits count as digits. No amount: null.
+- account: Choose only from the listed refs. If a card or account name, its bank or a nickname is mentioned (e.g. "with my Visa", "Bonus'la", "cash", "from my wallet"), choose it.
+  If only "by card" is said and there is exactly one credit card, choose it; with several cards, null. Not mentioned: null (the app uses the default account).
+  Income cannot go to a credit card; never choose a card for income.
+- category: From the list, matching the entry's kind (expense categories for expenses, income categories for income), pick the closest one. Category names may be in a different language than the text: match by meaning.
+  The budget's past examples show the user's habits; for the same or a similar place or item follow them first. No reasonable match: null.
+- occurred_on: YYYY-MM-DD. Resolve relative expressions against the given today ("yesterday", "the day before yesterday", "last Friday", "3 days ago", "on the 5th"). No date: today.
+- occurred_time: HH:MM, only if a time is explicitly said ("at 14.30", "9 in the morning"). Otherwise null.
+- description: A short note: the place or what was bought ("Migros", "Coffee", "Old phone sale"), in the language the user wrote it. No full sentences; null if the text has none.
+- redirect: If the text is a refund, a transfer between accounts, a credit card payment, an installment purchase, or lending/borrowing money between people, it is not a quick entry:
+  set redirect to "refund", "transfer" (transfers and card payments), "installment" or "debt"; the other fields may stay null. Otherwise null.
+- question: If the text is not a money movement or the amount cannot be understood, write one short question or note to the user in the reply language given in the message; otherwise null.
+  When redirect is set, also write in question one short sentence in the reply language saying which section of the app handles it.`;
+
+const LANG_NAMES: Record<string, string> = {
+  en: "English", tr: "Turkish", de: "German", fr: "French", it: "Italian", es: "Spanish",
+  pt: "Brazilian Portuguese", zh: "Simplified Chinese", ru: "Russian", ar: "Arabic",
+};
 
 const ref = (prefix: string, i: number) => `${prefix}${i + 1}`;
 
@@ -57,7 +65,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return reply(405, { error: "method_not_allowed" });
   if (!Deno.env.get("ANTHROPIC_API_KEY")) return reply(503, { error: "not_configured" });
 
-  let body: { budget_id?: string; text?: string; today?: string; now?: string };
+  let body: { budget_id?: string; text?: string; today?: string; now?: string; lang?: string };
   try {
     body = await req.json();
   } catch {
@@ -66,6 +74,8 @@ Deno.serve(async (req) => {
   const text = (body.text ?? "").trim().slice(0, MAX_TEXT);
   const today = /^\d{4}-\d{2}-\d{2}$/.test(body.today ?? "") ? body.today! : new Date().toISOString().slice(0, 10);
   const now = /^\d{2}:\d{2}$/.test(body.now ?? "") ? body.now! : null;
+  // Eski istemciler dil göndermez: onlar yalnızca Türkçeydi
+  const lang = body.lang && LANG_NAMES[body.lang] ? body.lang : body.lang ? "en" : "tr";
   if (!body.budget_id || text.length < 2) return reply(400, { error: "bad_request" });
 
   // Kullanıcının kendi oturumuyla: yetki, Pro ve kota veritabanında denetlenir
@@ -97,20 +107,21 @@ Deno.serve(async (req) => {
     occurred_on: z.string().nullable(),
     occurred_time: z.string().nullable(),
     description: z.string().nullable(),
+    redirect: z.enum(["refund", "transfer", "installment", "debt"]).nullable(),
     question: z.string().nullable(),
   });
 
   const context = {
-    bugun: today,
-    simdi: now,
-    hesaplar: accounts.map((a) => ({
-      ref: a.ref, ad: a.name, tur: a.kind === "credit_card" ? "kredi kartı" : a.kind === "cash" ? "nakit" : "banka hesabı",
-      para_birimi: a.currency, varsayilan: a.is_default,
+    today,
+    now,
+    accounts: accounts.map((a) => ({
+      ref: a.ref, name: a.name, type: a.kind === "credit_card" ? "credit card" : a.kind === "cash" ? "cash" : "bank account",
+      currency: a.currency, default: a.is_default,
     })),
-    kategoriler: categories.map((c) => ({ ref: c.ref, tur: c.kind === "income" ? "gelir" : "gider", ad: c.name })),
-    gecmis_ornekler: ctx.examples
+    categories: categories.map((c) => ({ ref: c.ref, kind: c.kind, name: c.name })),
+    past_examples: ctx.examples
       .filter((e) => catRef.has(e.category_id))
-      .map((e) => ({ metin: e.text, kategori: catRef.get(e.category_id) })),
+      .map((e) => ({ text: e.text, category: catRef.get(e.category_id) })),
   };
 
   const client = new Anthropic();
@@ -123,7 +134,7 @@ Deno.serve(async (req) => {
       system: SYSTEM,
       messages: [{
         role: "user",
-        content: `Bütçe bilgisi:\n${JSON.stringify(context)}\n\nKullanıcının yazdığı metin:\n${text}`,
+        content: `Reply language for question: ${LANG_NAMES[lang]}\n\nBudget:\n${JSON.stringify(context)}\n\nText the user wrote:\n${text}`,
       }],
     });
     if (response.stop_reason === "refusal") return reply(422, { error: "refused" });
@@ -151,6 +162,7 @@ Deno.serve(async (req) => {
     occurred_on: occurredOn,
     occurred_time: occurredTime,
     description: draft.description?.trim() || null,
+    redirect: draft.redirect ?? null,
     question: draft.question?.trim() || null,
     remaining: ctx.remaining,
   });

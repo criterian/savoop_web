@@ -1131,6 +1131,10 @@ export const en = {
     micDenied: 'Microphone access wasn\'t allowed. You can allow it from the browser\'s address bar.',
     noSpeech: 'No speech detected. Try again.',
     placeholder: 'e.g. 85 at the supermarket yesterday, with my Visa',
+    redirect: {
+      refund: 'To record a refund, open that expense and choose “{action}”.',
+      section: 'This is recorded with “{section}” under “{menu}”.',
+    },
     seeMembership: 'See membership',
     speak: 'Say it',
     speechFailed: 'Couldn\'t recognize speech. You can try typing.',

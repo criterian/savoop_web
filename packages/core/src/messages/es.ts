@@ -1132,6 +1132,10 @@ export const es: Messages = {
     micDenied: 'No se permitió el acceso al micrófono. Puedes permitirlo desde la barra de direcciones del navegador.',
     noSpeech: 'No se detectó voz. Inténtalo de nuevo.',
     placeholder: 'p. ej. 25 en el súper ayer, con mi Visa',
+    redirect: {
+      refund: 'Para registrar un reembolso, abre ese gasto y elige «{action}».',
+      section: 'Se registra con «{section}» en «{menu}».',
+    },
     seeMembership: 'Ver suscripción',
     speak: 'Dictar',
     speechFailed: 'No se pudo reconocer la voz. Puedes probar a escribir.',

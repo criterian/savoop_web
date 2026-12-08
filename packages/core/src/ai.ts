@@ -5,7 +5,8 @@
  */
 import type { ISODate } from './dates.ts';
 import { amountText, formatDateTR, type ExpenseForm } from './entries.ts';
-import type { MessageKey } from './i18n/translate.ts';
+import type { Locale } from './i18n/locales.ts';
+import type { MessageKey, Translate } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any };
@@ -21,11 +22,15 @@ export interface QuickEntryDraft {
   occurred_on: ISODate;
   occurred_time: string | null;
   description: string | null;
-  /** Model anlayamadıysa ya da başka bölüme yönlendirdiyse kısa açıklama */
+  /** Model anlayamadıysa kısa soru / uyarı (kullanıcının dilinde) */
   question: string | null;
+  /** Metin hızlı girişle kaydedilmeyen bir işlemse, uygulamanın hangi bölümünde yapılacağı */
+  redirect?: QuickEntryRedirect | null;
   /** Bu ay kalan hızlı giriş hakkı */
   remaining: number;
 }
+
+export type QuickEntryRedirect = 'refund' | 'transfer' | 'installment' | 'debt';
 
 export type QuickEntryErrorCode =
   | 'pro_required' | 'ai_quota_exceeded' | 'not_configured' | 'unauthorized' | 'refused' | 'busy' | 'network' | 'failed';
@@ -65,16 +70,32 @@ async function errorCode(error: unknown): Promise<QuickEntryErrorCode> {
   return 'failed';
 }
 
-export async function runQuickEntry(invoke: InvokeFn, budgetId: string, text: string, today: ISODate, now?: string | null): Promise<QuickEntryDraft> {
-  const { data, error } = await invoke('ai-quick-entry', { body: { budget_id: budgetId, text: text.trim(), today, now: now ?? null } });
+/** lang: uygulamanın dili; model soruları bu dilde yazar (metin herhangi bir dilde olabilir) */
+export async function runQuickEntry(
+  invoke: InvokeFn, budgetId: string, text: string, today: ISODate, now?: string | null, lang?: Locale,
+): Promise<QuickEntryDraft> {
+  const { data, error } = await invoke('ai-quick-entry', {
+    body: { budget_id: budgetId, text: text.trim(), today, now: now ?? null, lang: lang ?? null },
+  });
   if (error) throw new QuickEntryError(await errorCode(error));
   const d = data as QuickEntryDraft | null;
   if (!d || (d.kind !== 'expense' && d.kind !== 'income')) throw new QuickEntryError('failed');
   return d;
 }
 
+/** Taslağın kullanıcıya gösterilecek notu: başka bölüme yönlendirme ya da modelin sorusu */
+export function draftNotice(d: QuickEntryDraft, t: Translate): string | null {
+  switch (d.redirect) {
+    case 'refund': return t('quickEntry.redirect.refund', { action: t('spending.refund') });
+    case 'transfer': return t('quickEntry.redirect.section', { section: t('quickAdd.transfer'), menu: t('quickAdd.open') });
+    case 'installment': return t('quickEntry.redirect.section', { section: t('quickAdd.installment'), menu: t('quickAdd.open') });
+    case 'debt': return t('quickEntry.redirect.section', { section: t('quickAdd.debt'), menu: t('quickAdd.open') });
+    default: return d.question;
+  }
+}
+
 /** Taslak eksiksizse (tutar var, soru yok) formu doğrudan kaydetmeye hazır sayarız */
-export const draftIsComplete = (d: QuickEntryDraft) => d.amount != null && !d.question;
+export const draftIsComplete = (d: QuickEntryDraft) => d.amount != null && !d.question && !d.redirect;
 
 /** Taslağı harcama / gelir formuna çevirir; boş alanlar formun varsayılanıyla kalır */
 export function draftToExpenseForm(d: QuickEntryDraft): ExpenseForm {

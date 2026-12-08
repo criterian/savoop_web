@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 
 import { Button, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
-import { adoptAccountLanguage } from "@/i18n/account";
+import { adoptAccountLanguage, syncBrowserEmailLanguage } from "@/i18n/account";
 import { useI18n } from "@/i18n/client";
 
 import { OAuthButtons } from "./oauth-buttons";
@@ -14,7 +14,7 @@ import { OAuthButtons } from "./oauth-buttons";
 export function LoginForm({ providers }: { providers: AuthProviders }) {
   const router = useRouter();
   const params = useSearchParams();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(
@@ -59,13 +59,14 @@ export function LoginForm({ providers }: { providers: AuthProviders }) {
         const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
         if (err) return setError(t.msg(authErrorMessage(err.message)));
         await adoptAccountLanguage(data.user.id);
+        await syncBrowserEmailLanguage();
         router.replace("/");
         router.refresh();
       } else {
         const { data, error: err } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+          options: { emailRedirectTo: `${window.location.origin}/auth/callback`, data: { language: locale } },
         });
         if (err) return setError(t.msg(authErrorMessage(err.message)));
         if (data.session) {

@@ -1,0 +1,201 @@
+<!DOCTYPE html>{{ $l := or .Data.language "en" }}{{ if eq $l "tr" }}
+<html lang="tr" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Savoop şifreni sıfırla</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Şifreni sıfırla</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Savoop şifreni sıfırlama isteği aldık. Yeni bir şifre belirlemek için aşağıdaki düğmeye dokun.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Yeni şifre belirle</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Düğme çalışmazsa bu bağlantıyı tarayıcına kopyala:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Bu isteği sen yapmadıysan bu e-postayı yok sayabilirsin; şifren değişmez.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "de" }}
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Setze dein Savoop-Passwort zurück</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Passwort zurücksetzen</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Wir haben eine Anfrage zum Zurücksetzen deines Savoop-Passworts erhalten. Tippe auf die Schaltfläche unten, um ein neues festzulegen.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Neues Passwort festlegen</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Falls die Schaltfläche nicht funktioniert, kopiere diesen Link in deinen Browser:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren; dein Passwort bleibt unverändert.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "fr" }}
+<html lang="fr" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Réinitialisez votre mot de passe Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Réinitialisez votre mot de passe</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Nous avons reçu une demande de réinitialisation de votre mot de passe Savoop. Appuyez sur le bouton ci-dessous pour en choisir un nouveau.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Choisir un nouveau mot de passe</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail ; votre mot de passe reste inchangé.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "it" }}
+<html lang="it" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reimposta la password di Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Reimposta la password</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Abbiamo ricevuto una richiesta di reimpostare la password di Savoop. Tocca il pulsante qui sotto per sceglierne una nuova.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Scegli una nuova password</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Se il pulsante non funziona, copia questo link nel browser:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Se non l’hai richiesto tu, puoi ignorare questa email; la password resta invariata.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "es" }}
+<html lang="es" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Restablece tu contraseña de Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Restablece tu contraseña</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Recibimos una solicitud para restablecer tu contraseña de Savoop. Toca el botón de abajo para elegir una nueva.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Elegir nueva contraseña</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Si el botón no funciona, copia este enlace en tu navegador:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Si no lo pediste, puedes ignorar este correo; tu contraseña no cambia.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "pt" }}
+<html lang="pt-BR" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Redefina sua senha do Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Redefina sua senha</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Recebemos um pedido para redefinir sua senha do Savoop. Toque no botão abaixo para escolher uma nova.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Escolher nova senha</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Se o botão não funcionar, copie este link no seu navegador:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Se você não pediu isso, pode ignorar este e-mail; sua senha continua a mesma.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "zh" }}
+<html lang="zh-Hans" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>重置你的 Savoop 密码</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">重置密码</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">我们收到了重置你 Savoop 密码的请求。点按下方按钮设置新密码。</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">设置新密码</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">如果按钮无法使用，请将此链接复制到浏览器中：</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">如果这不是你本人的请求，可以忽略这封邮件，密码不会改变。</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "ru" }}
+<html lang="ru" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Сброс пароля Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Сброс пароля</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Мы получили запрос на сброс пароля Savoop. Нажмите кнопку ниже, чтобы задать новый.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Задать новый пароль</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Если кнопка не работает, скопируйте эту ссылку в браузер:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Если вы не запрашивали сброс, проигнорируйте это письмо — пароль останется прежним.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "ar" }}
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>إعادة تعيين كلمة مرور Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:right;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">إعادة تعيين كلمة المرور</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">تلقّينا طلبًا لإعادة تعيين كلمة مرور Savoop. اضغط على الزر أدناه لاختيار كلمة مرور جديدة.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">اختيار كلمة مرور جديدة</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">إذا لم يعمل الزر، انسخ هذا الرابط إلى متصفحك:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">إذا لم تطلب ذلك، يمكنك تجاهل هذه الرسالة؛ ستبقى كلمة المرور كما هي.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else }}
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Reset your Savoop password</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Reset your password</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">We received a request to reset your Savoop password. Tap the button below to choose a new one.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Choose a new password</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">If the button doesn’t work, copy this link into your browser:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">If you didn’t ask for this, you can ignore this email; your password stays the same.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ end }}

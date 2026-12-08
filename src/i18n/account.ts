@@ -1,4 +1,4 @@
-import { fetchAccountLanguage } from "@savoop/core";
+import { fetchAccountLanguage, isLocale, matchLocale, syncEmailLanguage, type Locale } from "@savoop/core";
 
 import { LANG_COOKIE } from "@/i18n/cookie";
 import { createClient } from "@/lib/supabase/client";
@@ -13,5 +13,22 @@ export async function adoptAccountLanguage(userId: string): Promise<void> {
     if (lang) document.cookie = `${LANG_COOKIE}=${lang}; path=/; max-age=31536000; samesite=lax`;
   } catch {
     // okunamazsa tarayıcının dili kullanılır
+  }
+}
+
+/** Bu tarayıcıda geçerli dil: seçilen (çerez), yoksa tarayıcının dili */
+export function browserLanguage(): Locale {
+  const chosen = document.cookie.split("; ").find((c) => c.startsWith(`${LANG_COOKIE}=`))?.slice(LANG_COOKIE.length + 1);
+  return isLocale(chosen) ? chosen : matchLocale([...navigator.languages]);
+}
+
+/** E-postalar (şifre sıfırlama, e-posta değişikliği) bu dilde gelsin diye hesaba yazar */
+export async function syncBrowserEmailLanguage(lang: Locale = browserLanguage()): Promise<void> {
+  try {
+    const supabase = createClient();
+    const { data } = await supabase.auth.getUser();
+    await syncEmailLanguage(supabase.auth, data.user, lang);
+  } catch {
+    // yazılamazsa e-postalar önceki dilde gelir
   }
 }

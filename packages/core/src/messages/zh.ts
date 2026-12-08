@@ -1115,6 +1115,10 @@ export const zh: Messages = {
     micDenied: '未允许使用麦克风。你可以在浏览器地址栏中允许。',
     noSpeech: '未检测到语音，请重试。',
     placeholder: '例如：昨天在超市用 Visa 花了 85',
+    redirect: {
+      refund: '要记录退款，请打开对应的支出并选择“{action}”。',
+      section: '请在“{menu}”中通过“{section}”记录。',
+    },
     seeMembership: '查看会员',
     speak: '说出来',
     speechFailed: '无法识别语音。可以试试输入文字。',

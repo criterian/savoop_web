@@ -1,0 +1,201 @@
+<!DOCTYPE html>{{ $l := or .Data.language "en" }}{{ if eq $l "tr" }}
+<html lang="tr" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Yeni e-posta adresini onayla</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Yeni e-postanı onayla</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Savoop hesabının e-posta adresini <strong>{{ .NewEmail }}</strong> olarak değiştirmek için aşağıdaki düğmeye dokun.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Yeni e-postamı onayla</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Düğme çalışmazsa bu bağlantıyı tarayıcına kopyala:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Bu değişikliği sen istemediysen bu e-postayı yok say; hesabın olduğu gibi kalır.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "de" }}
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bestätige deine neue E-Mail-Adresse</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Neue E-Mail-Adresse bestätigen</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Tippe auf die Schaltfläche unten, um <strong>{{ .NewEmail }}</strong> als E-Mail-Adresse deines Savoop-Kontos festzulegen.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Neue E-Mail bestätigen</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Falls die Schaltfläche nicht funktioniert, kopiere diesen Link in deinen Browser:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Wenn du diese Änderung nicht angefordert hast, ignoriere diese E-Mail; dein Konto bleibt unverändert.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "fr" }}
+<html lang="fr" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirmez votre nouvelle adresse e-mail</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Confirmez votre nouvel e-mail</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Appuyez sur le bouton ci-dessous pour définir <strong>{{ .NewEmail }}</strong> comme adresse e-mail de votre compte Savoop.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Confirmer le nouvel e-mail</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Si vous n’avez pas demandé ce changement, ignorez cet e-mail ; votre compte reste inchangé.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "it" }}
+<html lang="it" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Conferma il nuovo indirizzo email</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Conferma la nuova email</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Tocca il pulsante qui sotto per impostare <strong>{{ .NewEmail }}</strong> come indirizzo email del tuo account Savoop.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Conferma nuova email</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Se il pulsante non funziona, copia questo link nel browser:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Se non hai richiesto questa modifica, ignora questa email; il tuo account resta com’è.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "es" }}
+<html lang="es" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirma tu nuevo correo</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Confirma tu nuevo correo</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Toca el botón de abajo para que <strong>{{ .NewEmail }}</strong> sea el correo de tu cuenta de Savoop.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Confirmar nuevo correo</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Si el botón no funciona, copia este enlace en tu navegador:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Si no pediste este cambio, ignora este correo y tu cuenta seguirá igual.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "pt" }}
+<html lang="pt-BR" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirme seu novo e-mail</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Confirme seu novo e-mail</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Toque no botão abaixo para definir <strong>{{ .NewEmail }}</strong> como o e-mail da sua conta do Savoop.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Confirmar novo e-mail</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Se o botão não funcionar, copie este link no seu navegador:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Se você não pediu essa alteração, ignore este e-mail e sua conta continua como está.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "zh" }}
+<html lang="zh-Hans" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>确认你的新邮箱地址</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">确认新邮箱</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">点按下方按钮，将 <strong>{{ .NewEmail }}</strong> 设为你 Savoop 账户的邮箱地址。</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">确认新邮箱</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">如果按钮无法使用，请将此链接复制到浏览器中：</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">如果这不是你本人的更改请求，请忽略这封邮件，账户不会有任何变化。</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "ru" }}
+<html lang="ru" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Подтвердите новый адрес эл. почты</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Подтвердите новый адрес</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Нажмите кнопку ниже, чтобы сделать <strong>{{ .NewEmail }}</strong> адресом эл. почты вашего аккаунта Savoop.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Подтвердить новый адрес</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Если кнопка не работает, скопируйте эту ссылку в браузер:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Если вы не запрашивали это изменение, проигнорируйте письмо — аккаунт останется прежним.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "ar" }}
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>أكّد بريدك الإلكتروني الجديد</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:right;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">أكّد بريدك الجديد</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">اضغط على الزر أدناه لجعل <strong>{{ .NewEmail }}</strong> عنوان البريد الإلكتروني لحسابك في Savoop.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">تأكيد البريد الجديد</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">إذا لم يعمل الزر، انسخ هذا الرابط إلى متصفحك:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">إذا لم تطلب هذا التغيير، تجاهل هذه الرسالة وسيبقى حسابك كما هو.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else }}
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirm your new email address</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Confirm your new email</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Tap the button below to make <strong>{{ .NewEmail }}</strong> the email address of your Savoop account.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Confirm new email</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">If the button doesn’t work, copy this link into your browser:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">If you didn’t ask for this change, ignore this email and your account stays as it is.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ end }}

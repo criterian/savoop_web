@@ -1,6 +1,6 @@
 "use client";
 
-import { draftToExpenseForm, QuickEntryError, quickEntryMessageKey, runQuickEntry, type ExpenseForm } from "@savoop/core";
+import { draftNotice, draftToExpenseForm, QuickEntryError, quickEntryMessageKey, runQuickEntry, type ExpenseForm } from "@savoop/core";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -41,7 +41,7 @@ export function QuickEntryBox({ budgetId, isPro, onDraft, onClear }: {
   /** Yeni deneme başlarken ya da taslak çıkmadığında önceki "doldurdu" notu kaldırılır */
   onClear?: () => void;
 }) {
-  const { t, f } = useI18n();
+  const { t, f, locale } = useI18n();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -102,9 +102,10 @@ export function QuickEntryBox({ budgetId, isPro, onDraft, onClear }: {
     onClear?.();
     try {
       const supabase = createClient();
-      const d = await runQuickEntry((name, options) => supabase.functions.invoke(name, options), budgetId, input, localToday(), localNow());
-      if (d.question && d.amount == null) return setError(d.question);
-      onDraft(draftToExpenseForm(d), d.question ?? t("quickEntry.filled", { count: d.remaining }));
+      const d = await runQuickEntry((name, options) => supabase.functions.invoke(name, options), budgetId, input, localToday(), localNow(), locale);
+      const notice = draftNotice(d, t);
+      if (notice && (d.redirect || d.amount == null)) return setError(notice);
+      onDraft(draftToExpenseForm(d), notice ?? t("quickEntry.filled", { count: d.remaining }));
       setText("");
     } catch (err) {
       setError(t(quickEntryMessageKey[err instanceof QuickEntryError ? err.code : "failed"]));

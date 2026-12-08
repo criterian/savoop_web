@@ -212,3 +212,16 @@ export async function updateBudgetMinRate(db: Db, budgetId: string, rate: number
 }
 
 export const upcomingWindowEnd = (from: ISODate, days = 30) => addDays(from, days);
+
+/**
+ * E-postaların (onay, şifre sıfırlama) dili: Auth şablonları user_metadata.language alanını okur.
+ * Uygulamanın o anki dili farklıysa güncellenir (updateUser meta veriyi birleştirir, diğer alanlar kalır).
+ */
+export async function syncEmailLanguage(
+  auth: { updateUser: (attrs: { data: Record<string, unknown> }) => Promise<unknown> },
+  user: { user_metadata?: Record<string, unknown> } | null | undefined,
+  lang: Locale,
+): Promise<void> {
+  if (!user || user.user_metadata?.language === lang) return;
+  await auth.updateUser({ data: { language: lang } });
+}

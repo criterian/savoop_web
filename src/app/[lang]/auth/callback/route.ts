@@ -1,4 +1,4 @@
-import { fetchAccountLanguage, isRecoverySession } from "@savoop/core";
+import { fetchAccountLanguage, isLocale, isRecoverySession, matchLocale, parseAcceptLanguage, syncEmailLanguage } from "@savoop/core";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { LANG_COOKIE } from "@/i18n/cookie";
@@ -23,10 +23,15 @@ export async function GET(request: NextRequest) {
     if (!error) {
       const res = to(isRecoverySession(data.session?.access_token) ? "/sifre" : "/");
       // Bu tarayıcıda dil seçilmemişse hesapta kayıtlı dil kullanılır
-      if (!request.cookies.get(LANG_COOKIE) && data.user) {
-        const lang = await fetchAccountLanguage(supabase, data.user.id).catch(() => null);
+      const cookieLang = request.cookies.get(LANG_COOKIE)?.value;
+      let lang = isLocale(cookieLang) ? cookieLang : null;
+      if (!lang && data.user) {
+        lang = await fetchAccountLanguage(supabase, data.user.id).catch(() => null);
         if (lang) res.cookies.set(LANG_COOKIE, lang, { path: "/", maxAge: 31536000, sameSite: "lax" });
       }
+      // E-postalar bu dilde gelsin (Google / Apple ile ilk girişte hesapta dil yoktur)
+      lang ??= matchLocale(parseAcceptLanguage(request.headers.get("accept-language")));
+      await syncEmailLanguage(supabase.auth, data.user, lang).catch(() => {});
       return res;
     }
     return to(`/login?giris=${encodeURIComponent(error.message)}`);

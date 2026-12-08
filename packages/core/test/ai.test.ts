@@ -2,7 +2,7 @@ import { enI18n, trI18n } from './i18n-setup.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { draftIsComplete, draftToExpenseForm, QuickEntryError, runQuickEntry, type QuickEntryDraft } from '../src/ai.ts';
+import { draftIsComplete, draftNotice, draftToExpenseForm, QuickEntryError, runQuickEntry, type QuickEntryDraft } from '../src/ai.ts';
 
 const draft: QuickEntryDraft = {
   kind: 'expense', amount: 1250.5, account_id: 'k1', category_id: 'c1', occurred_on: '2026-12-01',
@@ -27,4 +27,13 @@ test('sunucu hata kodları anlaşılır', async () => {
     (e: unknown) => e instanceof QuickEntryError && e.code === 'not_configured');
   const ok = await runQuickEntry(async () => ({ data: draft, error: null }), 'b', 'x', '2026-12-02');
   assert.equal(ok.amount, 1250.5);
+});
+
+test('yönlendirme uygulamanın dilinde gösterilir, yoksa modelin sorusu', () => {
+  const redirected: QuickEntryDraft = { ...draft, amount: null, redirect: 'transfer', question: 'model metni' };
+  assert.equal(draftNotice(redirected, enI18n.t), 'This is recorded with “Transfer / payment” under “New entry”.');
+  assert.equal(draftNotice({ ...redirected, redirect: 'refund' }, trI18n.t), 'İadeyi kaydetmek için ilgili harcamayı açıp “İade al” seç.');
+  assert.ok(!draftIsComplete({ ...draft, redirect: 'debt' }));
+  assert.equal(draftNotice({ ...draft, question: 'Tutar ne kadar?' }, enI18n.t), 'Tutar ne kadar?');
+  assert.equal(draftNotice(draft, enI18n.t), null);
 });

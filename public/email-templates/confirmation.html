@@ -1,0 +1,201 @@
+<!DOCTYPE html>{{ $l := or .Data.language "en" }}{{ if eq $l "tr" }}
+<html lang="tr" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Savoop hesabını onayla</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">E-postanı onayla</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Savoop'a kaydolduğun için teşekkürler. E-posta adresini onaylayıp hesabını kullanmaya başlamak için aşağıdaki düğmeye dokun.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">E-postamı onayla</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Düğme çalışmazsa bu bağlantıyı tarayıcına kopyala:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Savoop hesabı oluşturmadıysan bu e-postayı yok sayabilirsin.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "de" }}
+<html lang="de" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bestätige dein Savoop-Konto</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Bestätige deine E-Mail-Adresse</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Danke für deine Anmeldung bei Savoop. Tippe auf die Schaltfläche unten, um deine E-Mail-Adresse zu bestätigen und dein Konto zu nutzen.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">E-Mail bestätigen</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Falls die Schaltfläche nicht funktioniert, kopiere diesen Link in deinen Browser:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Wenn du kein Savoop-Konto erstellt hast, kannst du diese E-Mail ignorieren.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "fr" }}
+<html lang="fr" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirmez votre compte Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Confirmez votre e-mail</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Merci de vous être inscrit à Savoop. Appuyez sur le bouton ci-dessous pour confirmer votre adresse e-mail et commencer à utiliser votre compte.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Confirmer l’e-mail</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Si le bouton ne fonctionne pas, copiez ce lien dans votre navigateur :</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Si vous n’avez pas créé de compte Savoop, vous pouvez ignorer cet e-mail.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "it" }}
+<html lang="it" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Conferma il tuo account Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Conferma la tua email</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Grazie per esserti registrato a Savoop. Tocca il pulsante qui sotto per confermare il tuo indirizzo email e iniziare a usare il tuo account.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Conferma email</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Se il pulsante non funziona, copia questo link nel browser:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Se non hai creato un account Savoop, puoi ignorare questa email.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "es" }}
+<html lang="es" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirma tu cuenta de Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Confirma tu correo</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Gracias por registrarte en Savoop. Toca el botón de abajo para confirmar tu correo y empezar a usar tu cuenta.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Confirmar correo</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Si el botón no funciona, copia este enlace en tu navegador:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Si no creaste una cuenta de Savoop, puedes ignorar este correo.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "pt" }}
+<html lang="pt-BR" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirme sua conta do Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Confirme seu e-mail</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Obrigado por se cadastrar no Savoop. Toque no botão abaixo para confirmar seu e-mail e começar a usar sua conta.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Confirmar e-mail</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Se o botão não funcionar, copie este link no seu navegador:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Se você não criou uma conta no Savoop, pode ignorar este e-mail.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "zh" }}
+<html lang="zh-Hans" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>确认你的 Savoop 账户</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">确认你的邮箱</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">感谢注册 Savoop。点按下方按钮确认你的邮箱地址，即可开始使用账户。</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">确认邮箱</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">如果按钮无法使用，请将此链接复制到浏览器中：</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">如果你没有创建 Savoop 账户，可以忽略这封邮件。</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "ru" }}
+<html lang="ru" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Подтвердите аккаунт Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Подтвердите адрес эл. почты</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Спасибо за регистрацию в Savoop. Нажмите кнопку ниже, чтобы подтвердить адрес эл. почты и начать пользоваться аккаунтом.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Подтвердить</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">Если кнопка не работает, скопируйте эту ссылку в браузер:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">Если вы не создавали аккаунт Savoop, просто проигнорируйте это письмо.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else if eq $l "ar" }}
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>أكّد حسابك في Savoop</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:right;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">أكّد بريدك الإلكتروني</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">شكرًا لتسجيلك في Savoop. اضغط على الزر أدناه لتأكيد بريدك الإلكتروني والبدء في استخدام حسابك.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">تأكيد البريد</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">إذا لم يعمل الزر، انسخ هذا الرابط إلى متصفحك:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">إذا لم تنشئ حسابًا في Savoop، يمكنك تجاهل هذه الرسالة.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ else }}
+<html lang="en" dir="ltr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Confirm your Savoop account</title></head>
+<body style="margin:0;padding:0;background:#F3F6F6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Noto Sans Arabic',sans-serif;color:#0A0F14;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F6F6;padding:32px 16px;">
+    <tr><td align="center">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border-radius:20px;padding:32px;text-align:left;">
+        <tr><td style="font-size:22px;font-weight:700;color:#2E6F73;letter-spacing:-0.3px;padding-bottom:24px;">Savoop</td></tr>
+        <tr><td style="font-size:20px;font-weight:700;padding-bottom:12px;">Confirm your email</td></tr>
+        <tr><td style="font-size:16px;line-height:24px;color:#33404A;padding-bottom:24px;">Thanks for signing up for Savoop. Tap the button below to confirm your email address and start using your account.</td></tr>
+        <tr><td style="padding-bottom:24px;">
+          <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#2E6F73;color:#FFFFFF;text-decoration:none;font-size:16px;font-weight:600;padding:14px 24px;border-radius:12px;">Confirm email</a>
+        </td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;padding-bottom:8px;">If the button doesn’t work, copy this link into your browser:</td></tr>
+        <tr><td style="font-size:13px;line-height:20px;word-break:break-all;padding-bottom:24px;" dir="ltr"><a href="{{ .ConfirmationURL }}" style="color:#2E6F73;">{{ .ConfirmationURL }}</a></td></tr>
+        <tr><td style="font-size:13px;line-height:20px;color:#5C6B75;border-top:1px solid #E3E8EA;padding-top:16px;">If you didn’t create a Savoop account, you can ignore this email.</td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>{{ end }}

@@ -4,6 +4,7 @@ import { localeNames, locales, type Locale } from "@savoop/core";
 import { useState } from "react";
 
 import { useI18n } from "@/i18n/client";
+import { syncBrowserEmailLanguage } from "@/i18n/account";
 import { LANG_COOKIE } from "@/i18n/cookie";
 import { createClient } from "@/lib/supabase/client";
 
@@ -26,6 +27,7 @@ export function LanguageSelect({ current }: { current: Locale | null }) {
       const supabase = createClient();
       const { data } = await supabase.auth.getUser();
       if (data.user) await supabase.from("profiles").update({ language: (next || null) as Locale | null }).eq("id", data.user.id);
+      await syncBrowserEmailLanguage();
     } catch {
       // hesapta saklanamazsa yalnızca bu tarayıcıda geçerli olur
     }

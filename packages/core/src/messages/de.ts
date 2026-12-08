@@ -1132,6 +1132,10 @@ export const de: Messages = {
     micDenied: 'Mikrofonzugriff wurde nicht erlaubt. Du kannst ihn über die Adressleiste des Browsers erlauben.',
     noSpeech: 'Keine Sprache erkannt. Versuche es erneut.',
     placeholder: 'z. B. gestern 25 im Supermarkt, mit meiner Visa',
+    redirect: {
+      refund: 'Um eine Erstattung zu erfassen, öffne die Ausgabe und wähle „{action}“.',
+      section: 'Das wird über „{section}“ unter „{menu}“ erfasst.',
+    },
     seeMembership: 'Mitgliedschaft ansehen',
     speak: 'Sprechen',
     speechFailed: 'Sprache konnte nicht erkannt werden. Versuche es mit Tippen.',
