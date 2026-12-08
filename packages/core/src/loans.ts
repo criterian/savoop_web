@@ -4,6 +4,8 @@
 import type { ISODate } from './dates.ts';
 import { attachTimes, formatDateTR, optionalTime, parseAmount, parseDateTR, parsePercent, withEntryTime, type FieldErrors } from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
+import { inputNumber } from './i18n/format.ts';
+import { msg, type MessageKey } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -42,8 +44,8 @@ export function remainingPrincipal(principal: number, r: number, payment: number
 }
 
 export type LoanKind = 'consumer' | 'vehicle' | 'mortgage' | 'other';
-export const loanKindLabel: Record<LoanKind, string> = {
-  consumer: 'İhtiyaç', vehicle: 'Taşıt', mortgage: 'Konut', other: 'Diğer',
+export const loanKindKey: Record<LoanKind, MessageKey> = {
+  consumer: 'loans.kind.consumer', vehicle: 'loans.kind.vehicle', mortgage: 'loans.kind.mortgage', other: 'loans.kind.other',
 };
 
 export interface LoanRow {
@@ -107,7 +109,7 @@ export const emptyLoanForm = (today: ISODate): LoanForm => ({
   kind: 'consumer', name: '', lender: '', principal: '', payment: '', rate: '', term: '', firstDue: formatDateTR(today), accountId: null,
   currency: BASE_CURRENCY,
 });
-const txt = (v: number | null) => (v == null ? '' : String(v).replace('.', ','));
+const txt = (v: number | null) => (v == null ? '' : inputNumber(v));
 export const loanFormFrom = (l: LoanRow): LoanForm => ({
   kind: l.kind, name: l.name, lender: l.lender ?? '', principal: txt(l.principal), payment: txt(l.payment),
   rate: l.monthly_rate == null ? '' : txt(Math.round(l.monthly_rate * 1e6) / 1e4), term: String(l.term_count),
@@ -128,24 +130,25 @@ export interface LoanInput {
 }
 
 /** Taksit ya da faizden biri yeter; ikisi de boşsa hata. Taksit boşsa faizden hesaplanır. */
-export function validateLoan(f: LoanForm): Result<LoanInput, keyof LoanForm> {
+/** defaultName: ad boşsa kullanılan, ör. t('loans.defaultName', { kind }) */
+export function validateLoan(f: LoanForm, defaultName = 'Loan'): Result<LoanInput, keyof LoanForm> {
   const errors: FieldErrors<keyof LoanForm> = {};
-  const name = f.name.trim() || `${loanKindLabel[f.kind]} kredisi`;
+  const name = f.name.trim() || defaultName;
   const principal = parseAmount(f.principal);
-  if (principal == null || principal <= 0) errors.principal = 'Çekilen tutarı rakamla yaz (ör. 100.000).';
+  if (principal == null || principal <= 0) errors.principal = msg('validation.loanPrincipal');
   const term = Number(f.term.trim());
-  if (!/^\d{1,3}$/.test(f.term.trim()) || term < 1 || term > 480) errors.term = 'Vade 1 ile 480 ay arasında olmalı.';
+  if (!/^\d{1,3}$/.test(f.term.trim()) || term < 1 || term > 480) errors.term = msg('validation.loanTerm');
   const rate = parsePercent(f.rate);
-  if (Number.isNaN(rate)) errors.rate = 'Aylık faiz 0 ile 100 arasında olmalı.';
+  if (Number.isNaN(rate)) errors.rate = msg('validation.monthlyRate');
   let payment: number | null = null;
   if (f.payment.trim()) {
     payment = parseAmount(f.payment);
-    if (payment == null || payment <= 0) errors.payment = 'Taksit tutarını rakamla yaz.';
+    if (payment == null || payment <= 0) errors.payment = msg('validation.loanPayment');
   } else if (rate == null) {
-    errors.payment = 'Taksit tutarını ya da aylık faizi gir; taksit tutarı banka tablosunda yazar.';
+    errors.payment = msg('validation.loanPaymentOrRate');
   }
   const firstDue = parseDateTR(f.firstDue);
-  if (!firstDue) errors.firstDue = 'İlk taksit tarihini GG.AA.YYYY biçiminde yaz.';
+  if (!firstDue) errors.firstDue = msg('validation.loanFirstDue');
   if (Object.keys(errors).length) return { ok: false, errors };
   const r = rate == null || Number.isNaN(rate) ? null : rate;
   return {
@@ -194,7 +197,7 @@ export async function deleteLoan(db: Db, loanId: string): Promise<void> {
 // ---------------------------------------------------------------- kişisel borç / alacak
 
 export type DebtDirection = 'lent' | 'borrowed';
-export const debtDirectionLabel: Record<DebtDirection, string> = { lent: 'Ben verdim (alacak)', borrowed: 'Ben aldım (borç)' };
+export const debtDirectionKey: Record<DebtDirection, MessageKey> = { lent: 'debts.direction.lent', borrowed: 'debts.direction.borrowed' };
 
 export interface DebtRow {
   id: string;
@@ -268,17 +271,17 @@ export interface DebtInput {
 export function validateDebt(f: DebtForm): Result<DebtInput, keyof DebtForm> {
   const errors: FieldErrors<keyof DebtForm> = {};
   const person = f.person.trim();
-  if (!person) errors.person = 'Kimin olduğunu yaz (ör. Ahmet).';
+  if (!person) errors.person = msg('validation.debtPerson');
   const amount = parseAmount(f.amount);
-  if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz.';
+  if (amount == null || amount <= 0) errors.amount = msg('validation.amount');
   const issuedOn = parseDateTR(f.issuedOn);
-  if (!issuedOn) errors.issuedOn = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  if (!issuedOn) errors.issuedOn = msg('validation.date');
   const t = optionalTime(f.issuedTime);
   if (t.error) errors.issuedTime = t.error;
   let dueDate: ISODate | null = null;
   if (f.dueDate.trim()) {
     dueDate = parseDateTR(f.dueDate);
-    if (!dueDate) errors.dueDate = 'Vade tarihini GG.AA.YYYY biçiminde yaz; yoksa boş bırak.';
+    if (!dueDate) errors.dueDate = msg('validation.debtDueDate');
   }
   if (Object.keys(errors).length) return { ok: false, errors };
   return { ok: true, value: { direction: f.direction, person, amount: amount!, issuedOn: issuedOn!, time: t.time, dueDate, accountId: f.accountId, note: f.note.trim() || null, currency: f.currency || BASE_CURRENCY } };

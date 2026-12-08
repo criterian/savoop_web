@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useI18n } from "@/i18n/client";
 
 export type ThemeChoice = "light" | "dark" | "system";
 const KEY = "savoop-theme";
@@ -39,17 +40,18 @@ function subscribe(cb: () => void) {
   };
 }
 
-const options: { value: ThemeChoice; label: string }[] = [
-  { value: "light", label: "Açık" },
-  { value: "dark", label: "Koyu" },
-  { value: "system", label: "Sistem" },
-];
+const options = [
+  { value: "light", label: "theme.light" },
+  { value: "dark", label: "theme.dark" },
+  { value: "system", label: "theme.system" },
+] as const;
 
 /** Görünüm seçimi: açık, koyu ya da cihazın ayarı */
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {
+  const { t } = useI18n();
   const value = useSyncExternalStore(subscribe, read, () => "system" as ThemeChoice);
   return (
-    <div role="radiogroup" aria-label="Görünüm" className={`flex rounded-xl border border-line bg-surface-alt p-1 ${compact ? "text-xs" : "text-sm"}`}>
+    <div role="radiogroup" aria-label={t("theme.label")} className={`flex rounded-xl border border-line bg-surface-alt p-1 ${compact ? "text-xs" : "text-sm"}`}>
       {options.map((o) => {
         const on = value === o.value;
         return (
@@ -63,7 +65,7 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
               on ? "bg-surface text-primary-strong shadow-sm" : "text-muted hover:text-ink"
             }`}
           >
-            {o.label}
+            {t(o.label)}
           </button>
         );
       })}

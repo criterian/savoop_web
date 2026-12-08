@@ -1,3 +1,4 @@
+import { enI18n, trI18n } from './i18n-setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -77,8 +78,9 @@ test('paymentOptions', async () => {
   assert.deepEqual(paymentOptions({ remaining: 500, min_payment: 1100, paid: 2250 }).map((o) => o.key), ['full']);
 });
 
-test('occurrencePhaseLabel', async () => {
-  const { occurrencePhaseLabel } = await import('../src/entries.ts');
+test('occurrencePhaseKey', async () => {
+  const { occurrencePhaseKey } = await import('../src/entries.ts');
+  const occurrencePhaseLabel = (o: Parameters<typeof occurrencePhaseKey>[0]) => trI18n.t(occurrencePhaseKey(o));
   assert.equal(occurrencePhaseLabel({ phase: 'done', kind: 'income', on_card: false }), 'Geldi');
   assert.equal(occurrencePhaseLabel({ phase: 'done', kind: 'variable_expense', on_card: true }), 'Tutar girildi · ekstrede');
   assert.equal(occurrencePhaseLabel({ phase: 'overdue', kind: 'fixed_expense', on_card: false }), 'Günü geçti');
@@ -108,7 +110,8 @@ test('validateRecurring: dönemsel kalemde gün ilk ödeme tarihinden alınır',
 });
 
 test('validateRecurring: abonelik yalnızca sabit giderde, çekim günü 1-31', async () => {
-  const { recurringTypeLabel } = await import('../src/entries.ts');
+  const { recurringTypeKey } = await import('../src/entries.ts');
+  const recurringTypeLabel = (r: Parameters<typeof recurringTypeKey>[0]) => trI18n.t(recurringTypeKey(r));
   const sub = validateRecurring({ ...emptyRecurringForm('fixed_expense', true), name: 'Netflix', amount: '230', dayOfMonth: '15' });
   assert.ok(sub.ok && sub.value.isSubscription && sub.value.chargeDay === null);
   const bill = validateRecurring({ ...emptyRecurringForm('variable_expense', true), name: 'Elektrik', amount: '800', dayOfMonth: '20', chargeDay: '3' });

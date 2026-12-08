@@ -1,29 +1,59 @@
 import { createServerClient } from "@supabase/ssr";
+import { isLocale, matchLocale, parseAcceptLanguage, type Locale } from "@savoop/core";
 import { NextResponse, type NextRequest } from "next/server";
+
+import { LANG_COOKIE } from "@/i18n/cookie";
 
 const PUBLIC_PATHS = ["/login", "/auth"];
 const INVITE_COOKIE = "savoop-invite";
 
-/** Her istekte Supabase oturumunu yeniler; giriş yapmamış kullanıcıyı /login'e yönlendirir. */
+/** Kullanıcının dili: seçtiği dil, yoksa tarayıcının dil tercihi, o da desteklenmiyorsa İngilizce */
+function requestLocale(request: NextRequest): Locale {
+  const chosen = request.cookies.get(LANG_COOKIE)?.value;
+  if (isLocale(chosen)) return chosen;
+  return matchLocale(parseAcceptLanguage(request.headers.get("accept-language")));
+}
+
+/**
+ * Her istekte Supabase oturumunu yeniler; giriş yapmamış kullanıcıyı /login'e yönlendirir.
+ * Sayfalar app/[lang] altındadır: adres değişmeden istek kullanıcının diline yönlendirilir (/accounts → /tr/accounts).
+ */
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const path = request.nextUrl.pathname;
+  const first = path.split("/")[1];
+  const locale = requestLocale(request);
+  const target = () => {
+    if (isLocale(first)) return null; // dil öneki zaten var
+    const url = request.nextUrl.clone();
+    url.pathname = `/${locale}${path === "/" ? "" : path}`;
+    return url;
+  };
+  const pass = () => {
+    const url = target();
+    const res = url ? NextResponse.rewrite(url, { request }) : NextResponse.next({ request });
+    // Aynı adres dile göre farklı içerik döndürür
+    res.headers.set("Vary", "Accept-Language, Cookie");
+    return res;
+  };
+
+  let response = pass();
   const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (list) => {
         list.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = pass();
         list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
       },
     },
   });
 
   const { data } = await supabase.auth.getUser();
-  const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+  const appPath = isLocale(first) ? path.slice(first.length + 1) || "/" : path;
+  const isPublic = PUBLIC_PATHS.some((p) => appPath === p || appPath.startsWith(`${p}/`));
 
   // Davet bağlantısı: oturum yoksa kodu çerezde tut, girişten sonra davete geri dön
-  const invite = /^\/join\/([A-Za-z0-9-]{12,16})$/.exec(path)?.[1];
+  const invite = /^\/join\/([A-Za-z0-9-]{12,16})$/.exec(appPath)?.[1];
   if (!data.user && !isPublic) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
@@ -33,7 +63,7 @@ export async function proxy(request: NextRequest) {
     return res;
   }
   const pending = request.cookies.get(INVITE_COOKIE)?.value;
-  if (data.user && pending && !path.startsWith("/join") && !path.startsWith("/auth")) {
+  if (data.user && pending && !appPath.startsWith("/join") && !appPath.startsWith("/auth")) {
     const url = request.nextUrl.clone();
     url.pathname = `/join/${pending}`;
     url.search = "";
@@ -41,7 +71,7 @@ export async function proxy(request: NextRequest) {
     res.cookies.delete(INVITE_COOKIE);
     return res;
   }
-  if (data.user && path === "/login") {
+  if (data.user && appPath === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     return NextResponse.redirect(url);

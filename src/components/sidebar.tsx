@@ -1,11 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { MessageKey } from "@savoop/core";
 
 import { Logo } from "@/components/logo";
 import { MenuDetails } from "@/components/menu-details";
+import { getI18n } from "@/i18n/server";
 
-type Item = { label: string; href: string; icon: ReactNode };
-type Group = { title: string; items: Item[] };
+type Item = { label: MessageKey; href: string; icon: ReactNode };
+type Group = { title: MessageKey; items: Item[] };
 
 /** 24'lük çizgi simgeler (metin rengini alır) */
 const I = ({ d }: { d: ReactNode }) => (
@@ -36,31 +38,31 @@ const icon = {
  * (hesap, kart, düzenli gelir/gider gibi bir kez kurulan kayıtlar).
  */
 const groups: Group[] = [
-  { title: "Bakış", items: [
-    { label: "Özet", href: "/", icon: icon.home },
-    { label: "İşlemler", href: "/transactions", icon: icon.list },
-    { label: "Projeksiyon", href: "/projection", icon: icon.trend },
-    { label: "Tahmini bütçe", href: "/budget", icon: icon.pie },
+  { title: "nav.group.overview", items: [
+    { label: "nav.home", href: "/", icon: icon.home },
+    { label: "nav.transactions", href: "/transactions", icon: icon.list },
+    { label: "nav.projection", href: "/projection", icon: icon.trend },
+    { label: "nav.budget", href: "/budget", icon: icon.pie },
   ] },
-  { title: "Hareketler", items: [
-    { label: "Hesap hareketleri", href: "/spending", icon: icon.swap },
-    { label: "Taksitler", href: "/installments", icon: icon.card },
-    { label: "Transfer / ödeme", href: "/transfer", icon: icon.transfer },
-    { label: "Borç / alacak", href: "/debts", icon: icon.people },
-    { label: "Planlı / muhtemel", href: "/planned", icon: icon.calendar },
+  { title: "nav.group.moves", items: [
+    { label: "nav.spending", href: "/spending", icon: icon.swap },
+    { label: "nav.installments", href: "/installments", icon: icon.card },
+    { label: "nav.transfer", href: "/transfer", icon: icon.transfer },
+    { label: "nav.debts", href: "/debts", icon: icon.people },
+    { label: "nav.planned", href: "/planned", icon: icon.calendar },
   ] },
-  { title: "Tanımlar", items: [
-    { label: "Hesaplar", href: "/accounts", icon: icon.bank },
-    { label: "Kartlar", href: "/cards", icon: icon.card },
-    { label: "Gelir tanımları", href: "/income", icon: icon.income },
-    { label: "Gider tanımları", href: "/recurring", icon: icon.repeat },
-    { label: "Krediler", href: "/loans", icon: icon.loan },
-    { label: "Birikim ve varlıklar", href: "/wealth", icon: icon.wealth },
+  { title: "nav.group.setup", items: [
+    { label: "nav.accounts", href: "/accounts", icon: icon.bank },
+    { label: "nav.cards", href: "/cards", icon: icon.card },
+    { label: "nav.income", href: "/income", icon: icon.income },
+    { label: "nav.recurring", href: "/recurring", icon: icon.repeat },
+    { label: "nav.loans", href: "/loans", icon: icon.loan },
+    { label: "nav.wealth", href: "/wealth", icon: icon.wealth },
   ] },
 ];
-const settings: Item = { label: "Ayarlar", href: "/settings", icon: icon.settings };
+const settings: Item = { label: "nav.settings", href: "/settings", icon: icon.settings };
 
-function NavLink({ item, active, compact = false }: { item: Item; active: boolean; compact?: boolean }) {
+function NavLink({ item, active, compact = false, t }: { item: Item; active: boolean; compact?: boolean; t: (k: MessageKey) => string }) {
   return (
     <a
       href={item.href}
@@ -70,60 +72,61 @@ function NavLink({ item, active, compact = false }: { item: Item; active: boolea
       }`}
     >
       <span className={active ? "text-primary" : "text-muted group-hover/nav:text-ink"}>{item.icon}</span>
-      <span className="truncate">{item.label}</span>
+      <span className="truncate">{t(item.label)}</span>
     </a>
   );
 }
 
-export function Sidebar({ active }: { active: string }) {
+export async function Sidebar({ active }: { active: string }) {
+  const { t } = await getI18n();
   const current = [...groups.flatMap((g) => g.items), settings].find((i) => i.href === active);
 
   return (
     <>
       {/* Telefon: üstte logo ve menü düğmesi; menü açılınca bölümler kartlar halinde */}
       <header className="relative z-40 flex items-center justify-between gap-3 px-4 pt-3 md:hidden">
-        <Link href="/" aria-label="Savoop, özet">
+        <Link href="/" aria-label={t("nav.logoAria")}>
           <Logo className="h-7 w-auto text-ink" />
         </Link>
         <MenuDetails className="group">
           <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-full border border-line bg-surface px-3.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
             <span className="group-open:hidden">{icon.menu}</span>
             <span className="hidden group-open:inline">{icon.close}</span>
-            <span>{current?.label ?? "Menü"}</span>
+            <span>{current ? t(current.label) : t("nav.menu")}</span>
           </summary>
-          <nav aria-label="Ana menü" className="absolute inset-x-4 top-full mt-2 flex max-h-[75vh] flex-col gap-4 overflow-y-auto rounded-3xl border border-line bg-surface p-4 shadow-xl">
+          <nav aria-label={t("nav.main")} className="absolute inset-x-4 top-full mt-2 flex max-h-[75vh] flex-col gap-4 overflow-y-auto rounded-3xl border border-line bg-surface p-4 shadow-xl">
             {groups.map((g) => (
               <div key={g.title} className="flex flex-col gap-1">
-                <span className="px-2.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{g.title}</span>
+                <span className="px-2.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{t(g.title)}</span>
                 <div className="grid grid-cols-2 gap-1">
-                  {g.items.map((n) => <NavLink key={n.href} item={n} active={n.href === active} compact />)}
+                  {g.items.map((n) => <NavLink key={n.href} item={n} active={n.href === active} compact t={t} />)}
                 </div>
               </div>
             ))}
             <div className="border-t border-line pt-3">
-              <NavLink item={settings} active={active === settings.href} />
+              <NavLink item={settings} active={active === settings.href} t={t} />
             </div>
           </nav>
         </MenuDetails>
       </header>
 
       {/* Masaüstü: sabit kenar menü */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-line bg-surface md:sticky md:top-0 md:flex md:h-screen">
+      <aside className="hidden w-64 shrink-0 flex-col border-e border-line bg-surface md:sticky md:top-0 md:flex md:h-screen">
         <div className="px-5 pb-4 pt-6">
-          <Link href="/" aria-label="Savoop, özet" className="inline-block">
+          <Link href="/" aria-label={t("nav.logoAria")} className="inline-block">
             <Logo className="h-8 w-auto text-ink" />
           </Link>
         </div>
-        <nav aria-label="Ana menü" className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4">
+        <nav aria-label={t("nav.main")} className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4">
           {groups.map((g) => (
             <div key={g.title} className="flex flex-col gap-0.5">
-              <span className="px-2.5 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{g.title}</span>
-              {g.items.map((n) => <NavLink key={n.href} item={n} active={n.href === active} />)}
+              <span className="px-2.5 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted">{t(g.title)}</span>
+              {g.items.map((n) => <NavLink key={n.href} item={n} active={n.href === active} t={t} />)}
             </div>
           ))}
         </nav>
         <div className="border-t border-line p-3">
-          <NavLink item={settings} active={active === settings.href} />
+          <NavLink item={settings} active={active === settings.href} t={t} />
         </div>
       </aside>
     </>

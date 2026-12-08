@@ -1,3 +1,4 @@
+import { enI18n, trI18n } from './i18n-setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -13,11 +14,11 @@ const now = new Date(2026, 10, 30, 18, 0); // 30 Kas 18:00
 const prefs: ReminderPrefs = { enabled: true, daysBefore: 1, hour: 9, statementCut: false };
 
 test('kapalıysa hiç hatırlatma yok', () => {
-  assert.deepEqual(planReminders(rows, { ...prefs, enabled: false }, now), []);
+  assert.deepEqual(planReminders(rows, { ...prefs, enabled: false }, trI18n, now), []);
 });
 
 test('bir gün önce ve o gün, saat 09:00; kesim kapalı', () => {
-  const r = planReminders(rows, prefs, now);
+  const r = planReminders(rows, prefs, trI18n, now);
   assert.deepEqual(r.map((x) => [x.at.getDate(), x.at.getHours(), x.title]), [
     [4, 9, 'Elektrik · ödeme yarın'],
     [5, 9, 'Elektrik · ödeme bugün'],
@@ -29,12 +30,12 @@ test('bir gün önce ve o gün, saat 09:00; kesim kapalı', () => {
 });
 
 test('geçmiş zamanlar atlanır, kesim açık, 3 gün önce', () => {
-  const r = planReminders(rows, { ...prefs, daysBefore: 3, statementCut: true }, new Date(2026, 11, 2, 10, 0));
+  const r = planReminders(rows, { ...prefs, daysBefore: 3, statementCut: true }, trI18n, new Date(2026, 11, 2, 10, 0));
   // 2 Ara 09:00 kesim ve 2 Ara 09:00 (Elektrik 3 gün önce) geçti
   assert.deepEqual(r.map((x) => x.title), ['Elektrik · ödeme bugün', 'Bonus · son ödeme 3 gün sonra', 'Bonus · son ödeme bugün']);
 });
 
 test('kimlikler benzersiz', () => {
-  const r = planReminders(rows, { ...prefs, statementCut: true }, now);
+  const r = planReminders(rows, { ...prefs, statementCut: true }, trI18n, now);
   assert.equal(new Set(r.map((x) => x.id)).size, r.length);
 });

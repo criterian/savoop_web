@@ -1,3 +1,4 @@
+import { enI18n, trI18n } from './i18n-setup.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -32,8 +33,8 @@ test('günlere göre gruplama ve başlık', () => {
   assert.equal(g.length, 2);
   assert.equal(g[0]!.net, 400);
   assert.equal(g[1]!.net, 0);
-  assert.equal(transactionTitle({ kind: 'transfer', description: null, category: null, account: 'Vadesiz', counter_account: 'Birikim' }), 'Vadesiz → Birikim');
-  assert.equal(transactionTitle({ kind: 'expense', description: null, category: 'Market › Manav', account: 'x', counter_account: null }), 'Manav');
+  assert.equal(transactionTitle({ kind: 'transfer', description: null, category: null, account: 'Vadesiz', counter_account: 'Birikim' }, trI18n.t), 'Vadesiz → Birikim');
+  assert.equal(transactionTitle({ kind: 'expense', description: null, category: 'Market › Manav', account: 'x', counter_account: null }, trI18n.t), 'Manav');
 });
 
 test('zaman dilimi, önceki aralık ve yüzde değişim', async () => {
@@ -46,8 +47,9 @@ test('zaman dilimi, önceki aralık ve yüzde değişim', async () => {
   assert.equal(previousRange(null, '2026-12-02'), null);
   assert.equal(pctChange(112, 100), 12);
   assert.equal(pctChange(50, 0), null);
-  assert.equal(bucketLabel('2026-12-07', 'week'), '7 Ara');
-  assert.equal(bucketLabel('2027-01-01', 'month', true), 'Oca 27');
+  assert.equal(bucketLabel('2026-12-07', 'week', trI18n.f), '7 Ara');
+  assert.equal(bucketLabel('2026-12-07', 'week', enI18n.f), 'Dec 7');
+  assert.equal(bucketLabel('2027-01-01', 'month', trI18n.f, true), 'Oca 27');
 });
 
 test('CSV: Türkçe Excel biçimi, işaret, kaçış ve formül koruması', () => {
@@ -58,14 +60,14 @@ test('CSV: Türkçe Excel biçimi, işaret, kaçış ve formül koruması', () =
   const csv = transactionsCsv([
     { ...base, id: '1', kind: 'expense', occurred_on: '2026-12-02', occurred_time: '13:05', amount: 1234.5, amount_base: 1234.5, description: 'Migros; "büyük" alışveriş', category: 'Market › Gıda', account: 'TEB' },
     { ...base, id: '2', kind: 'income', occurred_on: '2026-12-01', amount: 100, amount_base: 3500, currency: 'USD', description: '=HYPERLINK("x")', category: null, account: 'Dolar' },
-  ], { withMember: true });
+  ], trI18n, { withMember: true });
   assert.ok(csv.startsWith('\uFEFFTarih;Saat;Tür;'));
   const lines = csv.split('\r\n');
   assert.equal(lines.length, 4);
-  assert.equal(lines[1], '02.12.2026;13:05;Harcama;"Migros; ""büyük"" alışveriş";Market › Gıda;TEB;;-1234,50;1234,50;TRY;Ali');
-  assert.equal(lines[2], '01.12.2026;;Gelir;"\'=HYPERLINK(""x"")";;Dolar;;3500,00;100,00;USD;Ali');
-  assert.equal(exportFileName('2026-11-15', '2026-12-14'), 'savoop-islemler-2026-11-15_2026-12-14.csv');
-  assert.equal(exportFileName(null, null), 'savoop-islemler-tumu.csv');
+  assert.equal(lines[1], '2026-12-02;13:05;Harcama;"Migros; ""büyük"" alışveriş";Market › Gıda;TEB;;-1234,50;1234,50;TRY;Ali');
+  assert.equal(lines[2], '2026-12-01;;Gelir;"\'=HYPERLINK(""x"")";;Dolar;;3500,00;100,00;USD;Ali');
+  assert.equal(exportFileName('2026-11-15', '2026-12-14', trI18n.t), 'savoop-islemler-2026-11-15_2026-12-14.csv');
+  assert.equal(exportFileName(null, null, trI18n.t), 'savoop-islemler-tumu.csv');
 });
 
 test('kayıtlı filtre eşleşmesi adres biçimine göre', () => {

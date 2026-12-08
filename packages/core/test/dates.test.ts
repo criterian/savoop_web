@@ -1,3 +1,4 @@
+import { enI18n, trI18n } from './i18n-setup.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

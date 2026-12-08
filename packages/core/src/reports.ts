@@ -4,20 +4,23 @@
  * hazır tarih aralıkları, URL'ye yazma ve günlere göre gruplama.
  */
 import { addDays, budgetPeriod, type ISODate } from './dates.ts';
-import { formatDateTR, parseAmount, parseDateTR } from './entries.ts';
+import { entryErrorMessage, formatDateTR, parseAmount, parseDateTR } from './entries.ts';
+import type { I18n } from './i18n/index.ts';
+import type { Format } from './i18n/format.ts';
+import { msg, type MessageKey, type Msg, type Translate } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any };
 
 export type TxnKind = 'expense' | 'income' | 'refund' | 'transfer' | 'card_payment';
-export const txnKindLabel: Record<TxnKind, string> = {
-  expense: 'Harcama', income: 'Gelir', refund: 'İade', transfer: 'Transfer', card_payment: 'Kart ödemesi',
+export const txnKindKey: Record<TxnKind, MessageKey> = {
+  expense: 'txn.kind.expense', income: 'txn.kind.income', refund: 'txn.kind.refund', transfer: 'txn.kind.transfer', card_payment: 'txn.kind.card_payment',
 };
 export const txnKinds: TxnKind[] = ['expense', 'income', 'refund', 'transfer', 'card_payment'];
 
 export type PeriodPreset = 'period' | 'prev_period' | 'month' | 'last30' | 'year' | 'all' | 'custom';
-export const periodPresetLabel: Record<PeriodPreset, string> = {
-  period: 'Bu dönem', prev_period: 'Geçen dönem', month: 'Bu ay', last30: 'Son 30 gün', year: 'Bu yıl', all: 'Tümü', custom: 'Özel',
+export const periodPresetKey: Record<PeriodPreset, MessageKey> = {
+  period: 'period.preset.period', prev_period: 'period.preset.prev_period', month: 'period.preset.month', last30: 'period.preset.last30', year: 'period.preset.year', all: 'period.preset.all', custom: 'period.preset.custom',
 };
 export const periodPresets: PeriodPreset[] = ['period', 'prev_period', 'month', 'last30', 'year', 'all', 'custom'];
 
@@ -209,12 +212,13 @@ export function pctChange(current: number, previous: number): number | null {
   return Math.round(((current - previous) / previous) * 100);
 }
 
-const MONTHS = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
 /** Çubuğun kısa etiketi: gün "2 Ara", hafta "2 Ara" (haftanın pazartesi), ay "Ara" (yıl değişirse "Oca 27") */
-export function bucketLabel(d: ISODate, bucket: TrendBucket, withYear = false): string {
-  const day = Number(d.slice(8, 10)), m = MONTHS[Number(d.slice(5, 7)) - 1]!;
-  if (bucket === 'month') return withYear ? `${m} ${d.slice(2, 4)}` : m;
-  return `${day} ${m}`;
+export function bucketLabel(d: ISODate, bucket: TrendBucket, f: Format, withYear = false): string {
+  if (bucket === 'month') {
+    const m = f.monthShort(Number(d.slice(5, 7)));
+    return withYear ? `${m} ${d.slice(2, 4)}` : m;
+  }
+  return f.shortDate(d);
 }
 
 /** Bütçeye etkisi: gelir ve iade +, harcama −, iç hareketler 0 */
@@ -238,11 +242,11 @@ export function groupByDay<T extends Pick<TransactionListRow, 'occurred_on' | 'k
 }
 
 /** Satırın başlığı: not, yoksa kategori, yoksa tür; transferde "A → B" */
-export function transactionTitle(r: Pick<TransactionListRow, 'kind' | 'description' | 'category' | 'account' | 'counter_account'>): string {
+export function transactionTitle(r: Pick<TransactionListRow, 'kind' | 'description' | 'category' | 'account' | 'counter_account'>, t: Translate): string {
   if ((r.kind === 'transfer' || r.kind === 'card_payment') && !r.description) {
     return `${r.account} → ${r.counter_account ?? ''}`.trim();
   }
-  return r.description ?? r.category?.split(' › ').pop() ?? txnKindLabel[r.kind];
+  return r.description ?? r.category?.split(' › ').pop() ?? t(txnKindKey[r.kind]);
 }
 
 // ---------------------------------------------------------------- web: filtre ↔ adres çubuğu
@@ -288,11 +292,13 @@ type TableDb = Db & { from: (table: string) => any };
 export interface SavedFilter { id: string; name: string; filter: TransactionFilter }
 
 export const SAVED_FILTER_MAX = 20;
-export const savedFilterMessage: Record<string, string> = {
-  pro_required: 'Kayıtlı filtreler Pro üyelikte.',
-  saved_filter_limit: `En çok ${SAVED_FILTER_MAX} filtre kaydedebilirsin; önce birini sil.`,
+const savedFilterCodes: Record<string, Msg> = {
+  pro_required: msg('transactions.savedFilters.proRequired'),
+  saved_filter_limit: msg('transactions.savedFilters.limit', { max: SAVED_FILTER_MAX }),
 };
-const savedFilterError = (m: string) => new Error(savedFilterMessage[m] ?? m);
+const savedFilterError = (m: string) => new Error(m);
+/** Filtre kaydedilemediyse kullanıcıya gösterilecek mesaj */
+export const savedFilterErrorMessage = (e: unknown): Msg => savedFilterCodes[e instanceof Error ? e.message : String(e)] ?? entryErrorMessage(e);
 
 /** Kullanıcının bu bütçedeki kayıtlı filtreleri (ada göre) */
 export async function fetchSavedFilters(db: TableDb, budgetId: string): Promise<SavedFilter[]> {
@@ -336,36 +342,44 @@ export async function fetchAllTransactions(
   return out.slice(0, EXPORT_MAX);
 }
 
-const csvNumber = (n: number) => n.toFixed(2).replace('.', ',');
 /** Metin alanı: ; " ve satır sonu varsa tırnakla; = + - @ ile başlıyorsa formül sanılmasın diye ' ekle */
-function csvText(v: string | null | undefined): string {
+function csvText(v: string | null | undefined, sep = ';'): string {
   let s = (v ?? '').replace(/\r?\n/g, ' ');
   if (/^[=+\-@\t]/.test(s)) s = `'${s}`;
-  return /[";]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return s.includes('"') || s.includes(sep) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 /**
- * Excel'in Türkçe ayarlarıyla doğrudan açılan CSV: UTF-8 BOM, ; ayraç, virgüllü ondalık, CRLF.
+ * Excel'in dil ayarlarıyla doğrudan açılan CSV: UTF-8 BOM, CRLF. Virgüllü ondalık kullanan dillerde (Türkçe, Almanca…)
+ * ; ayraç ve virgüllü ondalık, diğerlerinde , ayraç ve noktalı ondalık.
  * Tutar (TL) bütçeye etkisiyle işaretli: harcama −, gelir ve iade +; transfer ve kart ödemesi işaretsiz.
  */
-export function transactionsCsv(rows: TransactionListRow[], opts: { withMember?: boolean } = {}): string {
-  const head = ['Tarih', 'Saat', 'Tür', 'Açıklama', 'Kategori', 'Hesap', 'Karşı hesap', 'Tutar (TL)', 'Tutar', 'Para birimi'];
-  if (opts.withMember) head.push('Giren');
-  const lines = [head.join(';')];
+export function transactionsCsv(rows: TransactionListRow[], i18n: Pick<I18n, 't' | 'f'>, opts: { withMember?: boolean } = {}): string {
+  const { t, f } = i18n;
+  const comma = f.decimal(1.5).includes(',');
+  const sep = comma ? ';' : ',';
+  const num = (n: number) => (comma ? n.toFixed(2).replace('.', ',') : n.toFixed(2));
+  const text = (v: string | null | undefined) => csvText(v, sep);
+  const head = [
+    t('transactions.csv.date'), t('transactions.csv.time'), t('transactions.csv.type'), t('transactions.csv.description'), t('transactions.csv.category'),
+    t('transactions.csv.account'), t('transactions.csv.counterAccount'), t('transactions.csv.amountBase'), t('transactions.csv.amount'), t('transactions.csv.currency'),
+  ];
+  if (opts.withMember) head.push(t('transactions.csv.enteredBy'));
+  const lines = [head.map(text).join(sep)];
   for (const r of rows) {
     const tl = r.kind === 'expense' ? -r.amount_base : r.amount_base;
     const cells = [
-      formatDateTR(r.occurred_on), r.occurred_time ?? '', txnKindLabel[r.kind], csvText(r.description), csvText(r.category),
-      csvText(r.account), csvText(r.counter_account), csvNumber(tl), csvNumber(r.amount), r.currency,
+      r.occurred_on, r.occurred_time ?? '', text(t(txnKindKey[r.kind])), text(r.description), text(r.category),
+      text(r.account), text(r.counter_account), num(tl), num(r.amount), r.currency,
     ];
-    if (opts.withMember) cells.push(csvText(r.created_by_name));
-    lines.push(cells.join(';'));
+    if (opts.withMember) cells.push(text(r.created_by_name));
+    lines.push(cells.join(sep));
   }
   return '\uFEFF' + lines.join('\r\n') + '\r\n';
 }
 
-/** savoop-islemler-2026-11-15_2026-12-14.csv; aralık yoksa "tumu" */
-export function exportFileName(from: ISODate | null, to: ISODate | null): string {
-  const part = from || to ? `${from ?? 'bas'}_${to ?? 'bugun'}` : 'tumu';
-  return `savoop-islemler-${part}.csv`;
+/** savoop-transactions-2026-11-15_2026-12-14.csv; aralık yoksa "all" (sözcükler dile göre) */
+export function exportFileName(from: ISODate | null, to: ISODate | null, t: Translate): string {
+  const part = from || to ? `${from ?? t('transactions.csv.fileStart')}_${to ?? t('transactions.csv.fileToday')}` : t('transactions.csv.fileAll');
+  return `savoop-${t('transactions.csv.fileName')}-${part}.csv`;
 }

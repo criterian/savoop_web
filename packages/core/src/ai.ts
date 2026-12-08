@@ -5,6 +5,7 @@
  */
 import type { ISODate } from './dates.ts';
 import { amountText, formatDateTR, type ExpenseForm } from './entries.ts';
+import type { MessageKey } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any };
@@ -37,18 +38,18 @@ export class QuickEntryError extends Error {
   }
 }
 
-export const quickEntryMessage: Record<QuickEntryErrorCode, string> = {
-  pro_required: 'Yazarak hızlı giriş Savoop Pro özelliğidir.',
-  ai_quota_exceeded: 'Bu ayki hızlı giriş hakkın doldu; gelecek ay yenilenir.',
-  not_configured: 'Yapay zekâ sunucuda henüz etkin değil.',
-  unauthorized: 'Bu bütçeye kayıt ekleme yetkin yok.',
-  refused: 'Bu metin işlenemedi. Formu elle doldurabilirsin.',
-  busy: 'Yapay zekâ şu an yoğun. Birkaç saniye sonra tekrar dene.',
-  network: 'Yapay zekâ sunucusuna ulaşılamadı. İnternetini kontrol edip biraz sonra tekrar dene.',
-  failed: 'Metin anlaşılamadı. Formu elle doldurabilirsin.',
+export const quickEntryMessageKey: Record<QuickEntryErrorCode, MessageKey> = {
+  pro_required: 'quickEntry.error.pro_required',
+  ai_quota_exceeded: 'quickEntry.error.ai_quota_exceeded',
+  not_configured: 'quickEntry.error.not_configured',
+  unauthorized: 'quickEntry.error.unauthorized',
+  refused: 'quickEntry.error.refused',
+  busy: 'quickEntry.error.busy',
+  network: 'quickEntry.error.network',
+  failed: 'quickEntry.error.failed',
 };
 
-const known = new Set(Object.keys(quickEntryMessage));
+const known = new Set(Object.keys(quickEntryMessageKey));
 
 /** Fonksiyon hatasından kodu çıkarır (supabase-js FunctionsHttpError yanıtı context'te taşır) */
 async function errorCode(error: unknown): Promise<QuickEntryErrorCode> {

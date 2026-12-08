@@ -1,3 +1,4 @@
+import { enI18n, trI18n } from './i18n-setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -36,9 +37,9 @@ test('loanSummary', () => {
 
 test('validateLoan: taksit ya da faiz gerekir; faizden taksit hesaplanır', () => {
   const base = { ...emptyLoanForm('2026-12-01'), principal: '100.000', term: '36' };
-  const bad = validateLoan(base);
+  const bad = validateLoan(base, 'İhtiyaç kredisi');
   assert.ok(!bad.ok && bad.errors.payment);
-  const fromRate = validateLoan({ ...base, rate: '3,99' });
+  const fromRate = validateLoan({ ...base, rate: '3,99' }, 'İhtiyaç kredisi');
   assert.ok(fromRate.ok && fromRate.value.payment === 5281.37 && fromRate.value.rate === 0.0399 && fromRate.value.name === 'İhtiyaç kredisi');
   const fromPayment = validateLoan({ ...base, payment: '4.500' });
   assert.ok(fromPayment.ok && fromPayment.value.payment === 4500 && fromPayment.value.rate === null);

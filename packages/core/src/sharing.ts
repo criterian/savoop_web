@@ -5,6 +5,8 @@
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any };
+import { dbErrorMessage } from './db-errors.ts';
+import { msg, type MessageKey, type Msg, type Translate } from './i18n/translate.ts';
 
 export type MemberRole = 'owner' | 'editor' | 'viewer';
 
@@ -40,16 +42,16 @@ export interface InvitePreview {
   state: 'valid' | 'member' | 'used' | 'expired';
 }
 
-export const roleLabels: Record<MemberRole, string> = {
-  owner: 'Sahip',
-  editor: 'Düzenleyebilir',
-  viewer: 'Yalnızca görür',
+export const roleLabelKey: Record<MemberRole, MessageKey> = {
+  owner: 'sharing.role.owner',
+  editor: 'sharing.role.editor',
+  viewer: 'sharing.role.viewer',
 };
 
-export const roleHints: Record<MemberRole, string> = {
-  owner: 'Her şeyi yapar; üyeleri ve davetleri yönetir',
-  editor: 'Harcama, ödeme ve tanım ekler, düzenler',
-  viewer: 'Bütçeyi görür, değişiklik yapamaz',
+export const roleHintKey: Record<MemberRole, MessageKey> = {
+  owner: 'sharing.roleHint.owner',
+  editor: 'sharing.roleHint.editor',
+  viewer: 'sharing.roleHint.viewer',
 };
 
 async function call<T>(db: Db, fn: string, args?: Record<string, unknown>): Promise<T> {
@@ -95,27 +97,24 @@ export function inviteCodeFrom(text: string): string {
   return normalizeInviteCode(m ? m[1]! : text);
 }
 
-export function inviteShareText(code: string, budgetName: string, link?: string | null): string {
+export function inviteShareText(t: Translate, code: string, budgetName: string, link?: string | null): string {
   return [
-    `Savoop'ta "${budgetName}" bütçeme katıl.`,
-    link ? `Bağlantı: ${link}` : null,
-    `Davet kodu: ${code}`,
-    'Uygulamada Ayarlar › Davet koduyla katıl bölümüne yazabilirsin. Kod 7 gün geçerli.',
+    t('sharing.share.join', { budget: budgetName }),
+    link ? t('sharing.share.link', { link }) : null,
+    t('sharing.share.code', { code }),
+    t('sharing.share.howTo'),
   ].filter(Boolean).join('\n');
 }
 
 /** "3 gün kaldı" / "bugün bitiyor" */
-export function inviteExpiresLabel(expiresAt: string, now = Date.now()): string {
+export function inviteExpiresLabel(expiresAt: string, now = Date.now()): Msg {
   const days = Math.ceil((Date.parse(expiresAt) - now) / 86_400_000);
-  return days <= 1 ? 'bugün bitiyor' : `${days} gün kaldı`;
+  return days <= 1 ? msg('sharing.expiresToday') : msg('sharing.daysLeft', { count: days });
 }
 
 /** Sunucu mesajlarını kullanıcıya gösterilecek cümleye çevirir */
-export function sharingErrorMessage(e: unknown): string {
+export function sharingErrorMessage(e: unknown): Msg {
   const m = e instanceof Error ? e.message : String(e);
-  if (/fetch|network/i.test(m)) return 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.';
-  if (/davet|üye|sahip|rol|süresi|kullanılmış|bulunamadı|kalmalı|yalnızca/i.test(m) && !/[{}]/.test(m)) {
-    return m.charAt(0).toUpperCase() + m.slice(1) + (m.endsWith('.') ? '' : '.');
-  }
-  return 'İşlem yapılamadı. Biraz sonra tekrar dene.';
+  if (/fetch|network/i.test(m)) return msg('errors.network');
+  return dbErrorMessage(m) ?? msg('errors.actionFailed');
 }

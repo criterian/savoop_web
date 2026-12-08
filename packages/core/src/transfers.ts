@@ -7,6 +7,8 @@ import type { ISODate } from './dates.ts';
 import { formatDateTR, optionalTime, parseAmount, parseDateTR, withEntryTime, type FieldErrors } from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
 import { addDebtPayment } from './loans.ts';
+import { inputNumber, type Format } from './i18n/format.ts';
+import { msg, type MessageKey, type Msg, type Translate } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -14,11 +16,11 @@ type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors:
 
 export type TransferTargetKind = 'account' | 'card' | 'loan' | 'debt';
 
-export const transferTargetGroup: Record<TransferTargetKind, string> = {
-  account: 'Hesaba aktar',
-  card: 'Kredi kartı borcunu öde',
-  loan: 'Kredi taksiti öde',
-  debt: 'Kişiye borç öde',
+export const transferTargetGroupKey: Record<TransferTargetKind, MessageKey> = {
+  account: 'transfer.group.account',
+  card: 'transfer.group.card',
+  loan: 'transfer.group.loan',
+  debt: 'transfer.group.debt',
 };
 
 export interface TransferTarget {
@@ -39,6 +41,29 @@ export async function fetchTransferTargets(db: Db, budgetId: string, today: ISOD
   const { data, error } = await db.rpc('transfer_targets', { p_budget: budgetId, p_today: today });
   if (error) throw new Error(error.message);
   return (data as TransferTarget[]).map((t) => ({ ...t, amount: t.amount == null ? null : Number(t.amount) }));
+}
+
+/** Vadesiz hesap mı (varsayılan kaynak); eski sunucu sürümü Türkçe etiket döndürür */
+export const isBankTarget = (t: Pick<TransferTarget, 'kind' | 'detail'>) => t.kind === 'account' && (t.detail === 'bank' || t.detail === 'Vadesiz');
+
+/**
+ * Hedefin kısa açıklaması. Sunucu dilden bağımsız kod döndürür (hesap türü, kartta toplam borç tutarı);
+ * eski sürümün Türkçe etiketleri de tanınır.
+ */
+export function transferDetail(x: TransferTarget, { t, f }: { t: Translate; f: Format }): string {
+  const d = x.detail ?? '';
+  switch (x.kind) {
+    case 'account':
+      return t(d === 'cash' || d === 'Nakit' ? 'transfer.detail.cash' : isBankTarget(x) ? 'transfer.detail.bank' : 'transfer.detail.savings');
+    case 'card': {
+      if (/^-?\d+(\.\d+)?$/.test(d)) return t('transfer.detail.cardTotal', { amount: f.money(Number(d), x.currency) });
+      return d.startsWith('Toplam borç ') ? t('transfer.detail.cardTotal', { amount: d.slice(12) }) : d;
+    }
+    case 'loan':
+      return t('transfer.detail.nextInstallment');
+    default:
+      return t('transfer.detail.remaining');
+  }
 }
 
 /** Kaynak olabilecek hesaplar (nakit, vadesiz, vadeli) */
@@ -71,7 +96,7 @@ export function needsCounterAmount(from: TransferTarget | undefined, target: Tra
 export function suggestAmount(t: TransferTarget | undefined, fromCurrency?: string): string {
   if (!t || t.kind === 'account' || t.amount == null || t.amount <= 0) return '';
   if (fromCurrency && fromCurrency !== t.currency) return '';
-  return String(Math.round(t.amount * 100) / 100).replace('.', ',');
+  return inputNumber(Math.round(t.amount * 100) / 100);
 }
 
 export interface UnifiedTransferInput {
@@ -90,31 +115,31 @@ export function validateUnifiedTransfer(f: UnifiedTransferForm, targets: Transfe
   const errors: FieldErrors<keyof UnifiedTransferForm> = {};
   const target = targets.find((t) => targetKey(t) === f.target);
   const from = targets.find((t) => t.kind === 'account' && t.id === f.fromId);
-  if (!f.fromId) errors.fromId = 'Paranın çıktığı hesabı seç.';
-  if (!target) errors.target = 'Paranın gideceği yeri seç.';
-  else if (target.kind === 'account' && target.id === f.fromId) errors.target = 'İki farklı hesap seç.';
+  if (!f.fromId) errors.fromId = msg('validation.fromAccount');
+  if (!target) errors.target = msg('validation.transferTarget');
+  else if (target.kind === 'account' && target.id === f.fromId) errors.target = msg('validation.differentAccounts');
   else if (from && target.kind === 'card' && from.currency !== BASE_CURRENCY) {
-    errors.fromId = 'Kart borcu TL hesabından ödenir.';
+    errors.fromId = msg('validation.cardFromBase');
   } else if (from && target.kind === 'loan' && from.currency !== BASE_CURRENCY && from.currency !== target.currency) {
-    errors.fromId = target.currency === BASE_CURRENCY ? 'Kredi taksiti TL hesabından ödenir.' : `Taksit TL ya da ${target.currency} hesabından ödenir.`;
+    errors.fromId = target.currency === BASE_CURRENCY ? msg('validation.loanFromBase') : msg('validation.installmentFromBaseOr', { currency: target.currency });
   } else if (from && target.kind === 'debt' && from.currency !== target.currency) {
-    errors.fromId = `Bu borç ${target.currency}; aynı para biriminde bir hesap seç.`;
+    errors.fromId = msg('validation.debtSameCurrency', { currency: target.currency });
   }
   let counterAmount: number | null = null;
   if (needsCounterAmount(from, target)) {
     counterAmount = parseAmount(f.counterAmount);
-    if (counterAmount == null || counterAmount <= 0) errors.counterAmount = `${target!.name} hesabına geçen ${target!.currency} tutarını yaz.`;
+    if (counterAmount == null || counterAmount <= 0) errors.counterAmount = msg('validation.counterAmount', { name: target!.name, currency: target!.currency });
   }
   let amount: number | null = null;
   if (f.amount.trim()) {
     amount = parseAmount(f.amount);
-    if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz (ör. 2.000).';
-  } else if (target?.kind !== 'loan') errors.amount = 'Tutarı yaz.';
+    if (amount == null || amount <= 0) errors.amount = msg('validation.transferAmount');
+  } else if (target?.kind !== 'loan') errors.amount = msg('validation.amountRequired');
   if (target && amount != null && target.kind === 'debt' && target.amount != null && amount > target.amount + 0.005) {
-    errors.amount = 'Kalan borçtan fazla olamaz.';
+    errors.amount = msg('validation.overRemainingDebt');
   }
   const date = parseDateTR(f.date);
-  if (!date) errors.date = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  if (!date) errors.date = msg('validation.date');
   const t = optionalTime(f.time);
   if (t.error) errors.time = t.error;
   if (Object.keys(errors).length) return { ok: false, errors };
@@ -122,22 +147,22 @@ export function validateUnifiedTransfer(f: UnifiedTransferForm, targets: Transfe
 }
 
 /** Hedefe göre doğru işlemi yapar; kullanıcıya gösterilecek kısa sonucu döner */
-export async function executeTransfer(db: Db, t: UnifiedTransferInput): Promise<string> {
+export async function executeTransfer(db: Db, t: UnifiedTransferInput): Promise<Msg> {
   const { target } = t;
   if (target.kind === 'account') {
     await addTransfer(db, { fromId: t.fromId, toId: target.id, amount: t.amount!, date: t.date, time: t.time, description: t.description, counterAmount: t.counterAmount });
-    return `${target.name} hesabına aktarıldı.`;
+    return msg('transfer.done.account', { name: target.name });
   }
   if (target.kind === 'card') {
     const { error } = await withEntryTime(db.rpc('pay_card', { p_card: target.id, p_amount: t.amount, p_paid_on: t.date, p_from_account: t.fromId }), t.time);
     if (error) throw new Error(error.message);
-    return `${target.name} kartına ödeme işlendi.`;
+    return msg('transfer.done.card', { name: target.name });
   }
   if (target.kind === 'loan') {
     const { error } = await withEntryTime(db.rpc('pay_loan_installment', { p_loan: target.id, p_from_account: t.fromId, p_paid_on: t.date, p_amount: t.amount }), t.time);
     if (error) throw new Error(error.message);
-    return `${target.name} taksiti ödendi olarak işlendi.`;
+    return msg('transfer.done.loan', { name: target.name });
   }
   await addDebtPayment(db, target.id, t.amount!, t.date, t.fromId, t.time);
-  return `${target.name} borcuna ödeme işlendi.`;
+  return msg('transfer.done.debt', { name: target.name });
 }

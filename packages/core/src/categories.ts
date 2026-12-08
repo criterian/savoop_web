@@ -2,13 +2,14 @@
  * Kategori ve alt kategori yönetimi (iki seviye). Tahmini bütçe üst kategori düzeyindedir.
  */
 import type { FieldErrors } from './entries.ts';
+import { msg, type MessageKey } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
 type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors: FieldErrors<K> };
 
 export type CategoryKind = 'expense' | 'income';
-export const categoryKindLabel: Record<CategoryKind, string> = { expense: 'Gider', income: 'Gelir' };
+export const categoryKindKey: Record<CategoryKind, MessageKey> = { expense: 'categories.kind.expense', income: 'categories.kind.income' };
 
 export interface CategoryRow {
   id: string;
@@ -59,8 +60,8 @@ export const categoryFormFrom = (c: CategoryRow): CategoryForm => ({
 
 export function validateCategory(f: CategoryForm): Result<CategoryForm, keyof CategoryForm> {
   const name = f.name.trim().replace(/\s+/g, ' ');
-  if (!name) return { ok: false, errors: { name: 'Kategoriye bir ad ver.' } };
-  if (name.length > 40) return { ok: false, errors: { name: 'Ad en fazla 40 karakter olabilir.' } };
+  if (!name) return { ok: false, errors: { name: msg('validation.categoryName') } };
+  if (name.length > 40) return { ok: false, errors: { name: msg('validation.nameMax40') } };
   return { ok: true, value: { ...f, name, includeInEstimate: f.kind === 'expense' && f.includeInEstimate } };
 }
 
@@ -96,7 +97,7 @@ export async function deleteCategory(db: Db, id: string, moveTo: string | null):
 
 /** Türkçe harfleri sadeleştirir: "Kırtasiye" → "kirtasiye" */
 const foldTR = (s: string) =>
-  s.trim().toLocaleLowerCase('tr-TR').replace(/[çğıöşüâî]/g, (ch) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i' })[ch] ?? ch);
+  s.trim().replace(/İ/g, 'i').toLowerCase().replace(/ı/g, 'i').normalize('NFD').replace(/\p{M}/gu, '');
 
 export interface CreateIntent<V> {
   name: string;

@@ -3,6 +3,8 @@
  * böylece bu paket supabase-js'e bağımlı olmaz.
  */
 import { addDays, type ISODate } from './dates.ts';
+import { isLocale, type Locale } from './i18n/locales.ts';
+import type { Translate } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -80,8 +82,36 @@ export async function fetchBudget(db: Db, preferredId?: string | null): Promise<
   return b ? { ...b, min_payment_rate: b.min_payment_rate == null ? null : Number(b.min_payment_rate) } : null;
 }
 
-export async function createBudget(db: Db, name: string, periodStartDay: number, country = 'TR'): Promise<string> {
-  return unwrap<string>(db.rpc('create_budget', { p_name: name, p_period_start_day: periodStartDay, p_country: country }));
+/** Yeni bütçenin varsayılan kategorileri, kullanıcının dilinde */
+export function defaultCategoryNames(t: Translate): { expense: string[]; income: string[] } {
+  return {
+    expense: [
+      t('categories.default.groceries'), t('categories.default.dining'), t('categories.default.transport'),
+      t('categories.default.bills'), t('categories.default.health'), t('categories.default.clothing'),
+      t('categories.default.entertainment'), t('categories.default.other'),
+    ],
+    income: [t('categories.default.salary'), t('categories.default.otherIncome')],
+  };
+}
+
+/** Bütçe oluşturur; t verilirse varsayılan kategoriler o dilde açılır */
+export async function createBudget(db: Db, name: string, periodStartDay: number, t?: Translate, country = 'TR'): Promise<string> {
+  const cats = t ? defaultCategoryNames(t) : null;
+  return unwrap<string>(db.rpc('create_budget', {
+    p_name: name, p_period_start_day: periodStartDay, p_country: country,
+    ...(cats ? { p_expense_categories: cats.expense, p_income_categories: cats.income } : {}),
+  }));
+}
+
+/** Hesapta kayıtlı dil (null: cihazın dili) */
+export async function fetchAccountLanguage(db: Db, userId: string): Promise<Locale | null> {
+  const { data } = await db.from('profiles').select('language').eq('id', userId).maybeSingle();
+  return isLocale(data?.language) ? data.language : null;
+}
+
+/** Dil seçimini hesaba yazar (null: cihazın dili) */
+export async function saveAccountLanguage(db: Db, userId: string, lang: Locale | null): Promise<void> {
+  await db.from('profiles').update({ language: lang }).eq('id', userId);
 }
 
 export async function fetchProjection(db: Db, budgetId: string, periods: number, today: ISODate): Promise<ProjectionRow[]> {
@@ -94,6 +124,29 @@ export async function fetchProjection(db: Db, budgetId: string, periods: number,
     installments: num(r.installments), estimated_spending: num(r.estimated_spending), net: num(r.net),
     planned_income: num(r.planned_income), planned_expense: num(r.planned_expense), possible_net: num(r.possible_net),
   }));
+}
+
+/**
+ * Yaklaşan ödeme başlığı: kartta "son ödeme" / "hesap kesim", vadelide "vade sonu", kişisel borçta "borç" / "alacak" eki.
+ * Eski sunucu sürümü kişisel borçta eki Türkçe ekler ("Ali · borç (USD)"); ek ayıklanıp dile göre yeniden yazılır.
+ */
+export function upcomingTitle(u: Pick<UpcomingRow, 'kind' | 'title'>, t: Translate): string {
+  switch (u.kind) {
+    case 'card_due':
+      return t('upcoming.cardDue', { title: u.title });
+    case 'card_statement':
+      return t('upcoming.cardStatement', { title: u.title });
+    case 'deposit_due':
+      return t('upcoming.depositDue', { title: u.title });
+    case 'debt_out':
+    case 'debt_in': {
+      const m = /^(.*) · (?:borç|alacak)( \([A-Z]{3}\))?$/.exec(u.title);
+      const title = m ? `${m[1]}${m[2] ?? ''}` : u.title;
+      return t(u.kind === 'debt_out' ? 'upcoming.debtOut' : 'upcoming.debtIn', { title });
+    }
+    default:
+      return u.title;
+  }
 }
 
 export async function fetchUpcoming(db: Db, budgetId: string, from: ISODate, days = 30): Promise<UpcomingRow[]> {

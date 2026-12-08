@@ -1,32 +1,33 @@
-/** Supabase Auth hata mesajlarının kullanıcıya gösterilecek Türkçe karşılıkları */
-export function authErrorMessage(message: string): string {
+import { msg, type MessageKey, type Msg } from './i18n/translate.ts';
+
+/** Supabase Auth hata mesajlarının kullanıcıya gösterilecek karşılıkları */
+export function authErrorMessage(message: string): Msg {
   const m = message.toLowerCase();
-  if (m.includes('invalid login credentials')) return 'E-posta veya şifre hatalı.';
-  if (m.includes('email not confirmed')) return 'E-postanı henüz onaylamadın. Gelen kutundaki bağlantıya tıkla.';
-  if (m.includes('already registered')) return 'Bu e-postayla zaten bir hesap var. Giriş yapmayı dene.';
-  if (m.includes('password should be at least')) return 'Şifre en az 6 karakter olmalı.';
-  if (m.includes('unable to validate email') || m.includes('invalid format')) return 'Geçerli bir e-posta adresi gir.';
-  if (m.includes('rate limit')) return 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.';
-  if (m.includes('network') || m.includes('fetch')) return 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol et.';
-  if (m.includes('provider is not enabled') || m.includes('unsupported provider')) return 'Bu giriş yöntemi henüz açık değil.';
-  if (m.includes('nonce') || m.includes('id token') || m.includes('audience')) return 'Apple girişi doğrulanamadı. Tekrar dene.';
-  if (m.includes('access_denied') || m.includes('cancel')) return 'Giriş iptal edildi.';
-  if (m.includes('different from the old')) return 'Yeni şifre eskisinden farklı olmalı.';
+  if (m.includes('invalid login credentials')) return msg('auth.error.invalidLogin');
+  if (m.includes('email not confirmed')) return msg('auth.error.emailNotConfirmed');
+  if (m.includes('already registered')) return msg('auth.error.alreadyRegistered');
+  if (m.includes('password should be at least')) return msg('auth.error.passwordMin6');
+  if (m.includes('unable to validate email') || m.includes('invalid format')) return msg('auth.error.invalidEmail');
+  if (m.includes('rate limit')) return msg('auth.error.rateLimit');
+  if (m.includes('network') || m.includes('fetch')) return msg('auth.error.network');
+  if (m.includes('provider is not enabled') || m.includes('unsupported provider')) return msg('auth.error.providerDisabled');
+  if (m.includes('nonce') || m.includes('id token') || m.includes('audience')) return msg('auth.error.appleFailed');
+  if (m.includes('access_denied') || m.includes('cancel')) return msg('auth.error.cancelled');
+  if (m.includes('different from the old')) return msg('auth.error.samePassword');
   if (m.includes('code verifier') || m.includes('flow state') || m.includes('otp_expired') || m.includes('expired') || m.includes('session missing'))
-    return 'Bağlantı geçersiz ya da süresi dolmuş. Yeni bir bağlantı iste; isteği yaptığın cihazda ve tarayıcıda aç.';
-  return 'Bir sorun oluştu. Lütfen tekrar dene.';
+    return msg('auth.error.linkExpired');
+  return msg('auth.error.generic');
 }
 
 // ---------------------------------------------------------------- Şifre sıfırlama
 
 /** Hesap var mı yok mu belli edilmez (e-posta taraması önlenir) */
-export const resetSentMessage = (email: string) =>
-  `${email} adresine kayıtlı bir hesap varsa şifre sıfırlama bağlantısı gönderdik. Bağlantıyı bu cihazda aç.`;
+export const resetSentMessage = (email: string): Msg => msg('auth.resetSent', { email });
 
 /** Yeni şifre ve tekrarı için hata metni; sorun yoksa null */
-export function newPasswordError(password: string, confirm: string): string | null {
-  if (password.length < 6) return 'Şifre en az 6 karakter olmalı.';
-  if (password !== confirm) return 'Şifreler aynı değil.';
+export function newPasswordError(password: string, confirm: string): Msg | null {
+  if (password.length < 6) return msg('auth.error.passwordMin6');
+  if (password !== confirm) return msg('auth.error.passwordMismatch');
   return null;
 }
 
@@ -50,7 +51,7 @@ export function isRecoverySession(accessToken: string | null | undefined): boole
 
 export type OAuthProvider = 'google' | 'apple';
 export const oauthProviders: OAuthProvider[] = ['google', 'apple'];
-export const oauthLabel: Record<OAuthProvider, string> = { google: 'Google ile devam et', apple: 'Apple ile devam et' };
+export const oauthLabelKey: Record<OAuthProvider, MessageKey> = { google: 'auth.continueWithGoogle', apple: 'auth.continueWithApple' };
 export type AuthProviders = Record<OAuthProvider, boolean>;
 
 /**

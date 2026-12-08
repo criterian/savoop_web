@@ -4,34 +4,29 @@
  */
 import type { CardSummary } from './api.ts';
 import type { ISODate } from './dates.ts';
+import { dbErrorMessage } from './db-errors.ts';
+import { getInputLocale, inputNumber, parseLocaleNumber } from './i18n/format.ts';
+import { msg, type MessageKey, type Msg } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
 
 export type RecurringKind = 'income' | 'fixed_expense' | 'variable_expense';
 
-export const recurringKindLabel: Record<RecurringKind, string> = {
-  income: 'Gelir',
-  fixed_expense: 'Sabit gider',
-  variable_expense: 'Fatura',
+export const recurringKindKey: Record<RecurringKind, MessageKey> = {
+  income: 'recurring.kind.income',
+  fixed_expense: 'recurring.kind.fixed_expense',
+  variable_expense: 'recurring.kind.variable_expense',
 };
 
 /** Listelerde görünen tür: sabit giderlerden abonelik işaretliler "Abonelik" */
-export const recurringTypeLabel = (r: { kind: RecurringKind; is_subscription?: boolean }) =>
-  r.is_subscription ? 'Abonelik' : recurringKindLabel[r.kind];
+export const recurringTypeKey = (r: { kind: RecurringKind; is_subscription?: boolean }): MessageKey =>
+  r.is_subscription ? 'recurring.subscription' : recurringKindKey[r.kind];
 
-/** "12.500", "12500,75", "1.250,5 ₺" → sayı; geçersizse null */
+/** "12.500", "12500,75", "1,250.5", "1.250,5 ₺" → sayı; geçersizse null */
 export function parseAmount(raw: string): number | null {
-  const s = raw.replace(/[₺\s]/g, '');
-  if (!s) return null;
-  // Türkçe biçim: nokta binlik, virgül ondalık. Yalnız nokta ve 3 hane sonrası yoksa ondalık kabul edilir.
-  let normalized: string;
-  if (s.includes(',')) normalized = s.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) normalized = s.replace(/\./g, '');
-  else normalized = s;
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
+  // Hem "1.250,50" hem "1,250.50" kabul edilir; tek ayraçta giriş dilinin ondalık ayracı belirleyicidir
+  return parseLocaleNumber(raw, getInputLocale(), 2);
 }
 
 /** Yüzde girişi: "40" → 0.4; boş → null; geçersiz → NaN */
@@ -50,7 +45,7 @@ function parseDay(raw: string): number | null {
   return n >= 1 && n <= 31 ? n : null;
 }
 
-export type FieldErrors<K extends string> = Partial<Record<K, string>>;
+export type FieldErrors<K extends string> = Partial<Record<K, Msg>>;
 type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors: FieldErrors<K> };
 
 // ---------------------------------------------------------------- kart
@@ -78,23 +73,23 @@ export interface CardInput {
 export function validateCard(f: CardForm): Result<CardInput, keyof CardForm> {
   const errors: FieldErrors<keyof CardForm> = {};
   const name = f.name.trim();
-  if (!name) errors.name = 'Kartına bir ad ver (ör. Bonus, Maaş Kartı).';
+  if (!name) errors.name = msg('validation.cardName');
   const dueDay = parseDay(f.dueDay);
-  if (dueDay == null) errors.dueDay = 'Son ödeme günü 1 ile 31 arasında olmalı.';
+  if (dueDay == null) errors.dueDay = msg('validation.dueDay');
   let statementDay: number | null = null;
   if (f.statementDay.trim()) {
     statementDay = parseDay(f.statementDay);
-    if (statementDay == null) errors.statementDay = 'Kesim günü 1 ile 31 arasında olmalı.';
+    if (statementDay == null) errors.statementDay = msg('validation.statementDay');
   }
   let creditLimit: number | null = null;
   if (f.creditLimit.trim()) {
     creditLimit = parseAmount(f.creditLimit);
-    if (creditLimit == null) errors.creditLimit = 'Limiti rakamla yaz (ör. 80.000).';
+    if (creditLimit == null) errors.creditLimit = msg('validation.creditLimit');
   }
   const last4 = f.last4.trim() || null;
-  if (last4 && !/^\d{4}$/.test(last4)) errors.last4 = 'Son 4 hane yalnızca 4 rakam olmalı.';
+  if (last4 && !/^\d{4}$/.test(last4)) errors.last4 = msg('validation.last4');
   const minPaymentRate = parsePercent(f.minRate ?? '');
-  if (Number.isNaN(minPaymentRate)) errors.minRate = 'Oran 0 ile 100 arasında olmalı; boş bırakırsan Ayarlar\'daki oran kullanılır.';
+  if (Number.isNaN(minPaymentRate)) errors.minRate = msg('validation.minRate');
   if (Object.keys(errors).length) return { ok: false, errors };
   return { ok: true, value: { name, dueDay: dueDay!, statementDay, creditLimit, last4, minPaymentRate } };
 }
@@ -134,8 +129,8 @@ export interface RecurringForm {
 }
 export type RecurringInterval = 1 | 2 | 3 | 4 | 6 | 12;
 export const recurringIntervals: RecurringInterval[] = [1, 3, 6, 12];
-export const intervalLabel: Record<RecurringInterval, string> = {
-  1: 'Her ay', 2: '2 ayda bir', 3: '3 ayda bir', 4: '4 ayda bir', 6: '6 ayda bir', 12: 'Yılda bir',
+export const intervalKey: Record<RecurringInterval, MessageKey> = {
+  1: 'recurring.interval.1', 2: 'recurring.interval.2', 3: 'recurring.interval.3', 4: 'recurring.interval.4', 6: 'recurring.interval.6', 12: 'recurring.interval.12',
 };
 /** Dönemsel bir tutarın aylık karşılığı (biriktirme için) */
 export const monthlyEquivalent = (amount: number, interval: number) => Math.round((amount / Math.max(1, interval)) * 100) / 100;
@@ -162,33 +157,33 @@ export interface RecurringInput {
 export function validateRecurring(f: RecurringForm): Result<RecurringInput, keyof RecurringForm> {
   const errors: FieldErrors<keyof RecurringForm> = {};
   const name = f.name.trim();
-  if (!name) errors.name = f.kind === 'income' ? 'Gelire bir ad ver (ör. Maaş).' : 'Bir ad ver (ör. Kira, Elektrik).';
+  if (!name) errors.name = f.kind === 'income' ? msg('validation.incomeName') : msg('validation.recurringName');
   const amount = parseAmount(f.amount);
   if (amount == null || amount <= 0) {
-    errors.amount = f.kind === 'variable_expense' ? 'Ortalama bir tutar yaz; gerçek faturalar girildikçe güncellenir.' : 'Tutarı rakamla yaz (ör. 22.000).';
+    errors.amount = f.kind === 'variable_expense' ? msg('validation.billAmount') : msg('validation.recurringAmount');
   }
   const periodic = f.interval > 1;
   let dayOfMonth: number | null = null;
   let startDate: ISODate | null = null;
   if (periodic) {
     startDate = parseDateTR(f.firstDue);
-    if (!startDate) errors.firstDue = 'İlk ödeme tarihini GG.AA.YYYY olarak yaz (ör. 15.03.2027).';
+    if (!startDate) errors.firstDue = msg('validation.firstDue');
     else dayOfMonth = Number(startDate.slice(8, 10));
   } else {
     dayOfMonth = parseDay(f.dayOfMonth);
-    if (dayOfMonth == null) errors.dayOfMonth = 'Ayın günü 1 ile 31 arasında olmalı.';
+    if (dayOfMonth == null) errors.dayOfMonth = msg('validation.dayOfMonth');
   }
   let monthsCount: number | null = null;
   if (f.monthsCount.trim()) {
     const n = Number(f.monthsCount.trim());
     if (!Number.isInteger(n) || n < 1 || n > 600) {
-      errors.monthsCount = periodic ? 'Kaç kez ödeneceğini 1 ile 600 arasında yaz; süresizse boş bırak.' : 'Ay sayısı 1 ile 600 arasında olmalı; süresizse boş bırak.';
+      errors.monthsCount = periodic ? msg('validation.timesCount') : msg('validation.monthsCount');
     } else monthsCount = n;
   }
   let chargeDay: number | null = null;
   if (f.chargeDay.trim()) {
     chargeDay = parseDay(f.chargeDay);
-    if (chargeDay == null) errors.chargeDay = 'Çekim günü 1 ile 31 arasında olmalı; bilmiyorsan boş bırak.';
+    if (chargeDay == null) errors.chargeDay = msg('validation.chargeDay');
   }
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
@@ -246,13 +241,12 @@ export async function fetchRecurring(db: Db, budgetId: string, today: ISODate): 
   }));
 }
 
-/** Supabase hata mesajını kullanıcıya gösterilecek Türkçe metne çevirir */
-export function entryErrorMessage(e: unknown): string {
+/** Supabase hata mesajını kullanıcıya gösterilecek mesaja çevirir (sunucunun kural mesajları dbErrorMessage ile) */
+export function entryErrorMessage(e: unknown): Msg {
   const m = e instanceof Error ? e.message : String(e);
-  if (/yetkin yok|row-level security/i.test(m)) return 'Bu bütçeye ekleme yetkin yok.';
-  if (/fetch|network/i.test(m)) return 'Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.';
-  if (/edilebilir|edilmiş|olamaz|yazılır|gerekli|olmalı|ait değil|yatamaz|değiştirilemez|zaten|fazla|edilemez|eklenemez|taşınamaz|bulunamadı|kalmadı|kapatılmış|kullanılamaz|ödenebilir|ödenemez|kapatılabilir|desteklenmiyor|yapılmalı|tutarını yaz/.test(m)) return m.charAt(0).toUpperCase() + m.slice(1) + '.';
-  return 'Kaydedilemedi. Biraz sonra tekrar dene.';
+  if (/yetkin yok|row-level security/i.test(m)) return msg('errors.noPermission');
+  if (/fetch|network/i.test(m)) return msg('errors.network');
+  return dbErrorMessage(m) ?? msg('errors.saveFailed');
 }
 
 // ---------------------------------------------------------------- tarih girişi
@@ -306,21 +300,21 @@ export interface InstallmentInput {
 
 export function validateInstallment(f: InstallmentForm): Result<InstallmentInput, keyof InstallmentForm> {
   const errors: FieldErrors<keyof InstallmentForm> = {};
-  if (!f.cardId) errors.cardId = 'Taksitin yazılacağı kartı seç.';
+  if (!f.cardId) errors.cardId = msg('validation.installmentCard');
   const description = f.description.trim();
-  if (!description) errors.description = 'Ne aldığını yaz (ör. Buzdolabı).';
+  if (!description) errors.description = msg('validation.installmentDescription');
   const amount = parseAmount(f.amount);
-  if (amount == null || amount <= 0) errors.amount = f.amountMode === 'total' ? 'Toplam tutarı rakamla yaz.' : 'Aylık taksit tutarını rakamla yaz.';
+  if (amount == null || amount <= 0) errors.amount = f.amountMode === 'total' ? msg('validation.totalAmount') : msg('validation.monthlyAmount');
   const count = Number(f.count.trim());
-  if (!/^\d{1,2}$/.test(f.count.trim()) || count < 1 || count > 60) errors.count = 'Taksit sayısı 1 ile 60 arasında olmalı.';
+  if (!/^\d{1,2}$/.test(f.count.trim()) || count < 1 || count > 60) errors.count = msg('validation.installmentCount');
   const purchaseDate = parseDateTR(f.purchaseDate);
-  if (!purchaseDate) errors.purchaseDate = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  if (!purchaseDate) errors.purchaseDate = msg('validation.date');
   const t = optionalTime(f.purchaseTime);
   if (t.error) errors.purchaseTime = t.error;
   let deferCycles = 0;
   if (f.deferCycles.trim()) {
     deferCycles = Number(f.deferCycles.trim());
-    if (!Number.isInteger(deferCycles) || deferCycles < 0 || deferCycles > 12) errors.deferCycles = 'Erteleme 0 ile 12 ay arasında olmalı.';
+    if (!Number.isInteger(deferCycles) || deferCycles < 0 || deferCycles > 12) errors.deferCycles = msg('validation.deferCycles');
   }
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
@@ -379,7 +373,7 @@ export async function fetchInstallments(db: Db, budgetId: string, today: ISODate
 
 /** Harcama, iade ya da tek seferlik gelir */
 export type EntryKind = 'expense' | 'refund' | 'income';
-export const entryKindLabel: Record<EntryKind, string> = { expense: 'Harcama', refund: 'İade', income: 'Gelir' };
+export const entryKindKey: Record<EntryKind, MessageKey> = { expense: 'entry.kind.expense', refund: 'entry.kind.refund', income: 'entry.kind.income' };
 /** Yeni kayıtta seçilebilen türler; iade harcamanın üzerinden yapılır */
 export const newEntryKinds: EntryKind[] = ['expense', 'income'];
 
@@ -420,10 +414,10 @@ export async function attachTimes<T extends { id: string }>(
 }
 
 /** İsteğe bağlı saat alanı: boşsa null, geçersizse hata */
-export function optionalTime(raw: string | undefined): { time: string | null; error?: string } {
+export function optionalTime(raw: string | undefined): { time: string | null; error?: Msg } {
   if (!raw?.trim()) return { time: null };
   const time = parseTimeHM(raw);
-  return time ? { time } : { time: null, error: 'Saati SS:DD biçiminde yaz (ör. 14:30).' };
+  return time ? { time } : { time: null, error: msg('validation.time') };
 }
 
 /** "9:5" ya da "09:05" → "09:05"; geçersizse null */
@@ -448,12 +442,12 @@ export interface ExpenseInput {
 export function validateExpense(f: ExpenseForm): Result<ExpenseInput, keyof ExpenseForm> {
   const errors: FieldErrors<keyof ExpenseForm> = {};
   const amount = parseAmount(f.amount);
-  if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz (ör. 450 ya da 1.250,90).';
-  if (f.kind === 'expense' && !f.categoryId) errors.categoryId = 'Bir kategori seç; tahminler buna göre hesaplanır.';
+  if (amount == null || amount <= 0) errors.amount = msg('validation.expenseAmount');
+  if (f.kind === 'expense' && !f.categoryId) errors.categoryId = msg('validation.category');
   const occurredOn = parseDateTR(f.occurredOn);
-  if (!occurredOn) errors.occurredOn = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  if (!occurredOn) errors.occurredOn = msg('validation.date');
   const occurredTime = f.occurredTime.trim() ? parseTimeHM(f.occurredTime) : null;
-  if (f.occurredTime.trim() && !occurredTime) errors.occurredTime = 'Saati SS:DD biçiminde yaz (ör. 14:30).';
+  if (f.occurredTime.trim() && !occurredTime) errors.occurredTime = msg('validation.time');
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
     ok: true,
@@ -560,13 +554,13 @@ export function validateRefund(f: RefundForm, remaining: number, spentOn: ISODat
   let amount: number | null = null;
   if (f.mode === 'partial') {
     amount = parseAmount(f.amount);
-    if (amount == null || amount <= 0) errors.amount = 'İade edilen tutarı yaz (ör. 600).';
-    else if (amount > remaining) errors.amount = 'Kalan tutardan fazla olamaz.';
+    if (amount == null || amount <= 0) errors.amount = msg('validation.refundAmount');
+    else if (amount > remaining) errors.amount = msg('validation.refundTooHigh');
     else if (amount === remaining) amount = null;
   }
   const occurredOn = parseDateTR(f.occurredOn);
-  if (!occurredOn) errors.occurredOn = 'Tarihi GG.AA.YYYY biçiminde yaz.';
-  else if (occurredOn < spentOn) errors.occurredOn = 'İade tarihi harcamadan önce olamaz.';
+  if (!occurredOn) errors.occurredOn = msg('validation.date');
+  else if (occurredOn < spentOn) errors.occurredOn = msg('validation.refundBeforeExpense');
   if (Object.keys(errors).length) return { ok: false, errors };
   return { ok: true, value: { amount, occurredOn: occurredOn!, description: f.description.trim() || null } };
 }
@@ -607,11 +601,11 @@ export function entryTotals(rows: { kind: string; amount: number }[]): { spent: 
 
 export type StatementPhase = 'open' | 'due' | 'overdue' | 'paid';
 
-export const statementPhaseLabel: Record<StatementPhase, string> = {
-  open: 'Kesim bekleniyor',
-  due: 'Ödenecek',
-  overdue: 'Son ödeme geçti',
-  paid: 'Ödendi',
+export const statementPhaseKey: Record<StatementPhase, MessageKey> = {
+  open: 'statement.phase.open',
+  due: 'statement.phase.due',
+  overdue: 'statement.phase.overdue',
+  paid: 'statement.phase.paid',
 };
 
 export interface StatementRow {
@@ -653,8 +647,8 @@ export async function undoStatementPayment(db: Db, statementId: string): Promise
 /** Ödeme seçenekleri: kalanın tamamı ve (kalandan küçükse) asgari tutarın kalanı */
 export function paymentOptions(s: Pick<StatementRow, 'remaining' | 'min_payment' | 'paid'>) {
   const minLeft = Math.max(0, Math.round((s.min_payment - s.paid) * 100) / 100);
-  const opts: { key: 'full' | 'min'; label: string; amount: number }[] = [{ key: 'full', label: 'Tamamı', amount: s.remaining }];
-  if (minLeft > 0 && minLeft < s.remaining) opts.push({ key: 'min', label: 'Asgari', amount: minLeft });
+  const opts: { key: 'full' | 'min'; labelKey: MessageKey; amount: number }[] = [{ key: 'full', labelKey: 'statement.payFull', amount: s.remaining }];
+  if (minLeft > 0 && minLeft < s.remaining) opts.push({ key: 'min', labelKey: 'statement.payMin', amount: minLeft });
   return opts;
 }
 
@@ -677,13 +671,13 @@ export interface OccurrenceRow {
 }
 
 /** Ekranda gösterilecek durum metni (gelir için "geldi", karttakiler için "ekstrede") */
-export function occurrencePhaseLabel(o: Pick<OccurrenceRow, 'phase' | 'kind' | 'on_card'>): string {
+export function occurrencePhaseKey(o: Pick<OccurrenceRow, 'phase' | 'kind' | 'on_card'>): MessageKey {
   switch (o.phase) {
-    case 'done': return o.kind === 'income' ? 'Geldi' : o.on_card ? 'Tutar girildi · ekstrede' : 'Ödendi';
-    case 'skipped': return 'Bu ay yok';
-    case 'overdue': return o.kind === 'income' ? 'Gelmedi mi?' : 'Günü geçti';
-    case 'due': return o.kind === 'income' ? 'Bu hafta' : 'Bu hafta ödenecek';
-    default: return 'Yaklaşıyor';
+    case 'done': return o.kind === 'income' ? 'occurrence.phase.received' : o.on_card ? 'occurrence.phase.onStatement' : 'occurrence.phase.paid';
+    case 'skipped': return 'occurrence.phase.skipped';
+    case 'overdue': return o.kind === 'income' ? 'occurrence.phase.notReceived' : 'occurrence.phase.overdue';
+    case 'due': return o.kind === 'income' ? 'occurrence.phase.thisWeek' : 'occurrence.phase.dueThisWeek';
+    default: return 'occurrence.phase.upcoming';
   }
 }
 
@@ -716,8 +710,8 @@ export async function resetOccurrence(db: Db, id: string): Promise<void> {
 // ---------------------------------------------------------------- düzenleme
 
 /** Sayıyı form alanına Türkçe yazar: 1250.5 → "1250,5" */
-export const amountText = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
-const pctText = (r: number | null) => (r == null ? '' : String(Math.round(r * 10000) / 100).replace('.', ','));
+export const amountText = (n: number | null | undefined) => (n == null ? '' : inputNumber(n));
+const pctText = (r: number | null) => (r == null ? '' : inputNumber(Math.round(r * 10000) / 100));
 
 export const cardFormFrom = (c: CardSummary): CardForm => ({
   name: c.name, dueDay: String(c.due_day), statementDay: c.statement_day ? String(c.statement_day) : '',
@@ -784,9 +778,9 @@ export interface BudgetSettingsForm { name: string; periodStartDay: string }
 export function validateBudgetSettings(f: BudgetSettingsForm): Result<{ name: string; periodStartDay: number }, keyof BudgetSettingsForm> {
   const errors: FieldErrors<keyof BudgetSettingsForm> = {};
   const name = f.name.trim();
-  if (!name) errors.name = 'Bütçeye bir ad ver.';
+  if (!name) errors.name = msg('validation.budgetName');
   const day = parseDay(f.periodStartDay);
-  if (day == null) errors.periodStartDay = 'Devir günü 1 ile 31 arasında olmalı.';
+  if (day == null) errors.periodStartDay = msg('validation.periodStartDay');
   if (Object.keys(errors).length) return { ok: false, errors };
   return { ok: true, value: { name, periodStartDay: day! } };
 }

@@ -5,6 +5,9 @@ import type { ISODate } from './dates.ts';
 import { BASE_CURRENCY } from './format.ts';
 import { formatDateTR, parseAmount, parseDateTR, parsePercent, type FieldErrors } from './entries.ts';
 import { fetchLoans, loanSummary, type LoanRow } from './loans.ts';
+import { entryErrorMessage } from './entries.ts';
+import { getInputLocale, inputNumber, parseLocaleNumber, type Format } from './i18n/format.ts';
+import { msg, type MessageKey, type Msg, type Translate } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -14,19 +17,11 @@ const round2 = (x: number) => Math.round(x * 100) / 100;
 
 /** "12,5", "0,00125", "1.250,75" → sayı (6 ondalığa kadar); geçersizse null */
 export function parseDecimal(raw: string): number | null {
-  const s = raw.replace(/[₺\s]/g, '');
-  if (!s) return null;
-  let normalized: string;
-  if (s.includes(',')) normalized = s.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) normalized = s.replace(/\./g, '');
-  else normalized = s;
-  if (!/^\d+(\.\d{1,6})?$/.test(normalized)) return null;
-  const n = Number(normalized);
-  return Number.isFinite(n) ? n : null;
+  return parseLocaleNumber(raw, getInputLocale(), 6);
 }
 
 /** Sayıyı Türkçe ondalıkla forma geri yazar (1250.5 → "1250,5") */
-const decimalText = (n: number) => String(n).replace('.', ',');
+const decimalText = (n: number) => inputNumber(n);
 const percentText = (r: number | null) => (r == null ? '' : decimalText(Math.round(r * 1e6) / 1e4));
 
 // ---------------------------------------------------------------- vadeli hesap
@@ -95,20 +90,21 @@ export interface DepositInput {
   currency: string;
 }
 
-export function validateDeposit(f: DepositForm, editing = false): Result<DepositInput, keyof DepositForm> {
+/** defaultName: ad boşsa kullanılan, ör. t('wealth.depositDefaultName') */
+export function validateDeposit(f: DepositForm, editing = false, defaultName = 'Term deposit'): Result<DepositInput, keyof DepositForm> {
   const errors: FieldErrors<keyof DepositForm> = {};
-  const name = f.name.trim() || 'Vadeli hesap';
+  const name = f.name.trim() || defaultName;
   const amount = parseAmount(f.amount);
-  if (!editing && (amount == null || amount <= 0)) errors.amount = 'Yatırdığın tutarı rakamla yaz.';
+  if (!editing && (amount == null || amount <= 0)) errors.amount = msg('validation.depositAmount');
   const rate = parsePercent(f.rate);
-  if (rate == null || Number.isNaN(rate) || rate <= 0) errors.rate = 'Yıllık faiz oranını yaz (ör. 45).';
+  if (rate == null || Number.isNaN(rate) || rate <= 0) errors.rate = msg('validation.annualRate');
   const start = parseDateTR(f.start);
-  if (!start) errors.start = 'Başlangıç tarihini GG.AA.YYYY olarak yaz.';
+  if (!start) errors.start = msg('validation.startDate');
   const end = parseDateTR(f.end);
-  if (!end) errors.end = 'Vade tarihini GG.AA.YYYY olarak yaz.';
-  else if (start && end <= start) errors.end = 'Vade tarihi başlangıçtan sonra olmalı.';
+  if (!end) errors.end = msg('validation.maturityDate');
+  else if (start && end <= start) errors.end = msg('validation.maturityAfterStart');
   const w = f.withholding.trim() ? parsePercent(f.withholding) : 0;
-  if (w == null || Number.isNaN(w)) errors.withholding = 'Stopaj oranını yaz (ör. 15) ya da boş bırak.';
+  if (w == null || Number.isNaN(w)) errors.withholding = msg('validation.withholding');
   if (Object.keys(errors).length) return { ok: false, errors };
   return { ok: true, value: { name, amount: amount ?? 0, rate: rate!, start: start!, end: end!, withholding: w!, fromAccountId: f.fromAccountId, currency: f.currency || BASE_CURRENCY } };
 }
@@ -144,17 +140,17 @@ export async function matureDeposit(
 
 export type HoldingKind = 'fx' | 'gold' | 'stock' | 'fund' | 'crypto' | 'other';
 export const holdingKinds: HoldingKind[] = ['fx', 'gold', 'stock', 'fund', 'crypto', 'other'];
-export const holdingKindLabel: Record<HoldingKind, string> = {
-  fx: 'Döviz', gold: 'Altın', stock: 'Hisse', fund: 'Fon', crypto: 'Kripto', other: 'Diğer',
+export const holdingKindKey: Record<HoldingKind, MessageKey> = {
+  fx: 'holdings.kind.fx', gold: 'holdings.kind.gold', stock: 'holdings.kind.stock', fund: 'holdings.kind.fund', crypto: 'holdings.kind.crypto', other: 'holdings.kind.other',
 };
-/** Türe göre önerilen ad ve birim */
-export const holdingDefaults: Record<HoldingKind, { name: string; unit: string }> = {
-  fx: { name: 'Dolar', unit: 'USD' },
-  gold: { name: 'Gram altın', unit: 'gram' },
-  stock: { name: '', unit: 'lot' },
-  fund: { name: '', unit: 'pay' },
-  crypto: { name: '', unit: 'adet' },
-  other: { name: '', unit: 'adet' },
+/** Türe göre önerilen ad ve birim (anahtar) */
+export const holdingDefaults: Record<HoldingKind, { name: MessageKey | null; unit: MessageKey }> = {
+  fx: { name: 'holdings.default.usd', unit: 'holdings.unit.usd' },
+  gold: { name: 'holdings.default.gramGold', unit: 'holdings.unit.gram' },
+  stock: { name: null, unit: 'holdings.unit.lot' },
+  fund: { name: null, unit: 'holdings.unit.share' },
+  crypto: { name: null, unit: 'holdings.unit.piece' },
+  other: { name: null, unit: 'holdings.unit.piece' },
 };
 
 export interface HoldingRow {
@@ -220,14 +216,18 @@ export interface HoldingForm {
   priceCode: string | null;
 }
 
-export const emptyHoldingForm = (kind: HoldingKind = 'fx'): HoldingForm => ({
-  kind, name: holdingDefaults[kind].name, unit: holdingDefaults[kind].unit, quantity: '', unitPrice: '', costTotal: '', note: '',
+export const emptyHoldingForm = (t: Translate, kind: HoldingKind = 'fx'): HoldingForm => ({
+  kind, name: holdingDefaults[kind].name ? t(holdingDefaults[kind].name!) : '', unit: t(holdingDefaults[kind].unit), quantity: '', unitPrice: '', costTotal: '', note: '',
   priceCode: kind === 'fx' ? 'USD' : kind === 'gold' ? 'GRAM' : null,
 });
 
 /** Kur seçilince ad, birim ve fiyat kurdan dolar */
-export const applyRate = (f: HoldingForm, r: MarketRate | null): HoldingForm =>
-  r ? { ...f, priceCode: r.code, name: r.name, unit: r.unit, unitPrice: decimalText(r.price) } : { ...f, priceCode: null };
+export const applyRate = (f: HoldingForm, r: MarketRate | null, i18n: { t: Translate; f: Format }): HoldingForm =>
+  r ? { ...f, priceCode: r.code, name: rateName(r, i18n), unit: rateUnit(r.unit, i18n.t), unitPrice: decimalText(r.price) } : { ...f, priceCode: null };
+
+/** Kur tablosundaki birim (gram, adet, USD…) kullanıcının dilinde */
+export const rateUnit = (unit: string, t: Translate) =>
+  unit === 'gram' ? t('holdings.unit.gram') : unit === 'adet' ? t('holdings.unit.piece') : unit;
 
 export const holdingFormFrom = (h: HoldingRow): HoldingForm => ({
   kind: h.kind, name: h.name, unit: h.unit, quantity: decimalText(h.quantity), unitPrice: decimalText(h.unit_price),
@@ -248,15 +248,15 @@ export interface HoldingInput {
 export function validateHolding(f: HoldingForm): Result<HoldingInput, keyof HoldingForm> {
   const errors: FieldErrors<keyof HoldingForm> = {};
   const name = f.name.trim();
-  if (!name) errors.name = 'Bir ad ver (ör. Dolar, Gram altın, THYAO).';
+  if (!name) errors.name = msg('validation.holdingName');
   const quantity = parseDecimal(f.quantity);
-  if (quantity == null) errors.quantity = 'Miktarı rakamla yaz (ör. 100 ya da 12,5).';
+  if (quantity == null) errors.quantity = msg('validation.quantity');
   const unitPrice = f.priceCode ? (parseDecimal(f.unitPrice) ?? 0) : parseDecimal(f.unitPrice);
-  if (unitPrice == null) errors.unitPrice = '1 birimin bugünkü TL karşılığını yaz.';
+  if (unitPrice == null) errors.unitPrice = msg('validation.unitPrice');
   let costTotal: number | null = null;
   if (f.costTotal.trim()) {
     costTotal = parseAmount(f.costTotal);
-    if (costTotal == null) errors.costTotal = 'Toplam maliyeti rakamla yaz ya da boş bırak.';
+    if (costTotal == null) errors.costTotal = msg('validation.costTotal');
   }
   if (Object.keys(errors).length) return { ok: false, errors };
   return {
@@ -341,18 +341,18 @@ export interface GoalInput {
 export function validateGoal(f: GoalForm): Result<GoalInput, keyof GoalForm> {
   const errors: FieldErrors<keyof GoalForm> = {};
   const name = f.name.trim();
-  if (!name) errors.name = 'Hedefe bir ad ver (ör. Tatil, Acil durum fonu).';
+  if (!name) errors.name = msg('validation.goalName');
   const target = parseAmount(f.target);
-  if (target == null || target <= 0) errors.target = 'Hedef tutarı rakamla yaz.';
+  if (target == null || target <= 0) errors.target = msg('validation.goalTarget');
   let targetDate: ISODate | null = null;
   if (f.targetDate.trim()) {
     targetDate = parseDateTR(f.targetDate);
-    if (!targetDate) errors.targetDate = 'Tarihi GG.AA.YYYY olarak yaz ya da boş bırak.';
+    if (!targetDate) errors.targetDate = msg('validation.goalDate');
   }
   let saved = 0;
   if (!f.accountId && f.saved.trim()) {
     const s = parseAmount(f.saved);
-    if (s == null) errors.saved = 'Biriken tutarı rakamla yaz.';
+    if (s == null) errors.saved = msg('validation.goalSaved');
     else saved = s;
   }
   if (Object.keys(errors).length) return { ok: false, errors };
@@ -376,9 +376,9 @@ export async function deleteGoal(db: Db, id: string): Promise<void> {
 // ---------------------------------------------------------------- net varlık
 
 export type NetWorthPart = 'liquid' | 'deposits' | 'holdings' | 'receivables' | 'cards' | 'loans' | 'payables';
-export const netWorthLabel: Record<NetWorthPart, string> = {
-  liquid: 'Nakit ve vadesiz', deposits: 'Vadeli hesaplar', holdings: 'Döviz, altın, yatırım', receivables: 'Alacaklar',
-  cards: 'Kredi kartı borcu', loans: 'Kredi borcu (kalan anapara)', payables: 'Kişilere borçlar',
+export const netWorthKey: Record<NetWorthPart, MessageKey> = {
+  liquid: 'netWorth.part.liquid', deposits: 'netWorth.part.deposits', holdings: 'netWorth.part.holdings', receivables: 'netWorth.part.receivables',
+  cards: 'netWorth.part.cards', loans: 'netWorth.part.loans', payables: 'netWorth.part.payables',
 };
 
 export interface NetWorth {
@@ -413,7 +413,7 @@ export async function fetchNetWorth(db: Db, budgetId: string, today: ISODate): P
 export interface NetWorthSide {
   total: number;
   /** büyükten küçüğe; tutar her zaman pozitif */
-  items: { part: NetWorthPart; label: string; amount: number }[];
+  items: { part: NetWorthPart; labelKey: MessageKey; amount: number }[];
 }
 
 /**
@@ -426,7 +426,7 @@ export function netWorthSides(nw: NetWorth): { assets: NetWorthSide; debts: NetW
       .filter((p) => p.amount * sign > 0.004)
       .map((p) => ({
         part: p.part,
-        label: p.part === 'liquid' && sign < 0 ? 'Eksi bakiye (KMH)' : netWorthLabel[p.part],
+        labelKey: p.part === 'liquid' && sign < 0 ? 'netWorth.part.overdraft' : netWorthKey[p.part],
         amount: round2(Math.abs(p.amount)),
       }))
       .sort((a, b) => b.amount - a.amount);
@@ -447,12 +447,24 @@ export interface WatchedRate extends MarketRate {
   is_default: boolean;
 }
 
+/** Kurun dile göre adı: döviz adları Intl'den, altın türleri sözlükten; bilinmeyen kodda veritabanındaki ad */
+export function rateName(r: Pick<MarketRate, 'code' | 'name' | 'kind'>, { t, f }: { t: Translate; f: Format }): string {
+  if (r.kind === 'fx') {
+    try {
+      return new Intl.DisplayNames(f.tag, { type: 'currency' }).of(r.code) ?? r.name;
+    } catch {
+      return r.name;
+    }
+  }
+  const key = `rates.name.${r.code}`;
+  return t.has(key) ? t.dynamic(key) : r.name;
+}
+
 /** Kısa gösterim adı (kart başlığı) */
-export const rateShortName = (r: Pick<MarketRate, 'code' | 'name' | 'kind'>) => (r.kind === 'fx' ? r.code : r.name);
+export const rateShortName = (r: Pick<MarketRate, 'code' | 'name' | 'kind'>, i18n: { t: Translate; f: Format }) => (r.kind === 'fx' ? r.code : rateName(r, i18n));
 
 /** Kur fiyatı: küçük kurlarda daha çok ondalık */
-export const rateText = (price: number) =>
-  `${price.toLocaleString('tr-TR', { minimumFractionDigits: price < 1 ? 4 : 2, maximumFractionDigits: price < 1 ? 4 : 2 })} ₺`;
+export const rateText = (price: number, f: Format) => f.rate(price);
 
 export async function fetchMyRates(db: Db): Promise<WatchedRate[]> {
   const { data, error } = await db.rpc('my_rates');
@@ -478,7 +490,7 @@ export function toggleCode(codes: string[], code: string): string[] {
 // ---------------------------------------------------------------- Pro: kur ve altın alarmları
 
 export type AlertDirection = 'above' | 'below';
-export const alertDirectionLabel: Record<AlertDirection, string> = { above: 'Üstüne çıkınca', below: 'Altına inince' };
+export const alertDirectionKey: Record<AlertDirection, MessageKey> = { above: 'rates.alert.above', below: 'rates.alert.below' };
 
 export interface RateAlert {
   id: string;
@@ -494,13 +506,15 @@ export interface RateAlert {
 }
 
 export const RATE_ALERT_MAX = 20;
-export const rateAlertMessage: Record<string, string> = {
-  pro_required: 'Kur ve altın alarmları Pro üyelikte.',
-  rate_alert_limit: `En çok ${RATE_ALERT_MAX} alarm kurabilirsin; önce birini sil.`,
-  rate_alert_already_above: 'Fiyat şu an zaten bu değerin üstünde; daha yüksek bir hedef gir ya da “Altına inince”yi seç.',
-  rate_alert_already_below: 'Fiyat şu an zaten bu değerin altında; daha düşük bir hedef gir ya da “Üstüne çıkınca”yı seç.',
+const rateAlertCodes: Record<string, Msg> = {
+  pro_required: msg('rates.alert.proRequired'),
+  rate_alert_limit: msg('rates.alert.limit', { max: RATE_ALERT_MAX }),
+  rate_alert_already_above: msg('rates.alert.alreadyAbove'),
+  rate_alert_already_below: msg('rates.alert.alreadyBelow'),
 };
-const rateAlertError = (m: string) => new Error(rateAlertMessage[m] ?? m);
+const rateAlertError = (m: string) => new Error(m);
+/** Alarm kaydedilemediyse kullanıcıya gösterilecek mesaj */
+export const rateAlertErrorMessage = (e: unknown): Msg => rateAlertCodes[e instanceof Error ? e.message : String(e)] ?? entryErrorMessage(e);
 
 /** Bekleyenler önce, sonra en yeni */
 export async function fetchRateAlerts(db: Db): Promise<RateAlert[]> {
@@ -515,9 +529,9 @@ export async function fetchRateAlerts(db: Db): Promise<RateAlert[]> {
 }
 
 /** Hedef fiyatı doğrular; boş ya da geçersizse hata metni */
-export function validateAlertTarget(raw: string): { ok: true; value: number } | { ok: false; error: string } {
+export function validateAlertTarget(raw: string): { ok: true; value: number } | { ok: false; error: Msg } {
   const v = parseDecimal(raw);
-  if (v == null || v <= 0) return { ok: false, error: 'Geçerli bir fiyat gir (ör. 45,50).' };
+  if (v == null || v <= 0) return { ok: false, error: msg('validation.price') };
   return { ok: true, value: v };
 }
 
@@ -534,7 +548,7 @@ export async function deleteRateAlert(db: Db, id: string): Promise<void> {
 }
 
 /** "≥ 45,00 ₺" / "≤ 3.100,00 ₺" */
-export const alertTargetText = (a: Pick<RateAlert, 'direction' | 'target'>) => `${a.direction === 'above' ? '≥' : '≤'} ${rateText(a.target)}`;
+export const alertTargetText = (a: Pick<RateAlert, 'direction' | 'target'>, f: Format) => `${a.direction === 'above' ? '≥' : '≤'} ${rateText(a.target, f)}`;
 
 /** Hedefe kalan yüzde (her zaman pozitif); fiyat yoksa null */
 export function alertDistancePct(price: number | null | undefined, target: number): number | null {
@@ -546,4 +560,4 @@ export function alertDistancePct(price: number | null | undefined, target: numbe
 export const guessDirection = (price: number, target: number): AlertDirection => (target >= price ? 'above' : 'below');
 
 /** Forma ilk değer: şu anki fiyat, iki ondalıkla */
-export const alertTargetDraft = (price: number) => price.toLocaleString('tr-TR', { minimumFractionDigits: price < 1 ? 4 : 2, maximumFractionDigits: price < 1 ? 4 : 2, useGrouping: false });
+export const alertTargetDraft = (price: number, f: Format) => f.fixed(price, price < 1 ? 4 : 2, false);

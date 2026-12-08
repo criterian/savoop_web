@@ -4,7 +4,7 @@
  */
 import type { ISODate } from './dates.ts';
 import type { UpcomingRow } from './api.ts';
-import { money } from './format.ts';
+import type { I18n } from './i18n/index.ts';
 
 export interface ReminderPrefs {
   enabled: boolean;
@@ -28,21 +28,21 @@ export interface PlannedReminder {
 /** iOS bir uygulama için en fazla 64 bildirim tutar; pay bırakılır */
 export const MAX_REMINDERS = 60;
 
-const when = (n: number) => (n === 0 ? 'bugün' : n === 1 ? 'yarın' : `${n} gün sonra`);
-
 function localDate(iso: ISODate, minusDays: number, hour: number): Date {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d - minusDays, hour, 0, 0, 0);
 }
 
-export function planReminders(upcoming: UpcomingRow[], prefs: ReminderPrefs, now: Date = new Date()): PlannedReminder[] {
+export function planReminders(upcoming: UpcomingRow[], prefs: ReminderPrefs, i18n: Pick<I18n, 't' | 'f'>, now: Date = new Date()): PlannedReminder[] {
   if (!prefs.enabled) return [];
+  const { t, f } = i18n;
+  const when = (n: number) => (n === 0 ? t('reminders.today') : n === 1 ? t('reminders.tomorrow') : t('reminders.inDays', { count: n }));
   const out: PlannedReminder[] = [];
   const offsets = prefs.daysBefore > 0 ? [prefs.daysBefore, 0] : [0];
 
   for (const u of upcoming) {
     const approx = u.is_estimate ? '~' : '';
-    const amount = u.amount != null && u.amount > 0 ? `${approx}${money(u.amount)}` : null;
+    const amount = u.amount != null && u.amount > 0 ? `${approx}${f.money(u.amount)}` : null;
 
     if (u.kind === 'card_statement') {
       if (!prefs.statementCut) continue;
@@ -51,8 +51,8 @@ export function planReminders(upcoming: UpcomingRow[], prefs: ReminderPrefs, now
       out.push({
         id: `cut:${u.title}:${u.due_date}`,
         at,
-        title: `${u.title} · hesap kesimi bugün`,
-        body: amount ? `Ekstre tahmini ${amount}. Son ödeme tarihini Savoop'ta görebilirsin.` : 'Bu dönemin ekstresi bugün kesiliyor.',
+        title: t('reminders.cutTitle', { title: u.title }),
+        body: amount ? t('reminders.cutBody', { amount }) : t('reminders.cutBodyNoAmount'),
       });
       continue;
     }
@@ -64,10 +64,10 @@ export function planReminders(upcoming: UpcomingRow[], prefs: ReminderPrefs, now
       out.push({
         id: `${u.kind}:${u.title}:${u.due_date}:${off}`,
         at,
-        title: card ? `${u.title} · son ödeme ${when(off)}` : `${u.title} · ödeme ${when(off)}`,
+        title: card ? t('reminders.cardDueTitle', { title: u.title, when: when(off) }) : t('reminders.dueTitle', { title: u.title, when: when(off) }),
         body: card
-          ? `Ekstre ${amount ?? 'tutarı'}. Ödedikten sonra Savoop'ta ödendi olarak işaretle.`
-          : `${amount ?? 'Tutar henüz belli değil'}${u.account_name ? ` · ${u.account_name}` : ''}`,
+          ? (amount ? t('reminders.cardDueBody', { amount }) : t('reminders.cardDueBodyNoAmount'))
+          : `${amount ?? t('reminders.amountUnknown')}${u.account_name ? ` · ${u.account_name}` : ''}`,
       });
     }
   }

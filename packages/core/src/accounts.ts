@@ -5,13 +5,15 @@ import type { CardSummary } from './api.ts';
 import type { ISODate } from './dates.ts';
 import { formatDateTR, parseAmount, parseDateTR, parsePercent, withEntryTime, type FieldErrors } from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
+import { inputNumber } from './i18n/format.ts';
+import { msg, type MessageKey } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
 type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors: FieldErrors<K> };
 
 export type LiquidKind = 'bank' | 'cash';
-export const accountKindLabel: Record<LiquidKind, string> = { bank: 'Vadesiz hesap', cash: 'Nakit' };
+export const accountKindKey: Record<LiquidKind, MessageKey> = { bank: 'accounts.kind.bank', cash: 'accounts.kind.cash' };
 
 export interface AccountRow {
   id: string;
@@ -61,11 +63,11 @@ export const emptyAccountForm = (kind: LiquidKind = 'bank'): AccountForm => ({
   kind, name: '', balance: '', overdraftLimit: '', overdraftRate: '', currency: BASE_CURRENCY,
 });
 
-const txt = (v: number | null) => (v == null || v === 0 ? '' : String(v).replace('.', ','));
+const txt = (v: number | null) => (v == null || v === 0 ? '' : inputNumber(v));
 export const accountFormFrom = (a: AccountRow): AccountForm => ({
-  kind: a.kind, name: a.name, balance: String(a.balance).replace('.', ','),
+  kind: a.kind, name: a.name, balance: inputNumber(a.balance),
   overdraftLimit: txt(a.overdraft_limit),
-  overdraftRate: a.overdraft_rate == null ? '' : String(Math.round(a.overdraft_rate * 10000) / 100).replace('.', ','),
+  overdraftRate: a.overdraft_rate == null ? '' : inputNumber(Math.round(a.overdraft_rate * 10000) / 100),
   currency: a.currency,
 });
 
@@ -81,11 +83,11 @@ export interface AccountInput {
 export function validateAccount(f: AccountForm): Result<AccountInput, keyof AccountForm> {
   const errors: FieldErrors<keyof AccountForm> = {};
   const name = f.name.trim();
-  if (!name) errors.name = f.kind === 'cash' ? 'Bir ad ver (ör. Cüzdan).' : 'Bir ad ver (ör. Garanti vadesiz).';
+  if (!name) errors.name = f.kind === 'cash' ? msg('validation.cashName') : msg('validation.bankName');
   let balance = 0;
   if (f.balance.trim()) {
     const b = parseSignedAmount(f.balance);
-    if (b == null) errors.balance = 'Bakiyeyi rakamla yaz (eksideyse başına - koy).';
+    if (b == null) errors.balance = msg('validation.balance');
     else balance = b;
   }
   let overdraftLimit = 0;
@@ -93,14 +95,14 @@ export function validateAccount(f: AccountForm): Result<AccountInput, keyof Acco
   if (f.kind === 'bank') {
     if (f.overdraftLimit.trim()) {
       const l = parseAmount(f.overdraftLimit);
-      if (l == null) errors.overdraftLimit = 'KMH limitini rakamla yaz; yoksa boş bırak.';
+      if (l == null) errors.overdraftLimit = msg('validation.overdraftLimit');
       else overdraftLimit = l;
     }
     const r = parsePercent(f.overdraftRate);
-    if (Number.isNaN(r)) errors.overdraftRate = 'Faiz oranı 0 ile 100 arasında olmalı.';
+    if (Number.isNaN(r)) errors.overdraftRate = msg('validation.interestRate');
     else overdraftRate = r;
   }
-  if (f.kind === 'cash' && balance < 0) errors.balance = 'Nakit bakiye eksi olamaz.';
+  if (f.kind === 'cash' && balance < 0) errors.balance = msg('validation.cashNegative');
   if (Object.keys(errors).length) return { ok: false, errors };
   return { ok: true, value: { kind: f.kind, name, balance, overdraftLimit, overdraftRate, currency: f.currency || BASE_CURRENCY } };
 }
@@ -150,13 +152,13 @@ export const emptyTransferForm = (today: ISODate): TransferForm => ({
 
 export function validateTransfer(f: TransferForm): Result<{ fromId: string; toId: string; amount: number; date: ISODate; description: string | null }, keyof TransferForm> {
   const errors: FieldErrors<keyof TransferForm> = {};
-  if (!f.fromId) errors.fromId = 'Paranın çıktığı hesabı seç.';
-  if (!f.toId) errors.toId = 'Paranın gittiği hesabı seç.';
-  if (f.fromId && f.toId && f.fromId === f.toId) errors.toId = 'İki farklı hesap seç.';
+  if (!f.fromId) errors.fromId = msg('validation.fromAccount');
+  if (!f.toId) errors.toId = msg('validation.toAccount');
+  if (f.fromId && f.toId && f.fromId === f.toId) errors.toId = msg('validation.differentAccounts');
   const amount = parseAmount(f.amount);
-  if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz.';
+  if (amount == null || amount <= 0) errors.amount = msg('validation.amount');
   const date = parseDateTR(f.date);
-  if (!date) errors.date = 'Tarihi GG.AA.YYYY biçiminde yaz.';
+  if (!date) errors.date = msg('validation.date');
   if (Object.keys(errors).length) return { ok: false, errors };
   return { ok: true, value: { fromId: f.fromId!, toId: f.toId!, amount: amount!, date: date!, description: f.description.trim() || null } };
 }
@@ -178,13 +180,14 @@ export async function addTransfer(
  * (sunucu null'u varsayılan hesaba yazar), böylece eski kayıtlar ve yeni bütçeler aynı çalışır.
  */
 export function accountChoices(
-  liquid: AccountRow[], cards: CardSummary[] = [], opts: { cards?: boolean; baseOnly?: boolean } = { cards: true },
+  liquid: AccountRow[], cards: CardSummary[] = [],
+  opts: { cards?: boolean; baseOnly?: boolean; /** hiç hesap yoksa gösterilen seçenek, ör. t('accounts.bankOrCash') */ fallbackLabel?: string } = { cards: true },
 ): { value: string | null; label: string; currency: string }[] {
   // Düzenli kalem, kredi ve planlı kalemler yalnızca TL hesaplarla çalışır
   const pool = opts.baseOnly ? liquid.filter((a) => a.currency === BASE_CURRENCY) : liquid;
   const base = pool.length
     ? pool.map((a) => ({ value: a.is_default ? null : a.id, label: a.currency === BASE_CURRENCY ? a.name : `${a.name} (${a.currency})`, currency: a.currency }))
-    : [{ value: null, label: 'Banka / nakit', currency: BASE_CURRENCY }];
+    : [{ value: null, label: opts.fallbackLabel ?? 'Bank / cash', currency: BASE_CURRENCY }];
   return opts.cards ? [...base, ...cards.map((c) => ({ value: c.id as string | null, label: c.name, currency: BASE_CURRENCY }))] : base;
 }
 

@@ -17,3 +17,4 @@ export * from './membership.ts';
 export * from './sharing.ts';
 export * from './ai.ts';
 export * from './reports.ts';
+export * from './i18n/index.ts';

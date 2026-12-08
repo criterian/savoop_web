@@ -1,7 +1,8 @@
 "use client";
 
-import { createIntent } from "@savoop/core";
+import { createIntent, type Msg } from "@savoop/core";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useI18n } from "@/i18n/client";
 
 export interface SearchOption {
   /** boş string: "seçilmedi / varsayılan" */
@@ -17,19 +18,19 @@ const SEP = " › ";
 /** display: listede gösterilen kısa ad; children: seçilince alt seçeneklere inilir */
 type Item = { o: SearchOption; display?: string; children?: number; selectedChild?: string };
 
-/** Türkçe harfleri sadeleştirir: "Ulaşım" → "ulasim"; arama iki yazımı da bulur */
+/** Aksanları sadeleştirir: "Ulaşım" → "ulasim", "Café" → "cafe"; arama iki yazımı da bulur */
 const fold = (s: string) =>
-  s.toLocaleLowerCase("tr-TR").replace(/[çğıöşüâî]/g, (ch) => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i" })[ch] ?? ch);
+  s.replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i").normalize("NFD").replace(/\p{M}/gu, "");
 
 /**
  * Aranabilir açılır liste (combobox). Uzun hesap, kart, kategori ve para birimi listeleri için.
  * Klavye: ↑/↓ ile gez, Enter seç, Esc kapat; yazdıkça süzer.
  */
 export function SearchSelect({
-  name, label, value, options, onChange, error, hint, placeholder = "Seç", searchPlaceholder = "Ara", disabled, onCreate, createNoun = "seçenek", createParents, nested,
+  name, label, value, options, onChange, error, hint, placeholder, searchPlaceholder, disabled, onCreate, createNoun, createParents, nested,
 }: {
   name: string; label: string; value: string; options: SearchOption[]; onChange: (v: string) => void;
-  error?: string | null; hint?: string; placeholder?: string; searchPlaceholder?: string; disabled?: boolean;
+  error?: string | Msg | null; hint?: string; placeholder?: string; searchPlaceholder?: string; disabled?: boolean;
   /** Verilirse aranan ad listede yoksa "ekle" satırı çıkar; yeni değeri döner (hata mesajı fırlatabilir) */
   onCreate?: (name: string, parent: string | null) => Promise<string>;
   /** Ekle satırında kullanılan ad, ör. "kategori" */
@@ -39,6 +40,8 @@ export function SearchSelect({
   /** "Üst › Alt" etiketli seçenekler iki adımda seçilir: önce üst, sonra alt (aramada düz liste) */
   nested?: boolean;
 }) {
+  const { t } = useI18n();
+  const errorText = error ? (typeof error === "string" ? error : t.msg(error)) : null;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -68,7 +71,7 @@ export function SearchSelect({
       setOpen(false);
       button.current?.focus();
     } catch (e) {
-      setCreateError(e instanceof Error ? e.message : "Eklenemedi. Tekrar dene.");
+      setCreateError(e instanceof Error ? e.message : t("search.addFailed"));
     } finally {
       setCreating(false);
     }
@@ -149,10 +152,10 @@ export function SearchSelect({
         aria-haspopup="listbox" aria-expanded={open} aria-labelledby={`${name}-label ${name}`}
         onClick={() => (open ? setOpen(false) : openList())}
         onKeyDown={(e) => { if (!open && (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ")) { e.preventDefault(); openList(); } }}
-        className={`flex min-h-12 w-full items-center gap-2 rounded-xl border bg-surface px-3.5 text-left text-base outline-none focus:ring-2 focus:ring-primary disabled:opacity-60 ${error ? "border-accent" : "border-line"}`}
+        className={`flex min-h-12 w-full items-center gap-2 rounded-xl border bg-surface px-3.5 text-start text-base outline-none focus:ring-2 focus:ring-primary disabled:opacity-60 ${errorText ? "border-accent" : "border-line"}`}
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className={`truncate ${selected ? "" : "text-muted"}`}>{selected?.label ?? placeholder}</span>
+          <span className={`truncate ${selected ? "" : "text-muted"}`}>{selected?.label ?? placeholder ?? t("search.choose")}</span>
           {selected?.hint ? <span className="truncate text-xs text-muted">{selected.hint}</span> : null}
         </span>
         <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-muted"><path d="M4 6l4-3 4 3M4 10l4 3 4-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -162,7 +165,7 @@ export function SearchSelect({
         <div className={`absolute left-0 right-0 z-30 flex max-h-80 overflow-hidden rounded-xl border border-line bg-surface shadow-lg ${dropUp ? "bottom-full mb-1 flex-col-reverse" : "top-full mt-1 flex-col"}`}>
           <div className="border-b border-line p-2">
             <input
-              autoFocus value={query} placeholder={searchPlaceholder} aria-label={searchPlaceholder}
+              autoFocus value={query} placeholder={searchPlaceholder ?? t("search.search")} aria-label={searchPlaceholder ?? t("search.search")}
               role="combobox" aria-controls={listId} aria-expanded aria-autocomplete="list"
               aria-activedescendant={hits[active] ? `${listId}-${active}` : undefined}
               onChange={(e) => { setQuery(e.target.value); setActive(0); }} onKeyDown={onKey}
@@ -172,32 +175,32 @@ export function SearchSelect({
           {pickParentFor ? (
             <div className="flex flex-col border-b border-line p-1">
               <div className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs">
-                <span className="font-semibold">“{pickParentFor}” hangi kategorinin altına?</span>
+                <span className="font-semibold">{t("search.whichParent", { name: pickParentFor })}</span>
                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setPickParentFor(null)} className="font-semibold text-primary">Geri</button>
               </div>
               <div className="max-h-48 overflow-y-auto">
                 {(createParents ?? []).map((p) => (
                   <button key={p.value} type="button" disabled={creating} onMouseDown={(e) => e.preventDefault()} onClick={() => create(pickParentFor, p.value)}
-                    className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-alt disabled:opacity-60">
+                    className="block w-full rounded-lg px-3 py-2 text-start text-sm hover:bg-surface-alt disabled:opacity-60">
                     {p.label}
                   </button>
                 ))}
               </div>
-              {creating ? <p className="px-3 pb-1 text-xs text-muted">Ekleniyor…</p> : null}
+              {creating ? <p className="px-3 pb-1 text-xs text-muted">{t("search.adding")}</p> : null}
               {createError ? <p role="alert" className="px-3 pb-1 text-xs text-accent-text">{createError}</p> : null}
             </div>
           ) : intent ? (
             <div className="border-b border-line p-1">
               <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => create(intent.name, intent.parent?.value ?? null)} disabled={creating}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-surface-alt disabled:opacity-60">
+                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-semibold text-primary hover:bg-surface-alt disabled:opacity-60">
                 <span aria-hidden className="grid size-6 place-items-center rounded-full bg-primary-soft text-primary-strong">+</span>
-                {creating ? "Ekleniyor…" : intent.parent ? `“${intent.name}” → ${intent.parent.label} altına ekle` : `“${intent.name}” adlı ${createNoun} ekle`}
+                {creating ? t("search.adding") : intent.parent ? t("search.addUnder", { name: intent.name, parent: intent.parent.label }) : t("search.addNamed", { name: intent.name, noun: createNoun ?? t("search.option") })}
               </button>
               {!intent.parent && createParents?.length ? (
                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setCreateError(null); setPickParentFor(intent.name); }}
-                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-primary hover:bg-surface-alt">
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm font-semibold text-primary hover:bg-surface-alt">
                   <span aria-hidden className="grid size-6 place-items-center rounded-full bg-primary-soft text-primary-strong">↳</span>
-                  “{intent.name}” alt {createNoun} olarak ekle…
+                  {t("search.addAsSub", { name: intent.name, noun: createNoun ?? t("search.option") })}
                 </button>
               ) : null}
               {createError ? <p role="alert" className="px-3 pb-1 text-xs text-accent-text">{createError}</p> : null}
@@ -205,8 +208,8 @@ export function SearchSelect({
           ) : null}
           {nested && drill && !typed && !pickParentFor ? (
             <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => goDrill(null)}
-              className="flex items-center gap-2 border-b border-line px-3 py-2 text-left text-sm hover:bg-surface-alt">
-              <span className="font-semibold text-primary">‹ Tümü</span>
+              className="flex items-center gap-2 border-b border-line px-3 py-2 text-start text-sm hover:bg-surface-alt">
+              <span className="font-semibold text-primary"><span className="inline-block rtl:rotate-180">‹</span> {t("search.all")}</span>
               <span className="font-semibold">{drill}</span>
             </button>
           ) : null}
@@ -227,7 +230,7 @@ export function SearchSelect({
                       <span className={`truncate text-sm ${on || it.selectedChild ? "font-semibold text-primary" : ""}`}>{it.display ?? o.label}</span>
                       {o.hint ? <span className="truncate text-xs text-muted">{o.hint}</span> : null}
                       {it.children ? (
-                        <span className="truncate text-xs text-muted">{it.selectedChild ? `Seçili: ${it.selectedChild} · ` : ""}{it.children} alt kategori</span>
+                        <span className="truncate text-xs text-muted">{it.selectedChild ? `${t("search.selected", { name: it.selectedChild })} · ` : ""}{t("search.subCount", { count: it.children })}</span>
                       ) : null}
                     </span>
                     {on ? <span aria-hidden className="text-primary">✓</span> : null}
@@ -235,13 +238,13 @@ export function SearchSelect({
                   </div>
                 </li>
               );
-            }) : canCreate ? null : <li className="px-3 py-4 text-center text-sm text-muted">“{query}” için sonuç yok</li>}
-            {onCreate && !typed ? <li role="presentation" className="px-3 py-2 text-center text-xs text-muted">Aradığın yoksa adını yukarıya yaz; buradan ekleyebilirsin.{createParents?.length ? " Alt kategori için “Market > Manav” gibi yazabilirsin." : ""}</li> : null}
+            }) : canCreate ? null : <li className="px-3 py-4 text-center text-sm text-muted">{t("search.noResults", { query })}</li>}
+            {onCreate && !typed ? <li role="presentation" className="px-3 py-2 text-center text-xs text-muted">{t("search.createHint")}{createParents?.length ? ` ${t("search.createSubHint")}` : ""}</li> : null}
           </ul>
         </div>
       ) : null}
       </div>
-      {error ? <span role="alert" className="text-xs text-accent-text">{error}</span> : hint ? <span className="text-xs text-muted">{hint}</span> : null}
+      {errorText ? <span role="alert" className="text-xs text-accent-text">{errorText}</span> : hint ? <span className="text-xs text-muted">{hint}</span> : null}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { enI18n, trI18n } from './i18n-setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
@@ -45,13 +46,16 @@ test('accountChoices: varsayılan hesap null, döviz hesabı kodla, TL-only seç
     { value: 'u', label: 'Dolar (USD)', currency: 'USD' }, { value: 'k', label: 'Bonus', currency: 'TRY' },
   ]);
   assert.deepEqual(accountChoices(liquid, [], { cards: false, baseOnly: true }).map((o) => o.value), [null, 'c']);
-  assert.deepEqual(accountChoices([], [], { cards: false }), [{ value: null, label: 'Banka / nakit', currency: 'TRY' }]);
+  assert.deepEqual(accountChoices([], [], { cards: false, fallbackLabel: trI18n.t('accounts.bankOrCash') }), [{ value: null, label: 'Banka / nakit', currency: 'TRY' }]);
 });
 
 test('money: TL tam sayı, döviz kuruşlu ve sembollü', async () => {
-  const { money, currencyLabel } = await import('../src/format.ts');
+  const { currencyLabel } = await import('../src/format.ts');
+  const money = trI18n.f.money;
   assert.equal(money(1250.6), '1.251 ₺');
   assert.equal(money(1250.5, 'USD'), '1.250,5 $');
   assert.equal(money(99, 'CHF'), '99 CHF');
-  assert.equal(currencyLabel('EUR'), 'EUR · Euro');
+  assert.equal(currencyLabel('EUR', trI18n.t), 'EUR · Euro');
+  assert.equal(enI18n.f.money(1250.5, 'USD'), '$1,250.5');
+  assert.equal(enI18n.f.money(1250.6), '₺1,251');
 });

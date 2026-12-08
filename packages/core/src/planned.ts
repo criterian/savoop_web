@@ -3,6 +3,8 @@
  * "Bekleniyor" olanlar projeksiyona ve nakit akışına girer; "belki" olanlar ayrı senaryo olarak gösterilir.
  */
 import type { ISODate } from './dates.ts';
+import { inputNumber } from './i18n/format.ts';
+import { msg, type MessageKey } from './i18n/translate.ts';
 import { attachTimes, formatDateTR, optionalTime, parseAmount, parseDateTR, withEntryTime, type FieldErrors } from './entries.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -12,8 +14,8 @@ type Result<T, K extends string> = { ok: true; value: T } | { ok: false; errors:
 export type PlannedKind = 'expense' | 'income';
 export type PlannedCertainty = 'expected' | 'possible';
 
-export const plannedKindLabel: Record<PlannedKind, string> = { expense: 'Gider', income: 'Gelir' };
-export const certaintyLabel: Record<PlannedCertainty, string> = { expected: 'Bekleniyor', possible: 'Belki' };
+export const plannedKindKey: Record<PlannedKind, MessageKey> = { expense: 'planned.kind.expense', income: 'planned.kind.income' };
+export const certaintyKey: Record<PlannedCertainty, MessageKey> = { expected: 'planned.certainty.expected', possible: 'planned.certainty.possible' };
 
 export interface PlannedRow {
   id: string;
@@ -69,7 +71,7 @@ export const emptyPlannedForm = (kind: PlannedKind = 'expense'): PlannedForm => 
 });
 
 export const plannedFormFrom = (r: PlannedRow): PlannedForm => ({
-  kind: r.kind, name: r.name, amount: String(r.amount).replace('.', ','), dueDate: formatDateTR(r.due_date), dueTime: r.due_time?.slice(0, 5) ?? '',
+  kind: r.kind, name: r.name, amount: inputNumber(r.amount), dueDate: formatDateTR(r.due_date), dueTime: r.due_time?.slice(0, 5) ?? '',
   certainty: r.certainty, accountId: r.account_id, note: r.note ?? '',
 });
 
@@ -88,11 +90,11 @@ export interface PlannedInput {
 export function validatePlanned(f: PlannedForm): Result<PlannedInput, keyof PlannedForm> {
   const errors: FieldErrors<keyof PlannedForm> = {};
   const name = f.name.trim();
-  if (!name) errors.name = f.kind === 'income' ? 'Bir ad ver (ör. Prim, Serbest iş).' : 'Bir ad ver (ör. Kombi bakımı, Tatil).';
+  if (!name) errors.name = f.kind === 'income' ? msg('validation.plannedIncomeName') : msg('validation.plannedExpenseName');
   const amount = parseAmount(f.amount);
-  if (amount == null || amount <= 0) errors.amount = 'Tutarı rakamla yaz; emin değilsen tahmini yaz.';
+  if (amount == null || amount <= 0) errors.amount = msg('validation.plannedAmount');
   const dueDate = parseDateTR(f.dueDate);
-  if (!dueDate) errors.dueDate = 'Tarihi GG.AA.YYYY biçiminde yaz; tam günü bilmiyorsan ayın bir gününü seç.';
+  if (!dueDate) errors.dueDate = msg('validation.plannedDate');
   const t = optionalTime(f.dueTime);
   if (t.error) errors.dueTime = t.error;
   if (Object.keys(errors).length) return { ok: false, errors };
