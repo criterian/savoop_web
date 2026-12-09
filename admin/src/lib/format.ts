@@ -23,6 +23,10 @@ export const fmt = {
   },
 };
 
+export const locales = ["tr", "en", "de", "fr", "it", "es", "pt", "ru", "zh", "ar"] as const;
+
+export const planNames: Record<string, string> = { all: "Herkes", pro: "Pro üyeler", free: "Ücretsiz üyeler" };
+
 export const languageNames: Record<string, string> = {
   tr: "Türkçe", en: "İngilizce", de: "Almanca", es: "İspanyolca", fr: "Fransızca",
   it: "İtalyanca", pt: "Portekizce", ru: "Rusça", zh: "Çince", ar: "Arapça", "—": "Bilinmiyor",
@@ -62,6 +66,8 @@ export const actionNames: Record<string, string> = {
   "announcement.create": "Duyuru eklendi",
   "announcement.update": "Duyuru düzenlendi",
   "announcement.delete": "Duyuru silindi",
+  "push.test": "Deneme bildirimi gönderildi",
+  "push.send": "Toplu bildirim gönderildi",
 };
 
 export const holidayKindNames: Record<string, string> = { full: "Tam gün", half: "Arife (yarım gün)" };

@@ -49,6 +49,11 @@ const errorText: Record<string, string> = {
   app_config_min_version: "Sürüm 1.2.3 biçiminde olmalı.",
   app_config_store_url: "Mağaza bağlantısı https:// ile başlamalı.",
   app_config_ai_monthly_limit_check: "Kota 0 ile 100.000 arasında olmalı.",
+  invalid_filter: "Geçersiz hedef seçimi.",
+  test_required: "Önce aynı metinle kendine deneme gönder (son 1 saat içinde).",
+  push_too_soon: "Son toplu gönderimin üzerinden 5 dakika geçmeden yenisi gönderilemez.",
+  no_test_device: "Hesabına kayıtlı bir cihaz yok; deneme için uygulamada bildirimlere izin ver.",
+  no_audience: "Seçilen hedefte bildirim alabilecek cihaz yok.",
 };
 
 /** Veritabanı hata kodunu Türkçe mesaja çevirir */
@@ -220,4 +225,21 @@ export type Settings = {
   countries: { country: string; min_payment_rate: number; updated_at: string }[];
   holidays: Holiday[];
   announcements: Announcement[];
+};
+
+export type PushAudience = { users: number; tokens: number; by_language: Record<string, number> };
+
+export type PushCampaign = {
+  id: string; title: Record<string, string>; body: Record<string, string>;
+  filters: { languages: string[]; plan: "all" | "pro" | "free"; platforms: string[] };
+  test: boolean; users: number; tokens: number; created_at: string; admin_email: string | null;
+  answered: number; ok: number; errors: number;
+};
+
+export type Analytics = {
+  today: string;
+  funnel: { signed_up: number; confirmed: number; has_budget: number; first_tx: number; ten_tx: number; active_7d: number };
+  dau: { day: string; users: number }[];
+  wau: number; mau: number;
+  retention: { week: string; size: number; weeks: { n: number; active: number; complete: boolean }[] }[];
 };

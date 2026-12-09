@@ -136,3 +136,29 @@ export async function deleteAnnouncement(_: ActionState, d: FormData): Promise<A
   if (!UUID.test(id)) return { error: "Geçersiz kayıt." };
   return run("owner", () => rpc("admin_delete_announcement", { p_id: id }), "Duyuru silindi.", ["/announcements"]);
 }
+
+// ---------------------------------------------------------------------
+// Toplu bildirim (yalnızca sahip). Doğrudan çağrılır (form sıfırlanmasın diye form action'ı değil).
+// ---------------------------------------------------------------------
+const LOCALES = ["tr", "en", "de", "fr", "it", "es", "pt", "ru", "zh", "ar"];
+
+export type PushInput = {
+  title: Record<string, string>; body: Record<string, string>;
+  languages: string[]; plan: string; platforms: string[]; test: boolean;
+};
+
+export async function sendPush(input: PushInput): Promise<ActionState> {
+  const languages = input.languages.filter((l) => LOCALES.includes(l));
+  const platforms = input.platforms.filter((p) => p === "ios" || p === "android");
+  const plan = ["all", "pro", "free"].includes(input.plan) ? input.plan : "all";
+  const pick = (m: Record<string, string>) => Object.fromEntries(["tr", "en"].map((l) => [l, String(m[l] ?? "").trim()]));
+  let res: { users: number; tokens: number } | null = null;
+  const state = await run("owner", async () => {
+    res = await rpc("admin_send_push", {
+      p_title: pick(input.title), p_body: pick(input.body), p_languages: languages, p_plan: plan, p_platforms: platforms, p_test: input.test,
+    });
+  }, "", ["/push"]);
+  if (state?.error || !res) return state;
+  const r = res as { users: number; tokens: number };
+  return { ok: input.test ? `Deneme ${r.tokens} cihazına gönderildi.` : `${r.users} kişiye (${r.tokens} cihaz) gönderildi.` };
+}

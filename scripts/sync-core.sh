@@ -8,3 +8,4 @@ DEST="${1:-../mobile}/packages/core"
 mkdir -p "$DEST"
 rsync -a --delete --exclude node_modules packages/core/ "$DEST/"
 echo "packages/core → $DEST kopyalandı"
+node scripts/i18n-report.mts

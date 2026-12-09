@@ -1,7 +1,7 @@
 import { fmt } from "@/lib/format";
 
-/** Son 30 günün yeni kayıtları: gün başına bir çubuk, üzerine gelince tarih ve sayı */
-export function SignupChart({ data }: { data: { day: string; count: number }[] }) {
+/** Son 30 gün: gün başına bir çubuk, üzerine gelince tarih ve sayı. unit: "kayıt", "kişi" … */
+export function SignupChart({ data, unit = "kayıt", summary }: { data: { day: string; count: number }[]; unit?: string; summary?: string }) {
   const max = Math.max(1, ...data.map((d) => d.count));
   const w = 600;
   const h = 140;
@@ -11,7 +11,7 @@ export function SignupChart({ data }: { data: { day: string; count: number }[] }
   const total = data.reduce((s, d) => s + d.count, 0);
   return (
     <figure>
-      <svg viewBox={`0 0 ${w} ${h + 1}`} className="h-36 w-full" role="img" aria-label={`Son 30 günde ${total} yeni kayıt`}>
+      <svg viewBox={`0 0 ${w} ${h + 1}`} className="h-36 w-full" role="img" aria-label={summary ?? `Son 30 günde ${total} yeni kayıt`}>
         <line x1="0" x2={w} y1={h} y2={h} className="stroke-line" strokeWidth="1" />
         {data.map((d, i) => {
           const bh = d.count ? Math.max(4, (d.count / max) * (h - 8)) : 0;
@@ -20,7 +20,7 @@ export function SignupChart({ data }: { data: { day: string; count: number }[] }
             <g key={d.day}>
               {/* Üzerine gelme alanı çubuktan büyük */}
               <rect x={x} y={0} width={bw + gap} height={h} fill="transparent">
-                <title>{`${label(d.day)}: ${d.count} kayıt`}</title>
+                <title>{`${label(d.day)}: ${d.count} ${unit}`}</title>
               </rect>
               {bh ? (
                 <path

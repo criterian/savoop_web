@@ -1,0 +1,160 @@
+{
+ "keys": 1521,
+ "locales": {
+  "tr": {
+   "missing": [],
+   "untranslated": [
+    "cards.limit",
+    "currency.EUR",
+    "form.withUnit",
+    "holdings.unit.gram",
+    "holdings.unit.lot",
+    "holdings.unit.usd",
+    "membership.plan.pro.name",
+    "transactions.net",
+    "txn.kind.transfer"
+   ]
+  },
+  "de": {
+   "missing": [],
+   "untranslated": [
+    "account.upgrade",
+    "cards.form.limit",
+    "cards.limit",
+    "common.name",
+    "currency.EUR",
+    "debts.person",
+    "form.withUnit",
+    "holdings.kind.gold",
+    "holdings.unit.usd",
+    "loans.lender",
+    "loans.nameOptional",
+    "membership.plan.pro.name",
+    "mobile.app",
+    "mobile.version",
+    "settings.budget.title",
+    "sharing.share.link",
+    "theme.system",
+    "tour.accounts.bank",
+    "wealth.deposits.nameOptional"
+   ]
+  },
+  "fr": {
+   "missing": [],
+   "untranslated": [
+    "cards.minAmount",
+    "common.totalAmount",
+    "common.type",
+    "currency.EUR",
+    "feedback.kind.bug",
+    "form.date",
+    "form.withUnit",
+    "holdings.kind.crypto",
+    "holdings.unit.lot",
+    "holdings.unit.usd",
+    "membership.plan.pro.name",
+    "mobile.reminders.testTitle",
+    "mobile.version",
+    "nav.menu",
+    "search.option",
+    "settings.budget.title",
+    "settings.profile.budgetCount.one",
+    "settings.profile.budgetCount.other",
+    "settings.security.sessions",
+    "statement.payMin",
+    "transactions.csv.date",
+    "transactions.csv.description",
+    "transactions.csv.type",
+    "transactions.net"
+   ]
+  },
+  "it": {
+   "missing": [],
+   "untranslated": [
+    "account.menu",
+    "auth.email",
+    "auth.password",
+    "currency.EUR",
+    "feedback.kind.idea",
+    "form.withUnit",
+    "holdings.unit.usd",
+    "membership.plan.pro.name",
+    "mobile.app",
+    "mobile.email",
+    "mobile.password",
+    "nav.menu",
+    "settings.budget.title",
+    "settings.profile.budgetCount.one",
+    "sharing.share.link"
+   ]
+  },
+  "es": {
+   "missing": [],
+   "untranslated": [
+    "categories.addSub",
+    "common.totalAmount",
+    "currency.EUR",
+    "feedback.kind.idea",
+    "form.withUnit",
+    "holdings.unit.usd",
+    "loans.kind.consumer",
+    "membership.plan.pro.name",
+    "mobile.app",
+    "wealth.holdings.manual"
+   ]
+  },
+  "pt": {
+   "missing": [],
+   "untranslated": [
+    "cashFlow.item",
+    "categories.addSub",
+    "common.totalAmount",
+    "currency.EUR",
+    "form.withUnit",
+    "holdings.unit.usd",
+    "membership.plan.pro.name",
+    "mobile.app",
+    "nav.menu",
+    "sharing.share.link",
+    "wealth.holdings.manual"
+   ]
+  },
+  "ru": {
+   "missing": [],
+   "untranslated": [
+    "form.withUnit",
+    "holdings.unit.usd",
+    "membership.plan.pro.name",
+    "settings.email.placeholder"
+   ]
+  },
+  "zh": {
+   "missing": [],
+   "untranslated": [
+    "holdings.unit.usd",
+    "membership.plan.pro.name",
+    "mobile.app",
+    "mobile.datePlaceholder",
+    "settings.email.placeholder",
+    "transactions.csv.fileAll",
+    "transactions.csv.fileName",
+    "transactions.csv.fileStart",
+    "transactions.csv.fileToday"
+   ]
+  },
+  "ar": {
+   "missing": [],
+   "untranslated": [
+    "form.withUnit",
+    "holdings.unit.usd",
+    "membership.plan.pro.name",
+    "mobile.datePlaceholder",
+    "settings.email.placeholder",
+    "transactions.csv.fileAll",
+    "transactions.csv.fileName",
+    "transactions.csv.fileStart",
+    "transactions.csv.fileToday"
+   ]
+  }
+ }
+}

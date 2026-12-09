@@ -19,10 +19,13 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { href: "/", label: "Genel bakış" },
     { href: "/users", label: "Kullanıcılar" },
     { href: "/feedback", label: "Geri bildirim", badge: newFeedback },
+    { href: "/analytics", label: "Kullanım" },
     { href: "/system", label: "Sistem", badge: systemAlerts },
+    { href: "/push", label: "Toplu bildirim" },
     { href: "/announcements", label: "Duyurular" },
     { href: "/holidays", label: "Resmî tatiller" },
     { href: "/settings", label: "Ayarlar" },
+    { href: "/translations", label: "Çeviriler" },
     ...(role === "owner"
       ? [
           { href: "/log", label: "İşlem kaydı" },
