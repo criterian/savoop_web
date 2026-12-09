@@ -49,6 +49,15 @@ export const it: Messages = {
     title: 'Contanti e conti correnti',
     updatedOn: 'aggiornato il {date}',
   },
+  announcement: {
+    dismiss: 'Chiudi',
+  },
+  appUpdate: {
+    body: 'Questa versione di Savoop non è più supportata. Aggiorna l\'app per continuare.',
+    button: 'Aggiorna',
+    noStore: 'Aggiorna Savoop dallo store delle app.',
+    title: 'Aggiornamento necessario',
+  },
   auth: {
     backToSignIn: 'Torna all\'accesso',
     confirmLinkInvalid: 'Il link di conferma non è valido o è scaduto. Prova ad accedere.',

@@ -49,6 +49,15 @@ export const fr: Messages = {
     title: 'Espèces et comptes courants',
     updatedOn: 'mis à jour le {date}',
   },
+  announcement: {
+    dismiss: 'Fermer',
+  },
+  appUpdate: {
+    body: 'Cette version de Savoop n\'est plus prise en charge. Mets l\'app à jour pour continuer.',
+    button: 'Mettre à jour',
+    noStore: 'Mets Savoop à jour depuis la boutique d\'applications.',
+    title: 'Mise à jour requise',
+  },
   auth: {
     backToSignIn: 'Retour à la connexion',
     confirmLinkInvalid: 'Le lien de confirmation est invalide ou a expiré. Essaie de te connecter.',

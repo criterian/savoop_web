@@ -54,7 +54,27 @@ export const actionNames: Record<string, string> = {
   "feedback.update": "Geri bildirim güncellendi",
   "team.set": "Ekip rolü ayarlandı",
   "team.remove": "Ekipten çıkarıldı",
+  "config.update": "Uygulama ayarı değişti",
+  "country.set": "Ülke ayarı değişti",
+  "holiday.add": "Tatil eklendi",
+  "holiday.update": "Tatil düzenlendi",
+  "holiday.delete": "Tatil silindi",
+  "announcement.create": "Duyuru eklendi",
+  "announcement.update": "Duyuru düzenlendi",
+  "announcement.delete": "Duyuru silindi",
 };
+
+export const holidayKindNames: Record<string, string> = { full: "Tam gün", half: "Arife (yarım gün)" };
+
+/** <input type="datetime-local"> değeri ↔ ISO; panel İstanbul saatiyle çalışır */
+export function toLocalInput(v: string | null | undefined) {
+  if (!v) return "";
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: TZ })
+      .formatToParts(new Date(v)).map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
 
 export const jobNames: Record<string, string> = {
   "savoop-push-reminders": "Ödeme hatırlatmaları",

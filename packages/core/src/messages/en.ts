@@ -48,6 +48,15 @@ export const en = {
     title: 'Cash and checking accounts',
     updatedOn: 'updated {date}',
   },
+  announcement: {
+    dismiss: 'Dismiss',
+  },
+  appUpdate: {
+    body: 'This version of Savoop is no longer supported. Update the app to continue.',
+    button: 'Update',
+    noStore: 'Update Savoop from the app store.',
+    title: 'Update required',
+  },
   auth: {
     backToSignIn: 'Back to sign in',
     confirmLinkInvalid: 'The confirmation link is invalid or has expired. Try signing in.',

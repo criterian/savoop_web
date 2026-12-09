@@ -49,6 +49,15 @@ export const tr: Messages = {
     title: 'Nakit ve vadesiz hesaplar',
     updatedOn: '{date} güncellendi',
   },
+  announcement: {
+    dismiss: 'Kapat',
+  },
+  appUpdate: {
+    body: 'Savoop\'un bu sürümü artık desteklenmiyor. Devam etmek için uygulamayı güncelle.',
+    button: 'Güncelle',
+    noStore: 'Savoop\'u uygulama mağazasından güncelle.',
+    title: 'Güncelleme gerekli',
+  },
   auth: {
     backToSignIn: 'Girişe dön',
     confirmLinkInvalid: 'Onay bağlantısı geçersiz ya da süresi dolmuş. Giriş yapmayı dene.',

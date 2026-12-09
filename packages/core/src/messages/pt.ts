@@ -49,6 +49,15 @@ export const pt: Messages = {
     title: 'Dinheiro e contas correntes',
     updatedOn: 'atualizado em {date}',
   },
+  announcement: {
+    dismiss: 'Fechar',
+  },
+  appUpdate: {
+    body: 'Esta versão do Savoop não é mais suportada. Atualize o app para continuar.',
+    button: 'Atualizar',
+    noStore: 'Atualize o Savoop pela loja de aplicativos.',
+    title: 'Atualização necessária',
+  },
   auth: {
     backToSignIn: 'Voltar para o login',
     confirmLinkInvalid: 'O link de confirmação é inválido ou expirou. Tente entrar.',

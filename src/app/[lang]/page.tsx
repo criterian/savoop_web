@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { CashSummary } from "@/components/cash-flow";
 import { NetWorthChart } from "@/components/net-worth-chart";
+import { AnnouncementBar } from "@/components/announcement-bar";
 import { AppBar } from "@/components/app-bar";
 import { QuickAddFab } from "@/components/quick-add-fab";
 import { RatesCard } from "@/components/rates-card";
@@ -61,6 +62,7 @@ async function Overview() {
   return (
     <>
       <AppBar eyebrow={t("overview.eyebrow", { budget: budget.name, day: budget.period_start_day })} title={`${f.shortDate(start)} – ${f.shortDate(end)}`} />
+      <AnnouncementBar />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label={t("overview.periodSummary")}>
         <Kpi label={t("overview.income")} value={f.money(income)} sub={t("overview.incomeSub")} />

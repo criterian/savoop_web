@@ -49,6 +49,15 @@ export const ar: Messages = {
     title: 'النقد والحسابات الجارية',
     updatedOn: 'حُدِّث في {date}',
   },
+  announcement: {
+    dismiss: 'إغلاق',
+  },
+  appUpdate: {
+    body: 'لم يعد هذا الإصدار من Savoop مدعومًا. حدّث التطبيق للمتابعة.',
+    button: 'تحديث',
+    noStore: 'حدّث Savoop من متجر التطبيقات.',
+    title: 'التحديث مطلوب',
+  },
   auth: {
     backToSignIn: 'العودة إلى تسجيل الدخول',
     confirmLinkInvalid: 'رابط التأكيد غير صالح أو منتهي الصلاحية. جرّب تسجيل الدخول.',

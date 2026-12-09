@@ -49,6 +49,15 @@ export const de: Messages = {
     title: 'Bargeld und Girokonten',
     updatedOn: 'aktualisiert am {date}',
   },
+  announcement: {
+    dismiss: 'Schließen',
+  },
+  appUpdate: {
+    body: 'Diese Version von Savoop wird nicht mehr unterstützt. Aktualisiere die App, um fortzufahren.',
+    button: 'Aktualisieren',
+    noStore: 'Aktualisiere Savoop im App Store.',
+    title: 'Update erforderlich',
+  },
   auth: {
     backToSignIn: 'Zurück zur Anmeldung',
     confirmLinkInvalid: 'Der Bestätigungslink ist ungültig oder abgelaufen. Versuche, dich anzumelden.',

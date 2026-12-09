@@ -49,6 +49,15 @@ export const es: Messages = {
     title: 'Efectivo y cuentas corrientes',
     updatedOn: 'actualizado el {date}',
   },
+  announcement: {
+    dismiss: 'Cerrar',
+  },
+  appUpdate: {
+    body: 'Esta versión de Savoop ya no es compatible. Actualiza la app para continuar.',
+    button: 'Actualizar',
+    noStore: 'Actualiza Savoop desde la tienda de aplicaciones.',
+    title: 'Actualización necesaria',
+  },
   auth: {
     backToSignIn: 'Volver a iniciar sesión',
     confirmLinkInvalid: 'El enlace de confirmación no es válido o ha caducado. Prueba a iniciar sesión.',

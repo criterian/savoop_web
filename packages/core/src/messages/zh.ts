@@ -49,6 +49,15 @@ export const zh: Messages = {
     title: '现金与活期账户',
     updatedOn: '更新于 {date}',
   },
+  announcement: {
+    dismiss: '关闭',
+  },
+  appUpdate: {
+    body: '此版本的 Savoop 已不再受支持。请更新应用后继续使用。',
+    button: '更新',
+    noStore: '请在应用商店中更新 Savoop。',
+    title: '需要更新',
+  },
   auth: {
     backToSignIn: '返回登录',
     confirmLinkInvalid: '确认链接无效或已过期。请尝试登录。',

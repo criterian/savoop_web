@@ -38,6 +38,17 @@ const errorText: Record<string, string> = {
   not_pro: "Kullanıcının Pro üyeliği yok.",
   invalid_status: "Geçersiz durum.",
   last_owner: "Son sahip kaldırılamaz ya da rolü düşürülemez.",
+  invalid_field: "Geçersiz ayar.",
+  invalid_country: "Ülke kodu iki harf olmalı (ör. TR).",
+  invalid_rate: "Oran %0 ile %100 arasında olmalı.",
+  invalid_holiday: "Tarih ve ad gerekli (en fazla 120 karakter).",
+  holiday_exists: "Bu tarihte zaten bir tatil var.",
+  title_required: "En az bir dilde başlık gir.",
+  too_long: "Başlık en fazla 120, metin en fazla 1000 karakter olabilir.",
+  announcements_ends_at_check: "Bitiş, başlangıçtan sonra olmalı.",
+  app_config_min_version: "Sürüm 1.2.3 biçiminde olmalı.",
+  app_config_store_url: "Mağaza bağlantısı https:// ile başlamalı.",
+  app_config_ai_monthly_limit_check: "Kota 0 ile 100.000 arasında olmalı.",
 };
 
 /** Veritabanı hata kodunu Türkçe mesaja çevirir */
@@ -187,4 +198,26 @@ export type SystemStatus = {
     by_status: Record<string, number>; stuck: number;
     failed: { id: string; created_at: string; file_type: string | null; error: string | null; user_id: string | null; email: string | null }[];
   };
+};
+
+export type AppConfig = {
+  ai_monthly_limit: number; ai_quick_entry_enabled: boolean;
+  min_version_ios: string | null; min_version_android: string | null;
+  store_url_ios: string | null; store_url_android: string | null;
+  updated_at: string;
+};
+
+export type Holiday = { country: string; day: string; kind: "full" | "half"; name: string };
+
+export type Announcement = {
+  id: string; title: Record<string, string>; body: Record<string, string>; tone: "info" | "warning";
+  platforms: string[]; starts_at: string; ends_at: string | null; active: boolean; created_at: string;
+};
+
+export type Settings = {
+  now: string;
+  config: AppConfig;
+  countries: { country: string; min_payment_rate: number; updated_at: string }[];
+  holidays: Holiday[];
+  announcements: Announcement[];
 };
