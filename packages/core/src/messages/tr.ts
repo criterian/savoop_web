@@ -1514,6 +1514,41 @@ export const tr: Messages = {
     light: 'Açık',
     system: 'Sistem',
   },
+  tour: {
+    accounts: {
+      bank: 'Banka',
+      body: 'Kart borcunu, taksitleri ve kredileri ekle; hangi ödemenin hangi döneme düştüğünü Savoop hesaplar.',
+      due: 'Son ödeme {date}',
+      installment: '{paid} / {total} taksit',
+      monthsLeft: {
+        one: '{count} ay kaldı',
+        other: '{count} ay kaldı',
+      },
+      mortgage: 'Konut kredisi',
+      phone: 'Telefon taksiti',
+      salary: 'Maaş hesabı',
+      title: 'Hesapların, kartların ve kredilerin tek yerde',
+    },
+    ahead: {
+      body: 'Önümüzdeki dönemlerin yükünü gör, son ödeme gününden önce hatırlatma al. Bütçeni eşinle ya da ailenle de paylaşabilirsin.',
+      cardTomorrow: 'Kredi kartı ödemesi yarın',
+      title: 'Ödemelerinin önünde ol',
+    },
+    back: 'Geri',
+    net: {
+      body: 'Savoop ayını maaşının yattığı günden başlatır ve dönem sonunda cebinde ne kalacağını hesaplar.',
+      title: 'Ay sonunu bugünden gör',
+    },
+    next: 'Devam',
+    progress: '{current} / {total}',
+    quick: {
+      body: 'Yaz ya da mikrofona söyle; tutarı, hesabı, kategoriyi ve tarihi Savoop senin yerine seçer.',
+      example: 'Bugün öğle yemeği 320 lira',
+      title: 'Tek cümleyle kaydet',
+    },
+    skip: 'Atla',
+    start: 'Başla',
+  },
   transactions: {
     allTime: 'Bütün zamanlar',
     before: 'önce {amount}',

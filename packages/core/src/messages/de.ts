@@ -1514,6 +1514,41 @@ export const de: Messages = {
     light: 'Hell',
     system: 'System',
   },
+  tour: {
+    accounts: {
+      bank: 'Bank',
+      body: 'Füge Kartenschulden, Raten und Kredite hinzu; Savoop berechnet, welche Zahlung in welchen Zeitraum fällt.',
+      due: 'Fällig am {date}',
+      installment: 'Rate {paid} von {total}',
+      monthsLeft: {
+        one: 'Noch {count} Monat',
+        other: 'Noch {count} Monate',
+      },
+      mortgage: 'Baukredit',
+      phone: 'Handy-Raten',
+      salary: 'Gehaltskonto',
+      title: 'Konten, Karten und Kredite an einem Ort',
+    },
+    ahead: {
+      body: 'Sieh die Belastung der kommenden Zeiträume und erhalte vor jedem Fälligkeitstag eine Erinnerung. Dein Budget kannst du auch mit Partner oder Familie teilen.',
+      cardTomorrow: 'Kreditkartenzahlung morgen fällig',
+      title: 'Behalte deine Zahlungen im Blick',
+    },
+    back: 'Zurück',
+    net: {
+      body: 'Savoop beginnt deinen Monat am Zahltag und berechnet, was dir am Ende des Zeitraums bleibt.',
+      title: 'Sieh heute schon dein Monatsende',
+    },
+    next: 'Weiter',
+    progress: '{current} von {total}',
+    quick: {
+      body: 'Tippe oder sprich; Savoop wählt Betrag, Konto, Kategorie und Datum für dich.',
+      example: 'Mittagessen heute 12',
+      title: 'In einem Satz erfasst',
+    },
+    skip: 'Überspringen',
+    start: 'Los geht\'s',
+  },
   transactions: {
     allTime: 'Gesamter Zeitraum',
     before: 'vorher {amount}',

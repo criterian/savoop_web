@@ -1514,6 +1514,41 @@ export const pt: Messages = {
     light: 'Claro',
     system: 'Sistema',
   },
+  tour: {
+    accounts: {
+      bank: 'Banco',
+      body: 'Adicione a dívida dos cartões, as parcelas e os empréstimos; o Savoop calcula em qual período cai cada pagamento.',
+      due: 'Vence em {date}',
+      installment: 'Parcela {paid} de {total}',
+      monthsLeft: {
+        one: 'Falta {count} mês',
+        other: 'Faltam {count} meses',
+      },
+      mortgage: 'Financiamento imobiliário',
+      phone: 'Parcelas do celular',
+      salary: 'Conta salário',
+      title: 'Suas contas, cartões e empréstimos em um só lugar',
+    },
+    ahead: {
+      body: 'Veja o peso dos próximos períodos e receba um lembrete antes de cada vencimento. Você também pode compartilhar o orçamento com seu parceiro ou sua família.',
+      cardTomorrow: 'Pagamento do cartão vence amanhã',
+      title: 'Fique à frente dos seus pagamentos',
+    },
+    back: 'Voltar',
+    net: {
+      body: 'O Savoop começa o seu mês no dia do pagamento e calcula quanto vai sobrar no fim do período.',
+      title: 'Veja hoje como o mês vai terminar',
+    },
+    next: 'Continuar',
+    progress: '{current} de {total}',
+    quick: {
+      body: 'Escreva ou fale; o Savoop escolhe o valor, a conta, a categoria e a data para você.',
+      example: 'Almoço hoje 40',
+      title: 'Registre em uma frase',
+    },
+    skip: 'Pular',
+    start: 'Começar',
+  },
   transactions: {
     allTime: 'Todo o período',
     before: 'antes {amount}',

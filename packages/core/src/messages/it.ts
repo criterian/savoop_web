@@ -1514,6 +1514,41 @@ export const it: Messages = {
     light: 'Chiaro',
     system: 'Sistema',
   },
+  tour: {
+    accounts: {
+      bank: 'Banca',
+      body: 'Aggiungi il debito delle carte, le rate e i prestiti; Savoop calcola in quale periodo cade ogni pagamento.',
+      due: 'Scadenza {date}',
+      installment: 'Rata {paid} di {total}',
+      monthsLeft: {
+        one: 'Manca {count} mese',
+        other: 'Mancano {count} mesi',
+      },
+      mortgage: 'Mutuo',
+      phone: 'Rate del telefono',
+      salary: 'Conto stipendio',
+      title: 'Conti, carte e prestiti in un unico posto',
+    },
+    ahead: {
+      body: 'Guarda il carico dei prossimi periodi e ricevi un promemoria prima di ogni scadenza. Puoi anche condividere il budget con il partner o la famiglia.',
+      cardTomorrow: 'Pagamento della carta domani',
+      title: 'Anticipa i tuoi pagamenti',
+    },
+    back: 'Indietro',
+    net: {
+      body: 'Savoop fa iniziare il tuo mese dal giorno dello stipendio e calcola quanto ti resterà alla fine del periodo.',
+      title: 'Guarda già oggi la fine del mese',
+    },
+    next: 'Continua',
+    progress: '{current} di {total}',
+    quick: {
+      body: 'Scrivilo o dillo; Savoop sceglie per te importo, conto, categoria e data.',
+      example: 'Pranzo oggi 12',
+      title: 'Registralo con una frase',
+    },
+    skip: 'Salta',
+    start: 'Inizia',
+  },
   transactions: {
     allTime: 'Da sempre',
     before: 'prima {amount}',

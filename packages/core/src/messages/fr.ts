@@ -1514,6 +1514,41 @@ export const fr: Messages = {
     light: 'Clair',
     system: 'Système',
   },
+  tour: {
+    accounts: {
+      bank: 'Banque',
+      body: 'Ajoute tes dettes de carte, tes mensualités et tes crédits ; Savoop calcule dans quelle période tombe chaque paiement.',
+      due: 'Échéance le {date}',
+      installment: 'Mensualité {paid} sur {total}',
+      monthsLeft: {
+        one: 'Encore {count} mois',
+        other: 'Encore {count} mois',
+      },
+      mortgage: 'Crédit immobilier',
+      phone: 'Téléphone en plusieurs fois',
+      salary: 'Compte salaire',
+      title: 'Tes comptes, cartes et crédits au même endroit',
+    },
+    ahead: {
+      body: 'Vois la charge des prochaines périodes et reçois un rappel avant chaque échéance. Tu peux aussi partager ton budget avec ton conjoint ou ta famille.',
+      cardTomorrow: 'Paiement de la carte demain',
+      title: 'Garde une longueur d\'avance sur tes paiements',
+    },
+    back: 'Retour',
+    net: {
+      body: 'Savoop commence ton mois le jour de ta paie et calcule ce qu\'il te restera à la fin de la période.',
+      title: 'Vois dès aujourd\'hui ta fin de mois',
+    },
+    next: 'Continuer',
+    progress: '{current} sur {total}',
+    quick: {
+      body: 'Écris-le ou dis-le ; Savoop choisit pour toi le montant, le compte, la catégorie et la date.',
+      example: 'Déjeuner aujourd\'hui 14',
+      title: 'Note-le en une phrase',
+    },
+    skip: 'Passer',
+    start: 'Commencer',
+  },
   transactions: {
     allTime: 'Depuis le début',
     before: 'avant {amount}',

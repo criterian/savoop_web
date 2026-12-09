@@ -1513,6 +1513,41 @@ export const en = {
     light: 'Light',
     system: 'System',
   },
+  tour: {
+    accounts: {
+      bank: 'Bank',
+      body: 'Add card balances, installments and loans; Savoop works out which payment falls into which period.',
+      due: 'Due {date}',
+      installment: 'Installment {paid} of {total}',
+      monthsLeft: {
+        one: '{count} month left',
+        other: '{count} months left',
+      },
+      mortgage: 'Mortgage',
+      phone: 'Phone installments',
+      salary: 'Salary account',
+      title: 'Your accounts, cards and loans in one place',
+    },
+    ahead: {
+      body: 'See the load of the coming periods and get a reminder before each due date. You can also share your budget with your partner or family.',
+      cardTomorrow: 'Credit card payment due tomorrow',
+      title: 'Stay ahead of your payments',
+    },
+    back: 'Back',
+    net: {
+      body: 'Savoop starts your month on payday and works out what you\'ll have left at the end of the period.',
+      title: 'See the end of the month today',
+    },
+    next: 'Continue',
+    progress: '{current} of {total}',
+    quick: {
+      body: 'Type it or say it; Savoop picks the amount, account, category and date for you.',
+      example: 'Lunch today 32',
+      title: 'Log it in one sentence',
+    },
+    skip: 'Skip',
+    start: 'Get started',
+  },
   transactions: {
     allTime: 'All time',
     before: 'before {amount}',

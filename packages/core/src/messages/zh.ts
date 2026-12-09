@@ -1490,6 +1490,40 @@ export const zh: Messages = {
     light: '浅色',
     system: '系统',
   },
+  tour: {
+    accounts: {
+      bank: '银行',
+      body: '添加信用卡欠款、分期和贷款，Savoop 会算出每笔还款落在哪个周期。',
+      due: '{date} 到期',
+      installment: '第 {paid}/{total} 期',
+      monthsLeft: {
+        other: '还剩 {count} 个月',
+      },
+      mortgage: '房贷',
+      phone: '手机分期',
+      salary: '工资账户',
+      title: '账户、信用卡和贷款集中管理',
+    },
+    ahead: {
+      body: '查看未来几个周期的还款压力，并在每个到期日前收到提醒。你还可以与伴侣或家人共享预算。',
+      cardTomorrow: '信用卡明天到期',
+      title: '提前掌握每笔还款',
+    },
+    back: '返回',
+    net: {
+      body: 'Savoop 从发薪日开始计算你的月份，并算出本期结束时还能剩下多少。',
+      title: '今天就看清月底还剩多少',
+    },
+    next: '继续',
+    progress: '{current}/{total}',
+    quick: {
+      body: '打字或直接说，Savoop 会帮你选好金额、账户、分类和日期。',
+      example: '今天午饭 35',
+      title: '一句话记一笔',
+    },
+    skip: '跳过',
+    start: '开始',
+  },
   transactions: {
     allTime: '全部时间',
     before: '之前 {amount}',
