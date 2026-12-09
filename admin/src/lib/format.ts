@@ -55,3 +55,25 @@ export const actionNames: Record<string, string> = {
   "team.set": "Ekip rolü ayarlandı",
   "team.remove": "Ekipten çıkarıldı",
 };
+
+export const jobNames: Record<string, string> = {
+  "savoop-push-reminders": "Ödeme hatırlatmaları",
+  "savoop-rates-request": "Kur isteği",
+  "savoop-rates-apply": "Kurların işlenmesi",
+  "savoop-fx-occurrences": "Dövizli kalemlerin güncellenmesi",
+  "savoop-rate-alerts": "Kur alarmları",
+};
+
+export const fetchSourceNames: Record<string, string> = {
+  tcmb: "TCMB · döviz", truncgil: "Truncgil · piyasa altını", goldapi: "gold-api · ons altın",
+};
+
+export const importStatusNames: Record<string, string> = {
+  uploaded: "Yüklendi", parsing: "Okunuyor", review: "Onay bekliyor", committed: "Kaydedildi", failed: "Hata",
+};
+
+/** "5 * * * *" → "Her saat :05"; diğer biçimler olduğu gibi */
+export function cronText(s: string) {
+  const m = /^(\d+) \* \* \* \*$/.exec(s);
+  return m ? `Her saat :${m[1].padStart(2, "0")}` : s;
+}

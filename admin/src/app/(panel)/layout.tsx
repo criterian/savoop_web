@@ -9,13 +9,17 @@ import { signOut } from "../actions";
 /** Panelin tüm sayfaları: yönetici + iki adımlı doğrulama şart */
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const { user, role } = await requireAdmin();
-  const newFeedback = await rpc<{ counts: Record<string, number> }>("admin_feedback_list", { p_limit: 1 })
-    .then((r) => r.counts.new ?? 0)
-    .catch(() => 0);
+  const [newFeedback, systemAlerts] = await Promise.all([
+    rpc<{ counts: Record<string, number> }>("admin_feedback_list", { p_limit: 1 })
+      .then((r) => r.counts.new ?? 0)
+      .catch(() => 0),
+    rpc<number>("admin_system_alerts").catch(() => 0),
+  ]);
   const items = [
     { href: "/", label: "Genel bakış" },
     { href: "/users", label: "Kullanıcılar" },
     { href: "/feedback", label: "Geri bildirim", badge: newFeedback },
+    { href: "/system", label: "Sistem", badge: systemAlerts },
     ...(role === "owner"
       ? [
           { href: "/log", label: "İşlem kaydı" },

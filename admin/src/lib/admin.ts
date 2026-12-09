@@ -160,3 +160,31 @@ export type UserDetail = {
 export type TeamMember = { user_id: string; email: string; role: AdminRole; created_at: string; mfa: boolean };
 
 export type Paged<T> = { total: number; rows: T[] };
+
+export type SystemJob = {
+  jobname: string; schedule: string; active: boolean;
+  last_status: string | null; last_start: string | null; last_end: string | null; last_message: string | null;
+  runs_24h: number; failed_24h: number; last_fail_at: string | null; last_fail_message: string | null;
+};
+
+export type SystemStatus = {
+  checked_at: string;
+  jobs: SystemJob[];
+  sources: { source: string; ok_24h: number; fail_24h: number; ok_7d: number; fail_7d: number; last_ok: string | null }[];
+  fetch_errors: { source: string; created_at: string; reason: string }[];
+  rates: { code: string; name: string; kind: string; unit: string; price: number; source: string; rate_date: string; fetched_at: string }[];
+  push: {
+    tokens: number; users: number; by_platform: Record<string, number>; stale_tokens: number;
+    days: { day: string; reminders: number; alerts: number }[];
+    tickets_ok: number; ticket_errors: Record<string, number>;
+  };
+  ai: {
+    limit: number; month: string; calls: number; users: number; at_limit: number;
+    months: { month: string; users: number; calls: number }[];
+    top: { user_id: string; email: string | null; calls: number }[];
+  };
+  imports: {
+    by_status: Record<string, number>; stuck: number;
+    failed: { id: string; created_at: string; file_type: string | null; error: string | null; user_id: string | null; email: string | null }[];
+  };
+};
