@@ -46,3 +46,7 @@ next-env.d.ts
 /supabase/tests/package*.json
 /design/logo/node_modules
 /design/logo/package*.json
+
+# Admin paneli (ayrı uygulama)
+/admin/node_modules
+/admin/.next/

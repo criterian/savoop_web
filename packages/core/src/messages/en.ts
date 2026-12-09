@@ -496,6 +496,28 @@ export const en = {
     noPermission: 'You don\'t have permission to make changes in this budget.',
     saveFailed: 'Couldn\'t save. Try again in a moment.',
   },
+  feedback: {
+    deviceNote: 'The app version and device model are included so we can track down issues.',
+    description: 'Found a bug or have an idea? Your message comes straight to us.',
+    failed: 'Couldn’t send. Check your connection and try again.',
+    kind: {
+      bug: 'Bug',
+      idea: 'Idea',
+      other: 'Other',
+    },
+    kindLabel: 'Topic',
+    message: 'Your message',
+    placeholder: {
+      bug: 'What happened? On which screen, while doing what?',
+      idea: 'What could we do better?',
+      other: 'Tell us what’s on your mind',
+    },
+    rateLimited: 'You’ve sent a lot of messages today. Try again tomorrow.',
+    sent: 'Thanks! Your message reached us.',
+    submit: 'Send',
+    title: 'Send feedback',
+    tooShort: 'Add a bit more detail.',
+  },
   filters: {
     accountOrCard: 'Account or card',
     apply: 'Apply',

@@ -12,3 +12,4 @@ scripts
 **/node_modules
 Dockerfile
 .dockerignore
+admin

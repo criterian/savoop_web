@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Deno ile çalışan Edge Function'lar
     "supabase/functions/**",
+    // Admin paneli ayrı bir uygulama (kendi lint ayarı var)
+    "admin/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

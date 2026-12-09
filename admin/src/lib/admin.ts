@@ -1,0 +1,162 @@
+import { redirect } from "next/navigation";
+import { cache } from "react";
+
+import { createClient } from "./supabase";
+
+export type AdminRole = "support" | "owner";
+
+/** Oturumdaki kişi: Supabase kullanıcısı, yönetici rolü ve doğrulama düzeyi (istek başına bir kez okunur) */
+export const getSession = cache(async () => {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { supabase, user: null, role: null, aal: "aal1" } as const;
+  const { data: me } = await supabase.rpc("admin_me");
+  const info = (me ?? {}) as { role?: AdminRole | null; aal?: string };
+  return { supabase, user: data.user, role: info.role ?? null, aal: info.aal ?? "aal1" } as const;
+});
+
+/**
+ * Sayfa ve action'larda kullanılır: oturum yoksa girişe, yönetici değilse "yetkin yok"a,
+ * iki adımlı doğrulama yapılmadıysa doğrulamaya gönderir. Asıl denetim veritabanındadır.
+ */
+export async function requireAdmin(min: AdminRole = "support") {
+  const s = await getSession();
+  if (!s.user) redirect("/login");
+  if (!s.role) redirect("/denied");
+  if (s.aal !== "aal2") redirect("/mfa");
+  if (min === "owner" && s.role !== "owner") redirect("/");
+  return { ...s, user: s.user, role: s.role };
+}
+
+const errorText: Record<string, string> = {
+  admin_required: "Bu işlem için yönetici olman gerekiyor.",
+  mfa_required: "Önce iki adımlı doğrulamayı tamamla.",
+  owner_required: "Bu işlemi yalnızca sahip rolündeki yöneticiler yapabilir.",
+  not_found: "Kayıt bulunamadı.",
+  invalid_date: "Bitiş tarihi bugünden sonra olmalı.",
+  store_subscription: "Bu kullanıcının mağaza aboneliği var; üyeliği mağaza yönetiyor, elle değiştirilemez.",
+  not_pro: "Kullanıcının Pro üyeliği yok.",
+  invalid_status: "Geçersiz durum.",
+  last_owner: "Son sahip kaldırılamaz ya da rolü düşürülemez.",
+};
+
+/** Veritabanı hata kodunu Türkçe mesaja çevirir */
+export function errorMessage(e: unknown): string {
+  const raw = e instanceof Error ? e.message : String(e);
+  const code = Object.keys(errorText).find((k) => raw.includes(k));
+  return code ? errorText[code] : "İşlem tamamlanamadı. Bağlantıyı kontrol edip tekrar dene.";
+}
+
+/** admin_* fonksiyonunu çağırır; hata olursa fırlatır */
+export async function rpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+  const { supabase } = await getSession();
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw new Error(error.message);
+  return data as T;
+}
+
+// ---------------------------------------------------------------------
+// Veri tipleri (supabase/migrations/20261230000000_admin.sql)
+// ---------------------------------------------------------------------
+export type Overview = {
+  users_total: number;
+  users_new_7d: number;
+  users_new_30d: number;
+  active_1d: number;
+  active_7d: number;
+  active_30d: number;
+  pro_active: number;
+  pro_by_provider: Record<string, number>;
+  budgets_total: number;
+  budgets_shared: number;
+  feedback_new: number;
+  signups_30d: { day: string; count: number }[];
+  languages: Record<string, number>;
+  countries: Record<string, number>;
+  platforms: Record<string, number>;
+};
+
+export type UserRow = {
+  id: string;
+  email: string;
+  created_at: string;
+  display_name: string | null;
+  language: string | null;
+  tier: "free" | "pro" | null;
+  provider: string | null;
+  current_period_end: string | null;
+  pro: boolean;
+  admin_role: AdminRole | null;
+  last_active: string | null;
+  budget_count: number;
+  platforms: string[];
+};
+
+export type Subscription = {
+  tier: "free" | "pro";
+  provider: string | null;
+  status: string;
+  current_period_end: string | null;
+  updated_at: string;
+};
+
+export type FeedbackKind = "bug" | "idea" | "other";
+export type FeedbackStatus = "new" | "in_progress" | "done" | "wont_fix";
+
+export type Feedback = {
+  id: string;
+  user_id: string | null;
+  kind: FeedbackKind;
+  message: string;
+  platform: string | null;
+  app_version: string | null;
+  os_version: string | null;
+  device: string | null;
+  locale: string | null;
+  status: FeedbackStatus;
+  admin_note: string | null;
+  created_at: string;
+  updated_at: string;
+  email?: string | null;
+  display_name?: string | null;
+};
+
+export type AdminAction = {
+  id: number;
+  admin_id: string | null;
+  admin_email: string | null;
+  action: string;
+  target_user: string | null;
+  target_email: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  note: string | null;
+  created_at: string;
+};
+
+export type UserDetail = {
+  id: string;
+  email: string;
+  created_at: string;
+  email_confirmed_at: string | null;
+  last_sign_in_at: string | null;
+  last_active: string | null;
+  banned_until: string | null;
+  providers: string[];
+  mfa: boolean;
+  profile: { display_name: string | null; language: string | null; number_format: string | null; timezone: string } | null;
+  subscription: Subscription | null;
+  pro: boolean;
+  admin_role: AdminRole | null;
+  budgets: { id: string; name: string; role: string; country: string; currency: string; created_at: string; members: number }[];
+  devices: { platform: string; language: string | null; created_at: string; last_seen_at: string }[];
+  reminders: boolean | null;
+  ai_calls_month: number;
+  ai_limit: number;
+  feedback: Pick<Feedback, "id" | "kind" | "message" | "status" | "platform" | "app_version" | "created_at">[];
+  actions: Pick<AdminAction, "id" | "admin_email" | "action" | "before" | "after" | "note" | "created_at">[];
+};
+
+export type TeamMember = { user_id: string; email: string; role: AdminRole; created_at: string; mfa: boolean };
+
+export type Paged<T> = { total: number; rows: T[] };

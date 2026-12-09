@@ -497,6 +497,28 @@ export const fr: Messages = {
     noPermission: 'Tu n\'as pas le droit de modifier ce budget.',
     saveFailed: 'Enregistrement impossible. Réessaie dans un instant.',
   },
+  feedback: {
+    deviceNote: 'La version de l’app et le modèle de l’appareil sont joints pour nous aider à trouver le problème.',
+    description: 'Un bug ou une idée ? Votre message nous parvient directement.',
+    failed: 'Échec de l’envoi. Vérifiez votre connexion et réessayez.',
+    kind: {
+      bug: 'Bug',
+      idea: 'Idée',
+      other: 'Autre',
+    },
+    kindLabel: 'Sujet',
+    message: 'Votre message',
+    placeholder: {
+      bug: 'Que s’est-il passé ? Sur quel écran, en faisant quoi ?',
+      idea: 'Que pourrions-nous améliorer ?',
+      other: 'Dites-nous ce que vous pensez',
+    },
+    rateLimited: 'Vous avez envoyé beaucoup de messages aujourd’hui. Réessayez demain.',
+    sent: 'Merci ! Votre message nous est bien parvenu.',
+    submit: 'Envoyer',
+    title: 'Envoyer un avis',
+    tooShort: 'Ajoutez un peu plus de détails.',
+  },
   filters: {
     accountOrCard: 'Compte ou carte',
     apply: 'Appliquer',

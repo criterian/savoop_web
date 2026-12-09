@@ -490,6 +490,28 @@ export const zh: Messages = {
     noPermission: '你无权修改此预算。',
     saveFailed: '保存失败，请稍后重试。',
   },
+  feedback: {
+    deviceNote: '会附带应用版本和设备型号，便于我们排查问题。',
+    description: '发现问题或有好点子？你的消息会直接发给我们。',
+    failed: '发送失败。请检查网络后重试。',
+    kind: {
+      bug: '问题',
+      idea: '建议',
+      other: '其他',
+    },
+    kindLabel: '类型',
+    message: '你的留言',
+    placeholder: {
+      bug: '发生了什么？在哪个页面、做什么操作时？',
+      idea: '我们哪里可以做得更好？',
+      other: '说说你的想法',
+    },
+    rateLimited: '你今天发送的消息较多，请明天再试。',
+    sent: '谢谢！我们已收到你的消息。',
+    submit: '发送',
+    title: '发送反馈',
+    tooShort: '请再多写一些细节。',
+  },
   filters: {
     accountOrCard: '账户或卡片',
     apply: '应用',

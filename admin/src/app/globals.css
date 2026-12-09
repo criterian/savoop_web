@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+/* Savoop paleti (kullanıcı uygulamasıyla aynı). Panel sistem temasını izler. */
+:root {
+  color-scheme: light;
+  --background: #f3ece1;
+  --surface: #fffcf7;
+  --surface-alt: #efe4d4;
+  --border: #e0d1bb;
+  --text: #0a0f14;
+  --text-secondary: #46555b;
+  --primary: #2e6f73;
+  --primary-strong: #0f3d3e;
+  --primary-soft: #d7e8e9;
+  --on-primary: #ffffff;
+  --accent: #c6601f;
+  --accent-text: #9e4914;
+  --accent-soft: #f6e0cd;
+  --hero: #0f3d3e;
+  --hero-muted: #7fb3b8;
+  --ok: #2f7d4f;
+  --ok-soft: #dcefe2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --background: #0a0f14;
+    --surface: #111a20;
+    --surface-alt: #172429;
+    --border: #233539;
+    --text: #eadcc8;
+    --text-secondary: #9fb4b7;
+    --primary: #7fb3b8;
+    --primary-strong: #a8ced2;
+    --primary-soft: #0f3d3e;
+    --on-primary: #0a0f14;
+    --accent: #c6601f;
+    --accent-text: #e8894a;
+    --accent-soft: #3a1f10;
+    --ok: #6cc08b;
+    --ok-soft: #12301f;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--text-secondary);
+  --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-hero: var(--hero);
+  --color-hero-muted: var(--hero-muted);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), system-ui, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--text);
+}

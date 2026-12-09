@@ -497,6 +497,28 @@ export const de: Messages = {
     noPermission: 'Du darfst in diesem Budget keine Änderungen vornehmen.',
     saveFailed: 'Speichern fehlgeschlagen. Versuche es gleich noch einmal.',
   },
+  feedback: {
+    deviceNote: 'App-Version und Gerätemodell werden mitgesendet, damit wir Probleme finden können.',
+    description: 'Einen Fehler gefunden oder eine Idee? Deine Nachricht geht direkt an uns.',
+    failed: 'Senden fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.',
+    kind: {
+      bug: 'Fehler',
+      idea: 'Idee',
+      other: 'Sonstiges',
+    },
+    kindLabel: 'Thema',
+    message: 'Deine Nachricht',
+    placeholder: {
+      bug: 'Was ist passiert? Auf welchem Bildschirm, bei welcher Aktion?',
+      idea: 'Was können wir besser machen?',
+      other: 'Schreib uns, was dir einfällt',
+    },
+    rateLimited: 'Du hast heute viele Nachrichten gesendet. Versuch es morgen wieder.',
+    sent: 'Danke! Deine Nachricht ist bei uns angekommen.',
+    submit: 'Senden',
+    title: 'Feedback senden',
+    tooShort: 'Bitte etwas ausführlicher.',
+  },
   filters: {
     accountOrCard: 'Konto oder Karte',
     apply: 'Anwenden',

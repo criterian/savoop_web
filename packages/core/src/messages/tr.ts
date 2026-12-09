@@ -497,6 +497,28 @@ export const tr: Messages = {
     noPermission: 'Bu bütçeye ekleme yetkin yok.',
     saveFailed: 'Kaydedilemedi. Biraz sonra tekrar dene.',
   },
+  feedback: {
+    deviceNote: 'Sorunu bulabilmemiz için uygulama sürümü ve cihaz modeli de eklenir.',
+    description: 'Bir hata mı buldun, bir fikrin mi var? Mesajın doğrudan bize ulaşır.',
+    failed: 'Gönderilemedi. Bağlantını kontrol edip tekrar dene.',
+    kind: {
+      bug: 'Hata',
+      idea: 'Öneri',
+      other: 'Diğer',
+    },
+    kindLabel: 'Konu',
+    message: 'Mesajın',
+    placeholder: {
+      bug: 'Ne oldu? Hangi ekranda, ne yaparken?',
+      idea: 'Neyi daha iyi yapabiliriz?',
+      other: 'Aklındakini yaz',
+    },
+    rateLimited: 'Bugün çok sayıda mesaj gönderdin. Yarın tekrar dene.',
+    sent: 'Teşekkürler! Mesajın bize ulaştı.',
+    submit: 'Gönder',
+    title: 'Geri bildirim gönder',
+    tooShort: 'Biraz daha ayrıntı yaz.',
+  },
   filters: {
     accountOrCard: 'Hesap ya da kart',
     apply: 'Uygula',

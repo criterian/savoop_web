@@ -497,6 +497,28 @@ export const it: Messages = {
     noPermission: 'Non hai i permessi per modificare questo budget.',
     saveFailed: 'Impossibile salvare. Riprova tra poco.',
   },
+  feedback: {
+    deviceNote: 'Vengono inclusi la versione dell’app e il modello del dispositivo per aiutarci a trovare il problema.',
+    description: 'Hai trovato un errore o hai un’idea? Il tuo messaggio arriva direttamente a noi.',
+    failed: 'Invio non riuscito. Controlla la connessione e riprova.',
+    kind: {
+      bug: 'Errore',
+      idea: 'Idea',
+      other: 'Altro',
+    },
+    kindLabel: 'Argomento',
+    message: 'Il tuo messaggio',
+    placeholder: {
+      bug: 'Cosa è successo? In quale schermata, mentre facevi cosa?',
+      idea: 'Cosa potremmo migliorare?',
+      other: 'Scrivici cosa ne pensi',
+    },
+    rateLimited: 'Oggi hai inviato molti messaggi. Riprova domani.',
+    sent: 'Grazie! Abbiamo ricevuto il tuo messaggio.',
+    submit: 'Invia',
+    title: 'Invia un feedback',
+    tooShort: 'Aggiungi qualche dettaglio in più.',
+  },
   filters: {
     accountOrCard: 'Conto o carta',
     apply: 'Applica',

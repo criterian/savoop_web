@@ -497,6 +497,28 @@ export const es: Messages = {
     noPermission: 'No tienes permiso para hacer cambios en este presupuesto.',
     saveFailed: 'No se pudo guardar. Inténtalo de nuevo en un momento.',
   },
+  feedback: {
+    deviceNote: 'Se incluyen la versión de la app y el modelo del dispositivo para poder localizar el problema.',
+    description: '¿Encontraste un error o tienes una idea? Tu mensaje nos llega directamente.',
+    failed: 'No se pudo enviar. Revisa tu conexión e inténtalo de nuevo.',
+    kind: {
+      bug: 'Error',
+      idea: 'Idea',
+      other: 'Otro',
+    },
+    kindLabel: 'Tema',
+    message: 'Tu mensaje',
+    placeholder: {
+      bug: '¿Qué pasó? ¿En qué pantalla y haciendo qué?',
+      idea: '¿Qué podríamos mejorar?',
+      other: 'Cuéntanos lo que piensas',
+    },
+    rateLimited: 'Hoy has enviado muchos mensajes. Inténtalo mañana.',
+    sent: '¡Gracias! Hemos recibido tu mensaje.',
+    submit: 'Enviar',
+    title: 'Enviar comentarios',
+    tooShort: 'Añade un poco más de detalle.',
+  },
   filters: {
     accountOrCard: 'Cuenta o tarjeta',
     apply: 'Aplicar',
