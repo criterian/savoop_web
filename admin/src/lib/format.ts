@@ -60,6 +60,7 @@ export const jobNames: Record<string, string> = {
   "savoop-push-reminders": "Ödeme hatırlatmaları",
   "savoop-rates-request": "Kur isteği",
   "savoop-rates-apply": "Kurların işlenmesi",
+  "savoop-rates-retry": "Başarısız kurları yeniden deneme",
   "savoop-fx-occurrences": "Dövizli kalemlerin güncellenmesi",
   "savoop-rate-alerts": "Kur alarmları",
 };
@@ -72,8 +73,12 @@ export const importStatusNames: Record<string, string> = {
   uploaded: "Yüklendi", parsing: "Okunuyor", review: "Onay bekliyor", committed: "Kaydedildi", failed: "Hata",
 };
 
-/** "5 * * * *" → "Her saat :05"; diğer biçimler olduğu gibi */
+/** "5 * * * *" → "Her saat :05", "20-50/5 * * * *" → "Her saat :20–:50, 5 dk'da bir"; diğerleri olduğu gibi */
 export function cronText(s: string) {
+  const pad = (v: string) => v.padStart(2, "0");
   const m = /^(\d+) \* \* \* \*$/.exec(s);
-  return m ? `Her saat :${m[1].padStart(2, "0")}` : s;
+  if (m) return `Her saat :${pad(m[1])}`;
+  const r = /^(\d+)-(\d+)\/(\d+) \* \* \* \*$/.exec(s);
+  if (r) return `Her saat :${pad(r[1])}–:${pad(r[2])}, ${r[3]} dk'da bir`;
+  return s;
 }
