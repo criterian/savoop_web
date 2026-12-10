@@ -1030,6 +1030,7 @@ export const zh: Messages = {
     periodLine: '待付 {load} · 收入 {income}',
     periodSummary: '周期概要',
     seg: {
+      cardDebt: '信用卡账单',
       bills: '账单',
       estimate: '预估支出',
       fixed: '固定',
@@ -1102,7 +1103,7 @@ export const zh: Messages = {
     eyebrow: '未来 6 个周期',
     legend: '颜色',
     loadAria: '待付款 {amount}',
-    note: '现金视角：用卡支付的账单和分期计入该卡还款日所在的周期。收入包含预期的一次性收入；标为“可能”的项只计入“含可能项”一行。',
+    note: '现金视角：信用卡消费以及用卡支付的账单和分期计入该卡还款日所在的周期。收入包含预期的一次性收入；标为“可能”的项只计入“含可能项”一行。',
     thisPeriod: '本周期',
     title: '待付款',
     totalLoad: '待付总额',

@@ -1043,6 +1043,7 @@ export const en = {
     periodLine: 'Due {load} · Income {income}',
     periodSummary: 'Period summary',
     seg: {
+      cardDebt: 'Card statements',
       bills: 'Bills',
       estimate: 'Estimated spending',
       fixed: 'Fixed',
@@ -1117,7 +1118,7 @@ export const en = {
     eyebrow: 'Next 6 periods',
     legend: 'Colors',
     loadAria: 'Payments due {amount}',
-    note: 'Cash view: bills and installments paid by card go into the period of the card\'s due date. Income includes expected one-off income; items marked “maybe” only go into the “with possible items” row.',
+    note: 'Cash view: card purchases, and bills and installments paid by card, go into the period of the card\'s due date. Income includes expected one-off income; items marked “maybe” only go into the “with possible items” row.',
     thisPeriod: 'This period',
     title: 'Payments due',
     totalLoad: 'Total due',

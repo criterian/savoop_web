@@ -1044,6 +1044,7 @@ export const es: Messages = {
     periodLine: 'Pagos {load} · Ingresos {income}',
     periodSummary: 'Resumen del periodo',
     seg: {
+      cardDebt: 'Extractos de tarjeta',
       bills: 'Facturas',
       estimate: 'Gasto estimado',
       fixed: 'Fijos',
@@ -1118,7 +1119,7 @@ export const es: Messages = {
     eyebrow: 'Próximos 6 periodos',
     legend: 'Colores',
     loadAria: 'Pagos pendientes {amount}',
-    note: 'Vista de caja: las facturas y cuotas pagadas con tarjeta caen en el periodo del vencimiento de la tarjeta. Los ingresos incluyen los ingresos puntuales previstos; los elementos «quizá» solo entran en la fila «con posibles».',
+    note: 'Vista de caja: las compras con tarjeta y las facturas y cuotas pagadas con tarjeta caen en el periodo del vencimiento de la tarjeta. Los ingresos incluyen los ingresos puntuales previstos; los elementos «quizá» solo entran en la fila «con posibles».',
     thisPeriod: 'Este periodo',
     title: 'Pagos pendientes',
     totalLoad: 'Total a pagar',

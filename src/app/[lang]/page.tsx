@@ -1,4 +1,4 @@
-import { budgetPeriod, upcomingTitle, fetchCashFlow, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchRateAlerts, fetchNetWorth, fetchProjection, fetchUpcoming, seriesColors, type UpcomingRow } from "@savoop/core";
+import { budgetPeriod, upcomingTitle, fetchCashFlow, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchRateAlerts, fetchNetWorth, fetchProjection, fetchUpcoming, projectionLoad, seriesColors, type UpcomingRow } from "@savoop/core";
 import { Suspense } from "react";
 
 import { CashSummary } from "@/components/cash-flow";
@@ -48,12 +48,13 @@ async function Overview() {
     getAccount(),
   ]);
   const p = projection[0];
-  const load = p.fixed + p.variable + p.installments + p.estimated_spending + p.planned_expense;
+  const load = projectionLoad(p);
   const income = p.income + p.planned_income;
   const segments = [
     { label: t("overview.seg.fixed"), value: p.fixed, color: seriesColors.fixed },
     { label: t("overview.seg.bills"), value: p.variable, color: seriesColors.bills },
     { label: t("nav.installments"), value: p.installments, color: seriesColors.installments },
+    ...(p.card_debt ? [{ label: t("overview.seg.cardDebt"), value: p.card_debt, color: seriesColors.cardDebt }] : []),
     { label: t("overview.seg.estimate"), value: p.estimated_spending, color: seriesColors.estimate },
     ...(p.planned_expense ? [{ label: t("overview.seg.planned"), value: p.planned_expense, color: seriesColors.planned }] : []),
   ];
@@ -133,7 +134,7 @@ async function Overview() {
           <h2 className="text-sm font-semibold">{t("overview.nextPeriods")}</h2>
           <ul className="flex flex-col gap-4">
             {projection.map((r) => {
-              const l = r.fixed + r.variable + r.installments + r.estimated_spending;
+              const l = projectionLoad(r) - r.planned_expense;
               return (
                 <li key={r.period_start} className="flex flex-col gap-1.5">
                   <div className="flex justify-between text-sm">

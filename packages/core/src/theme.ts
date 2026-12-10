@@ -58,6 +58,7 @@ export const seriesColors = {
   fixed: palette.mist,
   bills: palette.sand,
   installments: '#E0782F',
+  cardDebt: '#4C6A9A',
   estimate: '#5E7E80',
   planned: '#8A6FB0',
 } as const;

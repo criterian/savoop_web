@@ -1044,6 +1044,7 @@ export const fr: Messages = {
     periodLine: 'À payer {load} · Revenus {income}',
     periodSummary: 'Résumé de la période',
     seg: {
+      cardDebt: 'Relevés de carte',
       bills: 'Factures',
       estimate: 'Dépenses estimées',
       fixed: 'Fixes',
@@ -1118,7 +1119,7 @@ export const fr: Messages = {
     eyebrow: '6 prochaines périodes',
     legend: 'Couleurs',
     loadAria: 'Paiements à venir {amount}',
-    note: 'Vue trésorerie : les factures et échéances payées par carte tombent dans la période de l\'échéance de la carte. Les revenus incluent les revenus ponctuels attendus ; les éléments « peut-être » n\'entrent que dans la ligne « avec éléments possibles ».',
+    note: 'Vue trésorerie : les achats par carte et les factures et échéances payées par carte tombent dans la période de l\'échéance de la carte. Les revenus incluent les revenus ponctuels attendus ; les éléments « peut-être » n\'entrent que dans la ligne « avec éléments possibles ».',
     thisPeriod: 'Cette période',
     title: 'Paiements à venir',
     totalLoad: 'Total à payer',

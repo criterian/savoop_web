@@ -1,4 +1,4 @@
-import { fetchCashFlow, fetchLiquidity, fetchProjection, seriesColors } from "@savoop/core";
+import { fetchCashFlow, fetchLiquidity, fetchProjection, projectionLoad, seriesColors } from "@savoop/core";
 import type { Metadata } from "next";
 
 import { CashFlowTable } from "@/components/cash-flow";
@@ -25,6 +25,7 @@ const parts = [
   { key: "fixed", label: "overview.seg.fixed", color: seriesColors.fixed },
   { key: "variable", label: "overview.seg.bills", color: seriesColors.bills },
   { key: "installments", label: "nav.installments", color: seriesColors.installments },
+  { key: "card_debt", label: "overview.seg.cardDebt", color: seriesColors.cardDebt },
   { key: "estimated_spending", label: "overview.seg.estimate", color: seriesColors.estimate },
   { key: "planned_expense", label: "overview.seg.planned", color: seriesColors.planned },
 ] as const;
@@ -36,11 +37,11 @@ async function Projection() {
   const [rows, flow, liq] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today), fetchCashFlow(supabase, budget.id, today, 45), fetchLiquidity(supabase, budget.id, today),
   ]);
-  const max = Math.max(1, ...rows.map((r) => Math.max(r.income + r.planned_income, r.fixed + r.variable + r.installments + r.estimated_spending + r.planned_expense)));
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.income + r.planned_income, projectionLoad(r))));
   return (
     <>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label={t("projection.legend")}>
-        {parts.map((p) => (
+        {parts.filter((p) => p.key !== "card_debt" || rows.some((r) => r.card_debt > 0)).map((p) => (
           <li key={p.key} className="flex items-center gap-1.5">
             <span className="size-2.5 rounded-sm" style={{ background: p.color }} />
             {t(p.label)}
@@ -49,7 +50,7 @@ async function Projection() {
       </ul>
       <ul className="flex flex-col gap-3">
         {rows.map((r, i) => {
-          const load = r.fixed + r.variable + r.installments + r.estimated_spending + r.planned_expense;
+          const load = projectionLoad(r);
           return (
             <li key={r.period_start} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -72,7 +73,7 @@ async function Projection() {
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
                 <div className="flex justify-between gap-2"><dt className="text-muted">{t("recurring.kind.income")}</dt><dd className="tabular-nums">{f.money(r.income + r.planned_income)}</dd></div>
-                {parts.filter((p) => p.key !== "planned_expense" || r.planned_expense > 0).map((p) => (
+                {parts.filter((p) => (p.key !== "planned_expense" && p.key !== "card_debt") || r[p.key] > 0).map((p) => (
                   <div key={p.key} className="flex justify-between gap-2"><dt className="text-muted">{t(p.label)}</dt><dd className="tabular-nums">{f.money(r[p.key])}</dd></div>
                 ))}
                 <div className="flex justify-between gap-2 font-semibold"><dt>{t("projection.totalLoad")}</dt><dd className="tabular-nums">{f.money(load)}</dd></div>

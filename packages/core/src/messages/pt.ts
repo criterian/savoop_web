@@ -1044,6 +1044,7 @@ export const pt: Messages = {
     periodLine: 'A pagar {load} · Receitas {income}',
     periodSummary: 'Resumo do período',
     seg: {
+      cardDebt: 'Faturas do cartão',
       bills: 'Contas',
       estimate: 'Gasto estimado',
       fixed: 'Fixas',
@@ -1118,7 +1119,7 @@ export const pt: Messages = {
     eyebrow: 'Próximos 6 períodos',
     legend: 'Cores',
     loadAria: 'Pagamentos a vencer {amount}',
-    note: 'Visão de caixa: contas e parcelas pagas no cartão caem no período do vencimento do cartão. As receitas incluem receitas pontuais previstas; itens “talvez” só entram na linha “com possíveis”.',
+    note: 'Visão de caixa: compras no cartão e contas e parcelas pagas no cartão caem no período do vencimento do cartão. As receitas incluem receitas pontuais previstas; itens “talvez” só entram na linha “com possíveis”.',
     thisPeriod: 'Este período',
     title: 'Pagamentos a vencer',
     totalLoad: 'Total a pagar',

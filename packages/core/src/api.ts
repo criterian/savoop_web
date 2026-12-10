@@ -26,6 +26,8 @@ export interface ProjectionRow {
   fixed: number;
   variable: number;
   installments: number;
+  /** kart ekstreleri (harcamalar ve elle girilen borç; taksit ve faturalar hariç), son ödeme gününe göre */
+  card_debt: number;
   estimated_spending: number;
   /** beklenen tek seferlik gelir/gider dahil */
   net: number;
@@ -126,6 +128,10 @@ export async function saveAccountNumberFormat(db: Db, userId: string, format: Nu
   await db.from('profiles').update({ number_format: format === 'auto' ? null : format }).eq('id', userId);
 }
 
+/** Dönemin toplam ödeme yükü (gelir hariç tüm çıkışlar) */
+export const projectionLoad = (r: ProjectionRow) =>
+  r.fixed + r.variable + r.installments + r.card_debt + r.estimated_spending + r.planned_expense;
+
 export async function fetchProjection(db: Db, budgetId: string, periods: number, today: ISODate): Promise<ProjectionRow[]> {
   const rows = await unwrap<ProjectionRow[]>(
     db.rpc('budget_projection', { p_budget: budgetId, p_periods: periods, p_today: today }),
@@ -133,7 +139,7 @@ export async function fetchProjection(db: Db, budgetId: string, periods: number,
   return rows.map((r) => ({
     ...r,
     income: num(r.income), fixed: num(r.fixed), variable: num(r.variable),
-    installments: num(r.installments), estimated_spending: num(r.estimated_spending), net: num(r.net),
+    installments: num(r.installments), card_debt: num(r.card_debt), estimated_spending: num(r.estimated_spending), net: num(r.net),
     planned_income: num(r.planned_income), planned_expense: num(r.planned_expense), possible_net: num(r.possible_net),
   }));
 }

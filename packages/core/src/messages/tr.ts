@@ -1044,6 +1044,7 @@ export const tr: Messages = {
     periodLine: 'Yük {load} · Gelir {income}',
     periodSummary: 'Dönem özeti',
     seg: {
+      cardDebt: 'Kart ekstreleri',
       bills: 'Faturalar',
       estimate: 'Tahmini harcama',
       fixed: 'Sabit',
@@ -1118,7 +1119,7 @@ export const tr: Messages = {
     eyebrow: 'Önümüzdeki 6 dönem',
     legend: 'Renkler',
     loadAria: 'Ödeme yükü {amount}',
-    note: 'Nakit bakışı: karttan ödenen faturalar ve taksitler, kartın son ödeme gününün düştüğü döneme yazılır. Gelire tek seferlik beklenen gelirler de dahildir; “belki” işaretli kalemler yalnızca “muhtemellerle” satırına girer.',
+    note: 'Nakit bakışı: kart harcamaları, karttan ödenen faturalar ve taksitler, kartın son ödeme gününün düştüğü döneme yazılır. Gelire tek seferlik beklenen gelirler de dahildir; “belki” işaretli kalemler yalnızca “muhtemellerle” satırına girer.',
     thisPeriod: 'Bu dönem',
     title: 'Ödeme yükü',
     totalLoad: 'Toplam yük',

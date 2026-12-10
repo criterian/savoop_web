@@ -1044,6 +1044,7 @@ export const de: Messages = {
     periodLine: 'Fällig {load} · Einnahmen {income}',
     periodSummary: 'Zusammenfassung des Zeitraums',
     seg: {
+      cardDebt: 'Kartenabrechnungen',
       bills: 'Rechnungen',
       estimate: 'Geschätzte Ausgaben',
       fixed: 'Fixkosten',
@@ -1118,7 +1119,7 @@ export const de: Messages = {
     eyebrow: 'Nächste 6 Zeiträume',
     legend: 'Farben',
     loadAria: 'Fällige Zahlungen {amount}',
-    note: 'Kassensicht: Per Karte bezahlte Rechnungen und Raten fallen in den Zeitraum des Kartenfälligkeitstags. Einnahmen enthalten erwartete Einmaleinnahmen; „vielleicht“-Posten gehen nur in die Zeile „mit möglichen Posten“ ein.',
+    note: 'Kassensicht: Kartenumsätze sowie per Karte bezahlte Rechnungen und Raten fallen in den Zeitraum des Kartenfälligkeitstags. Einnahmen enthalten erwartete Einmaleinnahmen; „vielleicht“-Posten gehen nur in die Zeile „mit möglichen Posten“ ein.',
     thisPeriod: 'Dieser Zeitraum',
     title: 'Fällige Zahlungen',
     totalLoad: 'Fällig gesamt',

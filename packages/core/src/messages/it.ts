@@ -1044,6 +1044,7 @@ export const it: Messages = {
     periodLine: 'In scadenza {load} · Entrate {income}',
     periodSummary: 'Riepilogo del periodo',
     seg: {
+      cardDebt: 'Estratti conto carta',
       bills: 'Bollette',
       estimate: 'Spese stimate',
       fixed: 'Fisse',
@@ -1118,7 +1119,7 @@ export const it: Messages = {
     eyebrow: 'Prossimi 6 periodi',
     legend: 'Colori',
     loadAria: 'Pagamenti in scadenza {amount}',
-    note: 'Vista di cassa: bollette e rate pagate con carta cadono nel periodo della scadenza della carta. Le entrate includono quelle una tantum previste; le voci «forse» entrano solo nella riga «con voci possibili».',
+    note: 'Vista di cassa: acquisti con carta, bollette e rate pagate con carta cadono nel periodo della scadenza della carta. Le entrate includono quelle una tantum previste; le voci «forse» entrano solo nella riga «con voci possibili».',
     thisPeriod: 'Questo periodo',
     title: 'Pagamenti in scadenza',
     totalLoad: 'Totale in scadenza',
