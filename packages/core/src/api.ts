@@ -128,6 +128,52 @@ export async function saveAccountNumberFormat(db: Db, userId: string, format: Nu
   await db.from('profiles').update({ number_format: format === 'auto' ? null : format }).eq('id', userId);
 }
 
+/** Projeksiyon döneminin bir kalemi (budget_projection_items). Bir dönemin kalemleri o dönemin sütunlarına eşittir. */
+export type ProjectionPart =
+  | 'income' | 'fixed' | 'variable' | 'installments' | 'card_debt' | 'estimated_spending'
+  | 'planned_income' | 'planned_expense' | 'possible';
+export interface ProjectionItem {
+  period_start: ISODate;
+  part: ProjectionPart;
+  title: string;
+  /** türe göre ek bilgi: card, seq, count, statementDate, manual, overdue, estimate, spent, oneOff, done, income … */
+  detail: Record<string, string | number | boolean | null>;
+  due_date: ISODate | null;
+  amount: number;
+}
+
+export async function fetchProjectionItems(db: Db, budgetId: string, periods: number, today: ISODate): Promise<ProjectionItem[]> {
+  const rows = await unwrap<ProjectionItem[]>(
+    db.rpc('budget_projection_items', { p_budget: budgetId, p_periods: periods, p_today: today }),
+  );
+  return (rows ?? []).map((r) => ({ ...r, amount: num(r.amount), detail: r.detail ?? {} }));
+}
+
+/** Kalemin alt satırı (kart, taksit sırası, kesim tarihi …); tarih biçimi çağıranın */
+export function projectionItemNote(i: ProjectionItem, t: Translate, date: (d: ISODate) => string, money: (n: number) => string): string {
+  const d = i.detail;
+  const parts: string[] = [];
+  switch (i.part) {
+    case 'installments':
+      parts.push(t('projection.detail.installment', { card: String(d.card ?? ''), seq: Number(d.seq ?? 0), count: Number(d.count ?? 0) }));
+      break;
+    case 'card_debt':
+      if (d.statementDate) parts.push(t('projection.detail.statement', { date: date(String(d.statementDate) as ISODate) }));
+      if (d.manual) parts.push(t('projection.detail.manual'));
+      if (d.overdue) parts.push(t('projection.detail.overdue'));
+      break;
+    case 'estimated_spending':
+      parts.push(t('projection.detail.estimate', { estimate: money(Number(d.estimate ?? 0)), spent: money(Number(d.spent ?? 0)) }));
+      break;
+    default:
+      if (d.card) parts.push(t('projection.detail.viaCard', { card: String(d.card) }));
+      if (d.estimated) parts.push(t('projection.detail.estimatedAmount'));
+      if (d.oneOff) parts.push(t('projection.detail.oneOff'));
+      if (d.done) parts.push(t('projection.detail.done'));
+  }
+  return parts.join(' · ');
+}
+
 /** Dönemin toplam ödeme yükü (gelir hariç tüm çıkışlar) */
 export const projectionLoad = (r: ProjectionRow) =>
   r.fixed + r.variable + r.installments + r.card_debt + r.estimated_spending + r.planned_expense;

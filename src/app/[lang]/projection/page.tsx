@@ -1,4 +1,4 @@
-import { fetchCashFlow, fetchLiquidity, fetchProjection, projectionLoad, seriesColors } from "@savoop/core";
+import { fetchCashFlow, fetchLiquidity, fetchProjection, fetchProjectionItems, projectionItemNote, projectionLoad, seriesColors, type MessageKey, type ProjectionItem, type ProjectionPart } from "@savoop/core";
 import type { Metadata } from "next";
 
 import { CashFlowTable } from "@/components/cash-flow";
@@ -34,8 +34,10 @@ async function Projection() {
   const { supabase, budget } = await requireBudget();
   const { t, f } = await getI18n();
   const today = todayISO();
-  const [rows, flow, liq] = await Promise.all([
+  const [rows, flow, liq, items] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today), fetchCashFlow(supabase, budget.id, today, 45), fetchLiquidity(supabase, budget.id, today),
+    // eski sunucuda fonksiyon yoksa dönem detayı gösterilmez
+    fetchProjectionItems(supabase, budget.id, 6, today).catch(() => null),
   ]);
   const max = Math.max(1, ...rows.map((r) => Math.max(r.income + r.planned_income, projectionLoad(r))));
   return (
@@ -52,7 +54,9 @@ async function Projection() {
         {rows.map((r, i) => {
           const load = projectionLoad(r);
           return (
-            <li key={r.period_start} className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5">
+            <li key={r.period_start} className="rounded-2xl border border-line bg-surface">
+              <details className="group">
+              <summary className="flex cursor-pointer list-none flex-col gap-3 rounded-2xl p-5 hover:bg-surface-alt/40 focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-details-marker]:hidden">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold">
                   {f.shortDate(r.period_start)} – {f.shortDate(r.period_end)}
@@ -78,6 +82,15 @@ async function Projection() {
                 ))}
                 <div className="flex justify-between gap-2 font-semibold"><dt>{t("projection.totalLoad")}</dt><dd className="tabular-nums">{f.money(load)}</dd></div>
               </dl>
+              {items ? (
+                <span className="text-xs font-semibold text-primary">
+                  <span className="group-open:hidden">{t("projection.detail.show")}</span>
+                  <span className="hidden group-open:inline">{t("projection.detail.hide")}</span>
+                </span>
+              ) : null}
+              </summary>
+              {items ? <PeriodItems items={items.filter((x) => x.period_start === r.period_start)} /> : null}
+              </details>
             </li>
           );
         })}
@@ -87,5 +100,56 @@ async function Projection() {
         {t("projection.note")}
       </p>
     </>
+  );
+}
+
+/** Dönemin kalemleri: gelir önce, sonra yükün parçaları; her grupta tarih sırası */
+const groups: { part: ProjectionPart; label: MessageKey; income?: boolean }[] = [
+  { part: "income", label: "recurring.kind.income", income: true },
+  { part: "planned_income", label: "projection.detail.plannedIncome", income: true },
+  { part: "fixed", label: "overview.seg.fixed" },
+  { part: "variable", label: "overview.seg.bills" },
+  { part: "installments", label: "nav.installments" },
+  { part: "card_debt", label: "overview.seg.cardDebt" },
+  { part: "estimated_spending", label: "overview.seg.estimate" },
+  { part: "planned_expense", label: "overview.seg.planned" },
+  { part: "possible", label: "projection.detail.possible" },
+];
+
+async function PeriodItems({ items }: { items: ProjectionItem[] }) {
+  const { t, f } = await getI18n();
+  if (!items.length) return <p className="border-t border-line px-5 py-4 text-sm text-muted">{t("projection.detail.empty")}</p>;
+  return (
+    <div className="flex flex-col gap-4 border-t border-line px-5 py-4">
+      {groups.map((g) => {
+        const list = items.filter((x) => x.part === g.part).sort((a, b) => (a.due_date ?? "9").localeCompare(b.due_date ?? "9"));
+        if (!list.length) return null;
+        const sum = list.reduce((n, x) => n + x.amount, 0);
+        return (
+          <section key={g.part} className="flex flex-col gap-1.5">
+            <h3 className="flex justify-between text-xs font-semibold uppercase tracking-wide text-muted">
+              <span>{t(g.label)}</span><span className="tabular-nums">{f.money(sum)}</span>
+            </h3>
+            <ul className="flex flex-col divide-y divide-line">
+              {list.map((x, i) => {
+                const note = projectionItemNote(x, t, f.shortDate, f.money);
+                const income = g.income || (g.part === "possible" && x.detail.income === true);
+                return (
+                  <li key={`${x.title}-${x.due_date}-${i}`} className="flex items-start justify-between gap-3 py-1.5 text-sm">
+                    <span className="min-w-0">
+                      <span className="block truncate">{x.title}</span>
+                      <span className="block text-xs text-muted">
+                        {[x.due_date ? f.shortDate(x.due_date) : null, note || null].filter(Boolean).join(" · ")}
+                      </span>
+                    </span>
+                    <span className={`shrink-0 tabular-nums ${income ? "text-primary" : ""}`}>{income ? "+" : "−"}{f.money(x.amount)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
   );
 }
