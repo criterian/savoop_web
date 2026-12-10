@@ -1,5 +1,5 @@
 {
- "keys": 1568,
+ "keys": 1596,
  "locales": {
   "tr": {
    "missing": [],
@@ -10,6 +10,7 @@
     "holdings.unit.gram",
     "holdings.unit.lot",
     "holdings.unit.usd",
+    "loans.paymentRange",
     "membership.plan.pro.name",
     "transactions.net",
     "txn.kind.transfer"
@@ -31,6 +32,7 @@
     "holdings.unit.usd",
     "loans.lender",
     "loans.nameOptional",
+    "loans.paymentRange",
     "membership.plan.pro.name",
     "mobile.app",
     "mobile.version",
@@ -54,6 +56,8 @@
     "holdings.kind.crypto",
     "holdings.unit.lot",
     "holdings.unit.usd",
+    "loans.paymentRange",
+    "loans.schedule.date",
     "membership.plan.pro.name",
     "mobile.reminders.testTitle",
     "mobile.version",
@@ -80,6 +84,7 @@
     "feedback.kind.idea",
     "form.withUnit",
     "holdings.unit.usd",
+    "loans.paymentRange",
     "membership.plan.pro.name",
     "mobile.app",
     "mobile.email",
@@ -100,6 +105,7 @@
     "form.withUnit",
     "holdings.unit.usd",
     "loans.kind.consumer",
+    "loans.paymentRange",
     "membership.plan.pro.name",
     "mobile.app",
     "wealth.holdings.manual"
@@ -114,6 +120,7 @@
     "currency.EUR",
     "form.withUnit",
     "holdings.unit.usd",
+    "loans.paymentRange",
     "membership.plan.pro.name",
     "mobile.app",
     "nav.menu",
@@ -126,6 +133,7 @@
    "untranslated": [
     "form.withUnit",
     "holdings.unit.usd",
+    "loans.paymentRange",
     "membership.plan.pro.name",
     "settings.email.placeholder"
    ]
@@ -134,6 +142,7 @@
    "missing": [],
    "untranslated": [
     "holdings.unit.usd",
+    "loans.paymentRange",
     "membership.plan.pro.name",
     "mobile.app",
     "mobile.datePlaceholder",

@@ -50,7 +50,7 @@ async function Loans({ searchParams }: { searchParams: PageProps<"/[lang]/loans"
                         {[l.lender, t(loanKindKey[l.kind])].filter(Boolean).join(" · ")}
                         {l.closed_on
                           ? ` · ${t("loans.closedOn", { date: f.shortDate(l.closed_on) })}`
-                          : ` · ${t("loans.paidOf", { paid: l.paid_count, total: l.term_count })} · ${t("recurring.perMonth", { amount: f.money(l.payment, l.currency) })} · ${t(s.rateIsImplied ? "loans.rateImplied" : "loans.rate", { rate: f.percent(s.rate, 2) })}${l.next_due ? ` · ${t("recurring.next", { date: f.shortDate(l.next_due) })}` : ""}`}
+                          : ` · ${t("loans.paidOf", { paid: l.paid_count, total: l.term_count })} · ${t("recurring.perMonth", { amount: f.money(s.nextPayment ?? l.payment, l.currency) })} · ${t(s.rateIsImplied ? "loans.rateImplied" : "loans.rate", { rate: f.percent(s.rate, 2) })}${l.next_due ? ` · ${t("recurring.next", { date: f.shortDate(l.next_due) })}` : ""}`}
                       </span>
                     </span>
                     {l.closed_on ? null : (

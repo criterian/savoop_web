@@ -1,7 +1,7 @@
 /**
  * Krediler ve kişisel borç / alacak: hesaplama, doğrulama ve API.
  */
-import type { ISODate } from './dates.ts';
+import { clampDay, type ISODate } from './dates.ts';
 import { attachTimes, formatDateTR, optionalTime, parseAmount, parseDateTR, parsePercent, withEntryTime, type FieldErrors } from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
 import { inputNumber } from './i18n/format.ts';
@@ -43,6 +43,114 @@ export function remainingPrincipal(principal: number, r: number, payment: number
   return Math.max(0, round2(principal * g - (payment * (g - 1)) / r));
 }
 
+// ---------------------------------------------------------------- ödeme planı
+
+/** annuity: eşit taksitli · equal_principal: eşit anaparalı (azalan) · step: belli aralıkla artan/azalan · custom: elle düzenlenmiş */
+export type LoanPlan = 'annuity' | 'equal_principal' | 'step' | 'custom';
+export const loanPlanKey: Record<Exclude<LoanPlan, 'custom'>, MessageKey> = {
+  annuity: 'loans.plan.annuity', equal_principal: 'loans.plan.equalPrincipal', step: 'loans.plan.step',
+};
+
+export interface ScheduleRow {
+  seq: number;
+  amount: number;
+  principal: number;
+  interest: number;
+  /** taksitten sonra kalan anapara */
+  balance: number;
+}
+
+/** Taksitleri faiz ve anapara olarak böler (kalan × aylık faiz = faiz). Faiz taksitten büyükse kalan artar. */
+export function amortize(principal: number, r: number, amounts: number[]): ScheduleRow[] {
+  let bal = principal;
+  return amounts.map((amount, i) => {
+    const interest = round2(bal * r);
+    const p = round2(amount - interest);
+    bal = round2(bal - p);
+    return { seq: i + 1, amount: round2(amount), principal: p, interest, balance: Math.abs(bal) < 0.005 ? 0 : bal };
+  });
+}
+
+/** Taksit listesinin aylık faizi: bugünkü değeri anaparaya eşitleyen oran (bisection). Toplam ≤ anapara ise 0. */
+export function scheduleRate(principal: number, amounts: number[]): number {
+  const total = amounts.reduce((a, b) => a + b, 0);
+  if (total <= principal + 0.005 || principal <= 0) return 0;
+  const pv = (r: number) => amounts.reduce((s, a, i) => s + a / Math.pow(1 + r, i + 1), 0);
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2;
+    if (pv(mid) > principal) lo = mid;
+    else hi = mid;
+  }
+  return Math.round(((lo + hi) / 2) * 1e6) / 1e6;
+}
+
+/** Son taksiti kalan kuruşları kapatacak şekilde düzeltir */
+function closeLast(principal: number, r: number, amounts: number[]): ScheduleRow[] {
+  const rows = amortize(principal, r, amounts);
+  const last = rows[rows.length - 1];
+  if (last && last.balance !== 0) {
+    amounts[amounts.length - 1] = round2(last.amount + last.balance);
+    return amortize(principal, r, amounts);
+  }
+  return rows;
+}
+
+export interface PlanParams {
+  principal: number;
+  /** aylık faiz (vergiler dahil) */
+  rate: number;
+  term: number;
+  plan: Exclude<LoanPlan, 'custom'>;
+  /** eşit taksitlide bankanın taksiti (verilirse oran yerine bu kullanılır) */
+  payment?: number | null;
+  /** step: her değişimde taksit (1 + stepRate) ile çarpılır; azalan için eksi */
+  stepRate?: number | null;
+  /** step: kaç ayda bir değişir */
+  stepEvery?: number | null;
+}
+
+/** Plan türüne göre taksit tablosu */
+export function buildSchedule(p: PlanParams): ScheduleRow[] {
+  const { principal: P, rate: r, term: n } = p;
+  if (!(P > 0) || !(n >= 1)) return [];
+  if (p.plan === 'equal_principal') {
+    const part = round2(P / n);
+    let bal = P;
+    const amounts: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const pr = i === n - 1 ? round2(bal) : part;
+      amounts.push(round2(pr + bal * r));
+      bal = round2(bal - pr);
+    }
+    return closeLast(P, r, amounts);
+  }
+  if (p.plan === 'step') {
+    const g = 1 + (p.stepRate ?? 0);
+    const k = Math.max(1, p.stepEvery ?? 12);
+    const factor = (i: number) => Math.pow(g, Math.floor(i / k));
+    // ilk taksit: bugünkü değerler toplamı anaparaya eşit olacak şekilde
+    let pv = 0;
+    for (let i = 0; i < n; i++) pv += factor(i) / Math.pow(1 + r, i + 1);
+    const base = P / pv;
+    return closeLast(P, r, Array.from({ length: n }, (_, i) => round2(base * factor(i))));
+  }
+  const pay = p.payment && p.payment > 0 ? p.payment : loanPayment(P, r, n);
+  return closeLast(P, r, Array.from({ length: n }, () => pay));
+}
+
+/** Taksitlerin vade tarihleri (iş gününe kaydırılmamış): ilk taksitten itibaren her ay aynı gün */
+export function scheduleDates(firstDue: ISODate, term: number): ISODate[] {
+  const y = Number(firstDue.slice(0, 4));
+  const m = Number(firstDue.slice(5, 7));
+  const d = Number(firstDue.slice(8, 10));
+  return Array.from({ length: term }, (_, i) => {
+    const k = y * 12 + (m - 1) + i;
+    return clampDay(Math.floor(k / 12), (k % 12) + 1, d);
+  });
+}
+
 export type LoanKind = 'consumer' | 'vehicle' | 'mortgage' | 'other';
 export const loanKindKey: Record<LoanKind, MessageKey> = {
   consumer: 'loans.kind.consumer', vehicle: 'loans.kind.vehicle', mortgage: 'loans.kind.mortgage', other: 'loans.kind.other',
@@ -66,13 +174,36 @@ export interface LoanRow {
   currency: string;
   /** 1 birim kredi para birimi kaç TL (TL kredide 1; kur yoksa null) */
   fx_rate: number | null;
+  plan_type?: LoanPlan;
+  step_rate?: number | null;
+  step_every?: number | null;
+  /** eşit taksitli dışındaki planlarda taksit tablosu; yoksa null */
+  schedule?: ScheduleRow[] | null;
 }
 
-/** Ekran için türetilmiş değerler: kalan taksit, kalan anapara, toplam faiz */
+/** Ekran için türetilmiş değerler: kalan taksit, kalan anapara, toplam faiz, sıradaki taksit */
 export function loanSummary(l: LoanRow) {
-  const rate = l.monthly_rate ?? impliedMonthlyRate(l.principal, l.payment, l.term_count);
   const paid = Math.min(l.paid_count, l.term_count);
   const remainingCount = l.closed_on ? 0 : l.term_count - paid;
+  const sch = l.schedule?.length === l.term_count ? l.schedule : null;
+  if (sch) {
+    const amounts = sch.map((x) => x.amount);
+    const total = amounts.reduce((a, b) => a + b, 0);
+    const rest = sch.slice(paid);
+    return {
+      rate: l.monthly_rate ?? scheduleRate(l.principal, amounts),
+      rateIsImplied: l.monthly_rate == null,
+      remainingCount,
+      remainingPrincipal: l.closed_on ? 0 : paid ? Math.max(0, sch[paid - 1].balance) : l.principal,
+      remainingPayments: l.closed_on ? 0 : round2(rest.reduce((a, x) => a + x.amount, 0)),
+      totalInterest: round2(total - l.principal),
+      progress: l.term_count ? paid / l.term_count : 0,
+      nextPayment: rest[0]?.amount ?? null,
+      firstPayment: amounts[0],
+      lastPayment: amounts[amounts.length - 1],
+    };
+  }
+  const rate = l.monthly_rate ?? impliedMonthlyRate(l.principal, l.payment, l.term_count);
   return {
     rate,
     rateIsImplied: l.monthly_rate == null,
@@ -81,16 +212,37 @@ export function loanSummary(l: LoanRow) {
     remainingPayments: round2(remainingCount * l.payment),
     totalInterest: round2(l.payment * l.term_count - l.principal),
     progress: l.term_count ? paid / l.term_count : 0,
+    nextPayment: remainingCount ? l.payment : null,
+    firstPayment: l.payment,
+    lastPayment: l.payment,
   };
 }
 
 export async function fetchLoans(db: Db, budgetId: string, today: ISODate): Promise<LoanRow[]> {
   const { data, error } = await db.rpc('loan_overview', { p_budget: budgetId, p_today: today });
   if (error) throw new Error(error.message);
-  return (data as LoanRow[]).map((l) => ({
+  const loans = (data as LoanRow[]).map((l) => ({
     ...l, principal: n(l.principal), payment: n(l.payment), monthly_rate: l.monthly_rate == null ? null : Number(l.monthly_rate),
-    fx_rate: l.fx_rate == null ? null : Number(l.fx_rate),
+    fx_rate: l.fx_rate == null ? null : Number(l.fx_rate), plan_type: l.plan_type ?? 'annuity',
+    step_rate: l.step_rate == null ? null : Number(l.step_rate), step_every: l.step_every ?? null, schedule: null as ScheduleRow[] | null,
   }));
+  const planned = loans.filter((l) => l.plan_type !== 'annuity');
+  if (planned.length) {
+    const res = await db.from('loan_schedule').select('loan_id, seq, amount, principal_part, interest_part')
+      .in('loan_id', planned.map((l) => l.id)).order('seq');
+    if (!res.error) {
+      const rows = res.data as { loan_id: string; seq: number; amount: number; principal_part: number; interest_part: number }[];
+      for (const l of planned) {
+        let bal = l.principal;
+        l.schedule = rows.filter((x) => x.loan_id === l.id).map((x) => {
+          const principal = n(x.principal_part);
+          bal = round2(bal - principal);
+          return { seq: x.seq, amount: n(x.amount), principal, interest: n(x.interest_part), balance: Math.abs(bal) < 0.005 ? 0 : bal };
+        });
+      }
+    }
+  }
+  return loans;
 }
 
 export interface LoanForm {
@@ -104,16 +256,27 @@ export interface LoanForm {
   firstDue: string; // GG.AA.YYYY
   accountId: string | null;
   currency: string; // yalnızca eklerken seçilir
+  plan?: Exclude<LoanPlan, 'custom'>;
+  /** step: değişim, %; artan için 5, azalan için -5 */
+  stepRate?: string;
+  /** step: kaç ayda bir */
+  stepEvery?: string;
+  /** elle düzeltilmiş taksitler (vade kadar); null: plandan hesaplanır */
+  customAmounts?: string[] | null;
 }
 export const emptyLoanForm = (today: ISODate): LoanForm => ({
   kind: 'consumer', name: '', lender: '', principal: '', payment: '', rate: '', term: '', firstDue: formatDateTR(today), accountId: null,
-  currency: BASE_CURRENCY,
+  currency: BASE_CURRENCY, plan: 'annuity', stepRate: '', stepEvery: '12', customAmounts: null,
 });
 const txt = (v: number | null) => (v == null ? '' : inputNumber(v));
 export const loanFormFrom = (l: LoanRow): LoanForm => ({
   kind: l.kind, name: l.name, lender: l.lender ?? '', principal: txt(l.principal), payment: txt(l.payment),
   rate: l.monthly_rate == null ? '' : txt(Math.round(l.monthly_rate * 1e6) / 1e4), term: String(l.term_count),
   firstDue: formatDateTR(l.first_due), accountId: l.account_id, currency: l.currency,
+  plan: l.plan_type === 'equal_principal' || l.plan_type === 'step' ? l.plan_type : 'annuity',
+  stepRate: l.step_rate == null ? '' : txt(Math.round(l.step_rate * 1e6) / 1e4),
+  stepEvery: l.step_every == null ? '12' : String(l.step_every),
+  customAmounts: l.plan_type === 'custom' && l.schedule?.length ? l.schedule.map((x) => inputNumber(x.amount)) : null,
 });
 
 export interface LoanInput {
@@ -127,13 +290,51 @@ export interface LoanInput {
   firstDue: ISODate;
   accountId: string | null;
   currency: string;
+  plan: LoanPlan;
+  stepRate: number | null;
+  stepEvery: number | null;
+  /** eşit taksitli (elle düzeltilmemiş) dışında taksit tablosu */
+  schedule: ScheduleRow[] | null;
 }
 
-/** Taksit ya da faizden biri yeter; ikisi de boşsa hata. Taksit boşsa faizden hesaplanır. */
+/** Taksit tablosunu düzenlenebilir alan metinlerine çevirir */
+export const scheduleInputs = (rows: ScheduleRow[]): string[] => rows.map((x) => inputNumber(x.amount));
+
+/** Formdaki plan: elle düzeltilmiş taksitler ya da plan türüne göre hesaplanan tablo; hesaplanamıyorsa null */
+export function formSchedule(f: LoanForm): { rows: ScheduleRow[]; rate: number; custom: boolean } | null {
+  const P = parseAmount(f.principal);
+  const N = Number(f.term.trim());
+  if (!P || !(N >= 1 && N <= 480)) return null;
+  const R = parsePercent(f.rate);
+  const A = f.payment.trim() ? parseAmount(f.payment) : null;
+  const plan = f.plan ?? 'annuity';
+  if (f.customAmounts && f.customAmounts.length === N) {
+    const amounts = f.customAmounts.map((v) => parseAmount(v) ?? (v.trim() === '0' ? 0 : NaN));
+    if (amounts.some((a) => Number.isNaN(a))) return null;
+    const rate = R != null && !Number.isNaN(R) ? R : scheduleRate(P, amounts);
+    return { rows: amortize(P, rate, amounts), rate, custom: true };
+  }
+  let rate: number;
+  if (R != null && !Number.isNaN(R)) rate = R;
+  else if (plan === 'annuity' && A) rate = impliedMonthlyRate(P, A, N);
+  else return null;
+  const stepRate = parsePercent(f.stepRate ?? '');
+  const stepEvery = Number((f.stepEvery ?? '').trim());
+  if (plan === 'step' && (stepRate == null || Number.isNaN(stepRate) || !(stepEvery >= 1 && stepEvery <= 120))) return null;
+  return {
+    rows: buildSchedule({ principal: P, rate, term: N, plan, payment: plan === 'annuity' ? A : null, stepRate, stepEvery }),
+    rate,
+    custom: false,
+  };
+}
+
+/** Eşit taksitlide taksit ya da faizden biri yeter; diğer planlarda faiz gerekir. Elle düzeltilmiş tabloda taksitler esas alınır. */
 /** defaultName: ad boşsa kullanılan, ör. t('loans.defaultName', { kind }) */
 export function validateLoan(f: LoanForm, defaultName = 'Loan'): Result<LoanInput, keyof LoanForm> {
   const errors: FieldErrors<keyof LoanForm> = {};
   const name = f.name.trim() || defaultName;
+  const plan = f.plan ?? 'annuity';
+  const custom = !!f.customAmounts;
   const principal = parseAmount(f.principal);
   if (principal == null || principal <= 0) errors.principal = msg('validation.loanPrincipal');
   const term = Number(f.term.trim());
@@ -141,24 +342,53 @@ export function validateLoan(f: LoanForm, defaultName = 'Loan'): Result<LoanInpu
   const rate = parsePercent(f.rate);
   if (Number.isNaN(rate)) errors.rate = msg('validation.monthlyRate');
   let payment: number | null = null;
-  if (f.payment.trim()) {
-    payment = parseAmount(f.payment);
-    if (payment == null || payment <= 0) errors.payment = msg('validation.loanPayment');
-  } else if (rate == null) {
-    errors.payment = msg('validation.loanPaymentOrRate');
+  if (plan === 'annuity' && !custom) {
+    if (f.payment.trim()) {
+      payment = parseAmount(f.payment);
+      if (payment == null || payment <= 0) errors.payment = msg('validation.loanPayment');
+    } else if (rate == null) {
+      errors.payment = msg('validation.loanPaymentOrRate');
+    }
+  } else if (!custom && rate == null) {
+    errors.rate = msg('validation.loanRateRequired');
+  }
+  let stepRate: number | null = null;
+  let stepEvery: number | null = null;
+  if (plan === 'step' && !custom) {
+    const sr = parsePercent(f.stepRate ?? '');
+    if (sr == null || Number.isNaN(sr) || sr === 0 || sr <= -0.9) errors.stepRate = msg('validation.stepRate');
+    else stepRate = sr;
+    const se = Number((f.stepEvery ?? '').trim());
+    if (!/^\d{1,3}$/.test((f.stepEvery ?? '').trim()) || se < 1 || se > 120) errors.stepEvery = msg('validation.stepEvery');
+    else stepEvery = se;
+  }
+  if (custom && (f.customAmounts!.length !== term || f.customAmounts!.some((v) => parseAmount(v) == null && v.trim() !== '0'))) {
+    errors.customAmounts = msg('validation.scheduleAmounts');
   }
   const firstDue = parseDateTR(f.firstDue);
   if (!firstDue) errors.firstDue = msg('validation.loanFirstDue');
   if (Object.keys(errors).length) return { ok: false, errors };
   const r = rate == null || Number.isNaN(rate) ? null : rate;
+  const sch = plan === 'annuity' && !custom ? null : formSchedule(f);
+  if (sch === null && (plan !== 'annuity' || custom)) return { ok: false, errors: { customAmounts: msg('validation.scheduleAmounts') } };
   return {
     ok: true,
     value: {
       kind: f.kind, name, lender: f.lender.trim() || null, principal: principal!, term,
-      payment: payment ?? loanPayment(principal!, r ?? 0, term), rate: r, firstDue: firstDue!, accountId: f.accountId,
+      payment: sch ? sch.rows[0].amount : payment ?? loanPayment(principal!, r ?? 0, term), rate: r, firstDue: firstDue!, accountId: f.accountId,
       currency: f.currency || BASE_CURRENCY,
+      plan: custom ? 'custom' : plan, stepRate, stepEvery, schedule: sch ? sch.rows : null,
     },
   };
+}
+
+/** Planı kaydeder; eşit taksitli (elle düzeltilmemiş) kredide plan silinir, taksit sabit kalır */
+export async function saveLoanSchedule(db: Db, loanId: string, l: LoanInput): Promise<void> {
+  const { error } = await db.rpc('set_loan_schedule', {
+    p_loan: loanId, p_plan: l.schedule ? l.plan : 'annuity', p_step_rate: l.stepRate, p_step_every: l.stepEvery,
+    p_rows: l.schedule ? l.schedule.map((x) => ({ seq: x.seq, amount: x.amount, principal: x.principal, interest: x.interest })) : null,
+  });
+  if (error) throw new Error(error.message);
 }
 
 export async function addLoan(db: Db, budgetId: string, l: LoanInput): Promise<string> {
@@ -168,15 +398,18 @@ export async function addLoan(db: Db, budgetId: string, l: LoanInput): Promise<s
     p_currency: l.currency,
   });
   if (error) throw new Error(error.message);
+  if (l.schedule) await saveLoanSchedule(db, data as string, l);
   return data as string;
 }
 
-export async function updateLoan(db: Db, loanId: string, l: LoanInput): Promise<void> {
+/** wasPlanned: kredinin kayıtlı bir planı var mı (yoksa ve yeni plan da yoksa plan çağrısı atlanır) */
+export async function updateLoan(db: Db, loanId: string, l: LoanInput, wasPlanned = true): Promise<void> {
   const { error } = await db.rpc('update_loan', {
     p_loan: loanId, p_name: l.name, p_payment: l.payment, p_monthly_rate: l.rate, p_lender: l.lender,
     p_kind: l.kind, p_account: l.accountId, p_principal: l.principal,
   });
   if (error) throw new Error(error.message);
+  if (l.schedule || wasPlanned) await saveLoanSchedule(db, loanId, l);
 }
 
 export async function closeLoan(db: Db, loanId: string, on: ISODate, amount: number, accountId: string | null): Promise<void> {
