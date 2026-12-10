@@ -1,5 +1,6 @@
 import { Submit } from "@/components/action-form";
 import { Nav } from "@/components/nav";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge, ghostButtonClass } from "@/components/ui";
 import { requireAdmin, rpc } from "@/lib/admin";
 import { roleNames } from "@/lib/format";
@@ -44,6 +45,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <div className="mt-4 space-y-2 border-t border-line pt-4 text-xs text-muted md:absolute md:bottom-5 md:w-50">
           <div className="truncate" title={user.email}>{user.email}</div>
           <div>{roleNames[role]}</div>
+          <ThemeToggle />
           <form action={signOut}>
             <Submit className={`${ghostButtonClass} min-h-8 w-full text-xs`} pendingText="Çıkılıyor…">Çıkış yap</Submit>
           </form>

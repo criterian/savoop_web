@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Savoop paleti (kullanıcı uygulamasıyla aynı). Panel sistem temasını izler. */
+/* Savoop paleti (kullanıcı uygulamasıyla aynı). Varsayılan cihazın teması; panelden açık ya da koyu seçilebilir. */
 :root {
   color-scheme: light;
   --background: #f3ece1;
@@ -21,8 +21,9 @@
   --ok: #2f7d4f;
   --ok-soft: #dcefe2;
 }
+/* Koyu tema: cihaz koyuysa (açık seçilmediyse) ya da koyu seçildiyse. Seçim <html data-theme> ile gelir. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     color-scheme: dark;
     --background: #0a0f14;
     --surface: #111a20;
@@ -40,6 +41,24 @@
     --ok: #6cc08b;
     --ok-soft: #12301f;
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0a0f14;
+  --surface: #111a20;
+  --surface-alt: #172429;
+  --border: #233539;
+  --text: #eadcc8;
+  --text-secondary: #9fb4b7;
+  --primary: #7fb3b8;
+  --primary-strong: #a8ced2;
+  --primary-soft: #0f3d3e;
+  --on-primary: #0a0f14;
+  --accent: #c6601f;
+  --accent-text: #e8894a;
+  --accent-soft: #3a1f10;
+  --ok: #6cc08b;
+  --ok-soft: #12301f;
 }
 
 @theme inline {
