@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import './i18n-setup.ts';
 
 import {
-  amortize, buildSchedule, emptyLoanForm, formSchedule, loanPayment, loanSummary, scheduleDates, scheduleRate, validateLoan, type LoanRow,
+  amortize, buildSchedule, emptyLoanForm, parseBankSchedule, formSchedule, loanPayment, loanSummary, scheduleDates, scheduleRate, validateLoan, type LoanRow,
 } from '../src/loans.ts';
 
 const sum = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100;
@@ -72,4 +72,60 @@ test('özet: planlı kredide kalan anapara ve sıradaki taksit tablodan', () => 
   assert.equal(s.firstPayment, 13600);
   assert.equal(s.lastPayment, 10300);
   assert.equal(s.remainingPayments, sum(schedule.slice(3).map((r) => r.amount)));
+});
+
+test('plan: ödemesiz dönemde yalnız faiz, sonra eşit taksit', () => {
+  const rows = buildSchedule({ principal: 100000, rate: 0.03, term: 12, plan: 'annuity', graceMonths: 3, graceKind: 'interest_only' });
+  assert.equal(rows.length, 12);
+  assert.deepEqual(rows.slice(0, 3).map((r) => r.amount), [3000, 3000, 3000]);
+  assert.equal(rows[2].balance, 100000);
+  assert.equal(rows[3].amount, loanPayment(100000, 0.03, 9));
+  assert.equal(rows[11].balance, 0);
+});
+
+test('plan: faizi anaparaya eklenen ödemesiz dönem', () => {
+  const rows = buildSchedule({ principal: 100000, rate: 0.03, term: 12, plan: 'annuity', graceMonths: 2, graceKind: 'capitalized' });
+  assert.equal(rows[0].amount, loanPayment(106090, 0.03, 12));
+  assert.equal(rows[11].balance, 0);
+  assert.equal(sum(rows.map((r) => r.principal)), 106090);
+});
+
+test('plan: son taksitte balon ödeme', () => {
+  const rows = buildSchedule({ principal: 500000, rate: 0.025, term: 24, plan: 'annuity', balloon: 200000 });
+  assert.ok(rows[23].amount > 200000);
+  assert.ok(Math.abs(rows[23].amount - rows[0].amount - 200000) < 1);
+  assert.equal(rows[23].balance, 0);
+  const ep = buildSchedule({ principal: 120000, rate: 0.02, term: 12, plan: 'equal_principal', balloon: 60000 });
+  assert.equal(ep[0].principal, 5000);
+  assert.equal(ep[11].balance, 0);
+});
+
+test('form: ödemesiz dönem ve balon doğrulanır, eşit taksitli de plan olur', () => {
+  const base = { ...emptyLoanForm('2026-12-10'), principal: '100.000', term: '12', firstDue: '10.01.2027' };
+  const noRate = validateLoan({ ...base, payment: '9.000', graceMonths: '3' });
+  assert.equal(!noRate.ok && noRate.errors.rate?.key, 'validation.loanRateRequired');
+  const long = validateLoan({ ...base, rate: '3', graceMonths: '12' });
+  assert.equal(!long.ok && long.errors.graceMonths?.key, 'validation.grace');
+  const big = validateLoan({ ...base, rate: '3', balloon: '100.000' });
+  assert.equal(!big.ok && big.errors.balloon?.key, 'validation.balloon');
+  const ok = validateLoan({ ...base, rate: '3', graceMonths: '3', balloon: '20.000' });
+  assert.ok(ok.ok && ok.value.plan === 'annuity' && ok.value.schedule?.length === 12 && ok.value.graceMonths === 3 && ok.value.graceKind === 'interest_only' && ok.value.balloon === 20000);
+  assert.equal(ok.ok && ok.value.payment, 3000);
+});
+
+test('banka planı: Türkçe tablo, taksit sütunu toplamdan bulunur', () => {
+  const text = `Taksit No\tVade Tarihi\tTaksit Tutarı\tAnapara\tFaiz\tKKDF\tBSMV\tKalan Anapara
+1\t10.01.2027\t10.112,52\t6.700,00\t2.842,88\t284,82\t284,82\t83.300,00
+2\t10.02.2027\t10.112,52\t6.954,00\t2.634,82\t261,85\t261,85\t76.346,00
+3\t10.03.2027\t10.112,52\t7.218,00\t2.411,44\t241,54\t241,54\t69.128,00`;
+  const r = parseBankSchedule(text);
+  assert.deepEqual(r.amounts, [10112.52, 10112.52, 10112.52]);
+  assert.equal(r.firstDue, '2027-01-10');
+});
+
+test('banka planı: İngilizce biçim ve yalnız tutar sütunu', () => {
+  assert.deepEqual(parseBankSchedule('1  01/15/2027? no\n12,500.00\n12,250.50\n0.00').amounts, [12500, 12250.5, 0]);
+  const r = parseBankSchedule('1 15/01/2027 1.250,00\n2 15/02/2027 1.240,00');
+  assert.deepEqual(r.amounts, [1250, 1240]);
+  assert.equal(r.firstDue, '2027-01-15');
 });

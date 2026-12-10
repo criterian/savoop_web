@@ -1,9 +1,9 @@
 "use client";
 
 import {
-  addLoan, closeLoan, deleteLoan, emptyLoanForm, entryErrorMessage, formatDateTR, formSchedule, impliedMonthlyRate, loanFormFrom, loanKindKey,
-  loanPayment, loanPlanKey, loanSummary, parseAmount, parseDateTR, parsePercent, scheduleDates, scheduleInputs, updateLoan, validateLoan,
-  type AccountRow, type LoanForm as Form, type LoanKind, type LoanPlan, type LoanRow, type FieldErrors,
+  addLoan, amountInputs, closeLoan, deleteLoan, emptyLoanForm, entryErrorMessage, formatDateTR, formSchedule, impliedMonthlyRate, loanFormFrom, loanKindKey,
+  loanPayment, loanPlanKey, loanSummary, parseAmount, parseBankSchedule, parseDateTR, parsePercent, scheduleDates, scheduleInputs, updateLoan, validateLoan,
+  type AccountRow, type LoanForm as Form, type LoanKind, type GraceKind, type LoanPlan, type LoanRow, type FieldErrors,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,12 +26,33 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
   const [closeAmount, setCloseAmount] = useState(summary ? String(Math.round(summary.remainingPrincipal)) : "");
   const [closeDate, setCloseDate] = useState(formatDateTR(today));
   const [showTable, setShowTable] = useState(false);
-  const bind = (k: "name" | "lender" | "principal" | "payment" | "rate" | "term" | "firstDue" | "stepRate" | "stepEvery") => ({
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [pasteMsg, setPasteMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
+  const bind = (k: "name" | "lender" | "principal" | "payment" | "rate" | "term" | "firstDue" | "stepRate" | "stepEvery" | "graceMonths" | "balloon") => ({
     name: `loan-${k}`, value: form[k] ?? "", error: errors[k],
     // vade değişirse elle düzeltilmiş taksitler geçersiz olur
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value, ...(k === "term" ? { customAmounts: null } : {}) })),
   });
   const plan = form.plan ?? "annuity";
+  const hasGrace = !!(form.graceMonths ?? "").trim() && (form.graceMonths ?? "").trim() !== "0";
+  const extras = hasGrace || !!(form.balloon ?? "").trim();
+  function applyPaste() {
+    const r = parseBankSchedule(pasteText);
+    if (!r.amounts.length) return setPasteMsg({ text: t("loans.paste.none"), tone: "error" });
+    if (editing && r.amounts.length !== editing.term_count) {
+      return setPasteMsg({ text: t("loans.paste.countMismatch", { count: r.amounts.length, term: editing.term_count }), tone: "error" });
+    }
+    setForm((f) => ({
+      ...f, term: String(r.amounts.length), customAmounts: amountInputs(r.amounts),
+      firstDue: !editing && r.firstDue ? formatDateTR(r.firstDue) : f.firstDue,
+      // yapıştırılan planda yalnız faizli aylar ve balon zaten satır olarak var
+      graceMonths: f.graceKind === "capitalized" ? f.graceMonths : "", balloon: "",
+    }));
+    setPasteMsg({ text: t("loans.paste.applied", { count: r.amounts.length }), tone: "info" });
+    setPasteOpen(false);
+    setShowTable(true);
+  }
   const defaultId = accounts.find((a) => a.is_default)?.id ?? "";
   // Taksit TL hesaptan ya da kredinin para birimindeki hesaptan ödenir
   const payable = accounts.filter((a) => a.currency === "TRY" || a.currency === form.currency);
@@ -76,7 +97,7 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
   const N = Number(form.term);
   const A = parseAmount(form.payment);
   const R = parsePercent(form.rate);
-  const planned = plan !== "annuity" || !!form.customAmounts;
+  const planned = plan !== "annuity" || !!form.customAmounts || extras;
   let preview: string | null = null;
   if (planned) {
     if (sch?.rows.length) {
@@ -124,7 +145,7 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
         )}
         <Field label={t("loans.principal", { unit: cur })} placeholder={t("form.example", { value: fmt.number(100000) })} inputMode="decimal" {...bind("principal")} />
         <Field label={t("loans.term")} placeholder={t("form.example", { value: fmt.number(36) })} inputMode="numeric" maxLength={3} {...bind("term")} />
-        {plan === "annuity" ? (
+        {plan === "annuity" && !extras ? (
           <Field label={t("loans.payment", { unit: cur })} placeholder={t("loans.paymentPlaceholder")} inputMode="decimal" hint={t("loans.paymentHint")} {...bind("payment")} />
         ) : null}
         {plan === "step" ? (
@@ -134,6 +155,22 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
           </>
         ) : null}
         <Field label={t("loans.monthlyRate")} placeholder={t("form.example", { value: fmt.decimal(3.99) })} inputMode="decimal" maxLength={6} {...bind("rate")} />
+        <Field label={t("loans.grace")} placeholder={t("form.example", { value: fmt.number(6) })} inputMode="numeric" maxLength={2}
+          hint={hasGrace ? t(form.graceKind === "capitalized" ? "loans.graceHint.capitalized" : "loans.graceHint.interestOnly") : undefined} {...bind("graceMonths")}
+          onChange={(e) => setForm((f) => ({ ...f, graceMonths: e.target.value, customAmounts: null }))} />
+        <Field label={t("loans.balloon", { unit: cur })} placeholder={t("form.example", { value: fmt.number(50000) })} inputMode="decimal" hint={t("loans.balloonHint")} {...bind("balloon")}
+          onChange={(e) => setForm((f) => ({ ...f, balloon: e.target.value, customAmounts: null }))} />
+        {hasGrace ? (
+          <fieldset className="flex flex-wrap gap-2 sm:col-span-2">
+            <legend className="sr-only">{t("loans.grace")}</legend>
+            {(["interest_only", "capitalized"] as GraceKind[]).map((k) => (
+              <label key={k} className={`flex min-h-10 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold has-focus-visible:ring-2 has-focus-visible:ring-primary ${(form.graceKind ?? "interest_only") === k ? "border-primary bg-primary-soft text-primary-strong" : "border-line"}`}>
+                <input type="radio" name="loan-grace-kind" value={k} checked={(form.graceKind ?? "interest_only") === k} className="sr-only" onChange={() => setForm((f) => ({ ...f, graceKind: k, customAmounts: null }))} />
+                {t(k === "capitalized" ? "loans.graceKind.capitalized" : "loans.graceKind.interestOnly")}
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
         <DateField label={t("loans.firstDue")} disabled={!!editing}
           hint={editing ? t("loans.firstDueLocked") : t("loans.firstDueHint")} {...bind("firstDue")} />
         <SearchSelect
@@ -143,6 +180,21 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
             : [{ value: "", label: t("accounts.bankOrCash") }]}
           onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
         />
+      </div>
+      <div className="flex flex-col gap-2">
+        <button type="button" aria-expanded={pasteOpen} className="self-start text-sm font-semibold text-primary hover:underline" onClick={() => { setPasteOpen((v) => !v); setPasteMsg(null); }}>
+          {t("loans.paste.button")}
+        </button>
+        {pasteOpen ? (
+          <div className="flex flex-col gap-2">
+            <label htmlFor="loan-paste" className="text-sm font-semibold">{t("loans.paste.label")}</label>
+            <textarea id="loan-paste" name="loan-paste" rows={6} value={pasteText} onChange={(e) => setPasteText(e.target.value)}
+              className="rounded-xl border border-line bg-surface px-3.5 py-2 font-mono text-xs outline-none focus:ring-2 focus:ring-primary" />
+            <p className="text-xs text-muted">{t("loans.paste.hint")}</p>
+            <Button type="button" variant="ghost" onClick={applyPaste}>{t("loans.paste.apply")}</Button>
+          </div>
+        ) : null}
+        {pasteMsg ? <Notice tone={pasteMsg.tone}>{pasteMsg.text}</Notice> : null}
       </div>
       {preview ? <p className="text-sm text-muted">{preview}</p> : null}
       {sch?.rows.length ? (
