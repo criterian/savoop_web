@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import type { ActionState } from "@/components/action-form";
-import { errorMessage, getSession, requireAdmin, rpc } from "@/lib/admin";
+import { BANK_LOGO_BUCKET, errorMessage, getSession, requireAdmin, rpc } from "@/lib/admin";
 
 const text = (d: FormData, k: string) => String(d.get(k) ?? "").trim();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -161,4 +161,74 @@ export async function sendPush(input: PushInput): Promise<ActionState> {
   if (state?.error || !res) return state;
   const r = res as { users: number; tokens: number };
   return { ok: input.test ? `Deneme ${r.tokens} cihazına gönderildi.` : `${r.users} kişiye (${r.tokens} cihaz) gönderildi.` };
+}
+
+// ---------------------------------------------------------------- bankalar
+
+/** Takma adlar uygulamadaki gibi sadeleştirilir: "Yapı Kredi" → "yapi kredi" */
+const foldAlias = (v: string) =>
+  v.toLocaleLowerCase("tr-TR")
+    .replace(/[çğıöşüâîû]/g, (ch) => ({ ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" })[ch] ?? ch)
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+const BANK_CODE = /^[a-z0-9]{2,30}$/;
+
+export async function saveBank(_: ActionState, d: FormData): Promise<ActionState> {
+  const isNew = text(d, "is_new") === "1";
+  const code = text(d, "code").toLowerCase();
+  if (!BANK_CODE.test(code)) return { error: "Kod 2–30 küçük harf ya da rakam olmalı (ör. garanti)." };
+  const aliases = [...new Set(text(d, "aliases").split(/[,\n]/).map(foldAlias).filter(Boolean))];
+  const sort = Number(text(d, "sort_order") || "0");
+  if (!Number.isInteger(sort)) return { error: "Sıra tam sayı olmalı." };
+  return run("owner", () => rpc("admin_save_bank", {
+    p_code: code, p_name: text(d, "name"), p_initials: text(d, "initials"), p_color: text(d, "color"), p_ink: text(d, "ink"),
+    p_eft_code: text(d, "eft_code") || null, p_aliases: aliases, p_sort_order: sort, p_is_new: isNew,
+  }), isNew ? "Banka eklendi." : "Banka kaydedildi.", ["/banks"]);
+}
+
+const LOGO_TYPES: Record<string, string> = { "image/png": "png", "image/webp": "webp" };
+
+/** Logo önce depoya yüklenir, sonra bankaya bağlanır; eski dosya silinir */
+export async function uploadBankLogo(_: ActionState, d: FormData): Promise<ActionState> {
+  await requireAdmin("owner");
+  const code = text(d, "code");
+  const file = d.get("logo");
+  if (!BANK_CODE.test(code)) return { error: "Geçersiz banka." };
+  if (!(file instanceof File) || !file.size) return { error: "Bir PNG ya da WebP dosyası seç." };
+  const ext = LOGO_TYPES[file.type];
+  if (!ext) return { error: "Yalnızca PNG ya da WebP yüklenebilir." };
+  if (file.size > 256 * 1024) return { error: "Dosya en fazla 256 KB olabilir." };
+  const { supabase } = await getSession();
+  const path = `${code}-${Date.now()}.${ext}`;
+  const up = await supabase.storage.from(BANK_LOGO_BUCKET).upload(path, file, { contentType: file.type, upsert: false, cacheControl: "31536000" });
+  if (up.error) return { error: `Yükleme başarısız: ${up.error.message}` };
+  try {
+    const old = await rpc<string | null>("admin_set_bank_logo", { p_code: code, p_path: path });
+    if (old) await supabase.storage.from(BANK_LOGO_BUCKET).remove([old]);
+  } catch (e) {
+    await supabase.storage.from(BANK_LOGO_BUCKET).remove([path]);
+    return { error: errorMessage(e) };
+  }
+  revalidatePath("/banks");
+  return { ok: "Logo yüklendi." };
+}
+
+export async function removeBankLogo(_: ActionState, d: FormData): Promise<ActionState> {
+  const code = text(d, "code");
+  if (!BANK_CODE.test(code)) return { error: "Geçersiz banka." };
+  return run("owner", async () => {
+    const old = await rpc<string | null>("admin_set_bank_logo", { p_code: code, p_path: null });
+    if (old) await (await getSession()).supabase.storage.from(BANK_LOGO_BUCKET).remove([old]);
+  }, "Logo kaldırıldı; baş harfler gösterilecek.", ["/banks"]);
+}
+
+export async function deleteBank(_: ActionState, d: FormData): Promise<ActionState> {
+  const code = text(d, "code");
+  if (!BANK_CODE.test(code)) return { error: "Geçersiz banka." };
+  return run("owner", async () => {
+    const logo = await rpc<string | null>("admin_delete_bank", { p_code: code });
+    if (logo) await (await getSession()).supabase.storage.from(BANK_LOGO_BUCKET).remove([logo]);
+  }, "Banka silindi.", ["/banks"]);
 }

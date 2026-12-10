@@ -25,6 +25,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
     { href: "/push", label: "Toplu bildirim" },
     { href: "/announcements", label: "Duyurular" },
     { href: "/holidays", label: "Resmî tatiller" },
+    { href: "/banks", label: "Bankalar" },
     { href: "/settings", label: "Ayarlar" },
     { href: "/translations", label: "Çeviriler" },
     ...(role === "owner"

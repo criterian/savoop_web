@@ -30,7 +30,15 @@ export interface BankBadge {
   ink: string;
   /** ekran okuyucu / ipucu: banka adı */
   label: string | null;
+  /** depodaki logo dosyası (bankLogoUrl ile adrese çevrilir); yoksa baş harfler */
+  logo: string | null;
 }
+
+export const BANK_LOGO_BUCKET = 'bank-logos';
+
+/** Herkese açık logo adresi; supabaseUrl: NEXT_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_URL */
+export const bankLogoUrl = (supabaseUrl: string, path: string) =>
+  `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${BANK_LOGO_BUCKET}/${encodeURIComponent(path)}`;
 
 export async function fetchBanks(db: Db): Promise<Bank[]> {
   const { data, error } = await db.from('banks').select('code, name, initials, color, ink, eft_code, aliases, logo_path').order('sort_order');
@@ -97,8 +105,8 @@ export const NEUTRAL_BADGE = { color: '#8A8F98', ink: '#FFFFFF' } as const;
 export function bankBadge(banks: Bank[], a: { name: string; iban?: string | null; bank_code?: string | null }): BankBadge {
   const bank = resolveBank(banks, a);
   return bank
-    ? { bank, initials: bank.initials, color: bank.color, ink: bank.ink, label: bank.name }
-    : { bank: null, initials: nameInitials(a.name), color: NEUTRAL_BADGE.color, ink: NEUTRAL_BADGE.ink, label: null };
+    ? { bank, initials: bank.initials, color: bank.color, ink: bank.ink, label: bank.name, logo: bank.logo_path }
+    : { bank: null, initials: nameInitials(a.name), color: NEUTRAL_BADGE.color, ink: NEUTRAL_BADGE.ink, label: null, logo: null };
 }
 
 /** Banka seçimi; null: otomatik */

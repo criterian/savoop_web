@@ -54,6 +54,14 @@ const errorText: Record<string, string> = {
   push_too_soon: "Son toplu gönderimin üzerinden 5 dakika geçmeden yenisi gönderilemez.",
   no_test_device: "Hesabına kayıtlı bir cihaz yok; deneme için uygulamada bildirimlere izin ver.",
   no_audience: "Seçilen hedefte bildirim alabilecek cihaz yok.",
+  invalid_bank_code: "Kod 2–30 küçük harf ya da rakam olmalı (ör. garanti).",
+  invalid_bank_name: "Banka adı gerekli (en fazla 60 karakter).",
+  invalid_initials: "Baş harfler 1–3 karakter olmalı.",
+  invalid_color: "Renkler #RRGGBB biçiminde olmalı.",
+  invalid_eft_code: "EFT kodu 5 rakam olmalı (ör. 00062).",
+  eft_code_taken: "Bu EFT kodu başka bir bankada kayıtlı.",
+  bank_exists: "Bu kodla bir banka zaten var.",
+  invalid_logo_path: "Logo dosya adı geçersiz.",
 };
 
 /** Veritabanı hata kodunu Türkçe mesaja çevirir */
@@ -243,3 +251,35 @@ export type Analytics = {
   wau: number; mau: number;
   retention: { week: string; size: number; weeks: { n: number; active: number; complete: boolean }[] }[];
 };
+
+// ---------------------------------------------------------------------
+// Banka kataloğu (supabase/migrations/20270109000000_banks.sql, 20270110000000_admin_banks.sql)
+// ---------------------------------------------------------------------
+export type AdminBank = {
+  code: string;
+  name: string;
+  initials: string;
+  color: string;
+  ink: string;
+  eft_code: string | null;
+  aliases: string[];
+  logo_path: string | null;
+  sort_order: number;
+  updated_at: string;
+  /** bu bankayı elle seçen hesap ve kart sayısı */
+  chosen: number;
+};
+
+export const BANK_LOGO_BUCKET = "bank-logos";
+export const bankLogoUrl = (path: string) =>
+  `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${BANK_LOGO_BUCKET}/${path}`;
+
+/** WCAG kontrast oranı (#RRGGBB) */
+export function contrastRatio(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}

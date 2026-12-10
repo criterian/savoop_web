@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { bankBadge, bankFromIban, bankFromName, foldBankText, nameInitials, type Bank } from '../src/banks.ts';
+import { bankBadge, bankFromIban, bankLogoUrl, bankFromName, foldBankText, nameInitials, type Bank } from '../src/banks.ts';
 
 const b = (code: string, eft: string | null, aliases: string[]): Bank => ({
   code, name: code, initials: code.slice(0, 2).toUpperCase(), color: '#000000', ink: '#FFFFFF', eft_code: eft, aliases, logo_path: null,
@@ -40,4 +40,12 @@ test('banka: IBAN kodu, seçim önceliği ve baş harf yedeği', () => {
   assert.equal(none.initials, 'EH');
   assert.equal(nameInitials('Nakit'), 'N');
   assert.equal(nameInitials('  '), '?');
+});
+
+test('banka: logo adresi', () => {
+  assert.equal(bankLogoUrl('https://db.example.com/', 'garanti-1765400000000.png'),
+    'https://db.example.com/storage/v1/object/public/bank-logos/garanti-1765400000000.png');
+  const withLogo = [{ ...banks[0], logo_path: 'garanti-1.png' }];
+  assert.equal(bankBadge(withLogo, { name: 'Bonus' }).logo, 'garanti-1.png');
+  assert.equal(bankBadge(withLogo, { name: 'Nakit' }).logo, null);
 });
