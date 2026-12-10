@@ -1,6 +1,10 @@
 "use client";
 
-import { addCard, cardFormFrom, emptyCardForm, entryErrorMessage, updateCard, validateCard, type CardForm as Form, type CardSummary, type FieldErrors } from "@savoop/core";
+import {
+  addCard, cardBalanceFormFrom, cardFormFrom, emptyCardBalanceForm, emptyCardForm, entryErrorMessage, hasCardBalance, saveCardBalance,
+  updateCard, validateCard, validateCardBalance,
+  type CardBalance, type CardBalanceForm, type CardForm as Form, type CardSummary, type FieldErrors,
+} from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -9,11 +13,13 @@ import { Button, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
 
-export function CardForm({ budgetId, editing }: { budgetId: string; editing?: CardSummary | null }) {
+export function CardForm({ budgetId, editing, balance }: { budgetId: string; editing?: CardSummary | null; balance?: CardBalance | null }) {
   const router = useRouter();
   const { t, f: fmt } = useI18n();
   const [form, setForm] = useState<Form>(() => (editing ? cardFormFrom(editing) : emptyCardForm));
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
+  const [debt, setDebt] = useState<CardBalanceForm>(() => cardBalanceFormFrom(balance ?? null));
+  const [debtErrors, setDebtErrors] = useState<FieldErrors<keyof CardBalanceForm>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const bind = (k: keyof Form) => ({
@@ -22,24 +28,32 @@ export function CardForm({ budgetId, editing }: { budgetId: string; editing?: Ca
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
     error: errors[k],
   });
+  const bindDebt = (k: keyof CardBalanceForm) => ({
+    name: `card-debt-${k}`,
+    value: debt[k],
+    onChange: (e: { target: { value: string } }) => setDebt((d) => ({ ...d, [k]: e.target.value })),
+    error: debtErrors[k],
+  });
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const r = validateCard(form);
-    if (!r.ok) {
-      setErrors(r.errors);
-      return;
-    }
-    setErrors({});
+    const d = validateCardBalance(debt, balance?.last_paid ?? 0);
+    setErrors(r.ok ? {} : r.errors);
+    setDebtErrors(d.ok ? {} : d.errors);
+    if (!r.ok || !d.ok) return;
     setBusy(true);
     setMsg(null);
     try {
       if (editing) {
         await updateCard(createClient(), editing.id, r.value);
+        await saveCardBalance(createClient(), editing.id, d.value);
         router.push("/cards");
       } else {
-        await addCard(createClient(), budgetId, r.value);
+        const id = await addCard(createClient(), budgetId, r.value);
+        if (hasCardBalance(d.value)) await saveCardBalance(createClient(), id, d.value);
         setForm(emptyCardForm);
+        setDebt(emptyCardBalanceForm);
         setMsg({ text: t("common.added", { name: r.value.name }), tone: "info" });
       }
       router.refresh();
@@ -64,6 +78,24 @@ export function CardForm({ budgetId, editing }: { budgetId: string; editing?: Ca
         <Field label={t("cards.form.last4")} placeholder={t("form.example", { value: "4321" })} inputMode="numeric" maxLength={4} {...bind("last4")} />
         <Field label={t("cards.form.minRate")} placeholder={t("cards.form.minRatePlaceholder")} inputMode="decimal" maxLength={5} {...bind("minRate")} />
       </div>
+      <fieldset className="flex flex-col gap-3 border-t border-line pt-4">
+        <legend className="text-sm font-semibold">{t("cards.balance.title")}</legend>
+        <p className="-mt-1 text-xs text-muted">{t("cards.balance.intro")}</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field
+            label={t("cards.balance.total")} inputMode="decimal" {...bindDebt("total")}
+            hint={balance ? t("cards.balance.totalHint", { cut: fmt.shortDate(balance.open_statement_date) }) : t("cards.balance.totalHintNew")}
+          />
+          <div className="hidden sm:block" />
+          <Field
+            label={t("cards.balance.lastTotal")} inputMode="decimal" {...bindDebt("lastTotal")}
+            hint={balance
+              ? t("cards.balance.lastTotalHint", { cut: fmt.shortDate(balance.last_statement_date), due: fmt.shortDate(balance.last_due_date) })
+              : t("cards.balance.lastTotalHintNew")}
+          />
+          <Field label={t("cards.balance.lastMin")} inputMode="decimal" {...bindDebt("lastMin")} />
+        </div>
+      </fieldset>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       {editing ? <Notice>{t("cards.form.editNotice")}</Notice> : null}
       <div className="flex items-center gap-3">

@@ -1,4 +1,4 @@
-import { fetchAccounts, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
+import { fetchAccounts, fetchCardBalance, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -37,13 +37,14 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
     fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today),
   ]);
   const editing = cards.find((c) => c.id === edit) ?? null;
+  const balance = editing ? await fetchCardBalance(supabase, editing.id) : null;
   return (
     <>
       <section className="rounded-2xl border border-line bg-surface p-5">
         <DefHead title={t("cards.title")} addLabel={t("cards.add")} addHref="?yeni=1#duzenle"
           meta={cards.length ? t("cards.count", { count: cards.length }) : t("cards.empty")} />
       </section>
-      {editing || yeni ? <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} /> : null}
+      {editing || yeni ? <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} balance={balance} /> : null}
       {cards.length ? (
         <ul className="grid gap-4 sm:grid-cols-2">
           {cards.map((c, i) => (
