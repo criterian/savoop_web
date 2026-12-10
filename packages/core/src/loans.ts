@@ -32,7 +32,7 @@ export function impliedMonthlyRate(principal: number, payment: number, months: n
     if (loanPayment(principal, mid, months) > payment) hi = mid;
     else lo = mid;
   }
-  return Math.round(((lo + hi) / 2) * 1e6) / 1e6;
+  return Math.round(((lo + hi) / 2) * 1e12) / 1e12;
 }
 
 /** k taksit ödendikten sonra kalan anapara */
@@ -47,8 +47,11 @@ export function remainingPrincipal(principal: number, r: number, payment: number
 
 /** annuity: eşit taksitli · equal_principal: eşit anaparalı (azalan) · step: belli aralıkla artan/azalan · custom: elle düzenlenmiş */
 export type LoanPlan = 'annuity' | 'equal_principal' | 'step' | 'custom';
-export const loanPlanKey: Record<Exclude<LoanPlan, 'custom'>, MessageKey> = {
-  annuity: 'loans.plan.annuity', equal_principal: 'loans.plan.equalPrincipal', step: 'loans.plan.step',
+export const loanPlanKey: Record<LoanPlan, MessageKey> = {
+  annuity: 'loans.plan.annuity', equal_principal: 'loans.plan.equalPrincipal', step: 'loans.plan.step', custom: 'loans.plan.custom',
+};
+export const loanPlanHintKey: Record<LoanPlan, MessageKey> = {
+  annuity: 'loans.planHint.annuity', equal_principal: 'loans.planHint.equalPrincipal', step: 'loans.planHint.step', custom: 'loans.planHint.custom',
 };
 
 export interface ScheduleRow {
@@ -83,7 +86,7 @@ export function scheduleRate(principal: number, amounts: number[], offset = 0): 
     if (pv(mid) > principal) lo = mid;
     else hi = mid;
   }
-  return Math.round(((lo + hi) / 2) * 1e6) / 1e6;
+  return Math.round(((lo + hi) / 2) * 1e12) / 1e12;
 }
 
 /** Son taksiti kalan kuruşları kapatacak şekilde düzeltir */
@@ -333,7 +336,8 @@ export interface LoanForm {
   firstDue: string; // GG.AA.YYYY
   accountId: string | null;
   currency: string; // yalnızca eklerken seçilir
-  plan?: Exclude<LoanPlan, 'custom'>;
+  /** custom: taksitler tabloya tek tek girilir */
+  plan?: LoanPlan;
   /** step: değişim, %; artan için 5, azalan için -5 */
   stepRate?: string;
   /** step: kaç ayda bir */
@@ -355,7 +359,7 @@ export const loanFormFrom = (l: LoanRow): LoanForm => ({
   kind: l.kind, name: l.name, lender: l.lender ?? '', principal: txt(l.principal), payment: txt(l.payment),
   rate: l.monthly_rate == null ? '' : txt(Math.round(l.monthly_rate * 1e6) / 1e4), term: String(l.term_count),
   firstDue: formatDateTR(l.first_due), accountId: l.account_id, currency: l.currency,
-  plan: l.plan_type === 'equal_principal' || l.plan_type === 'step' ? l.plan_type : 'annuity',
+  plan: l.plan_type ?? 'annuity',
   stepRate: l.step_rate == null ? '' : txt(Math.round(l.step_rate * 1e6) / 1e4),
   stepEvery: l.step_every == null ? '12' : String(l.step_every),
   customAmounts: l.plan_type === 'custom' && l.schedule?.length ? l.schedule.map((x) => inputNumber(x.amount)) : null,
@@ -387,6 +391,8 @@ export interface LoanInput {
 
 /** Formdaki ödemesiz dönem ve balon; boşsa null, geçersizse NaN */
 export function formExtras(f: LoanForm): { grace: number | null; kind: GraceKind; balloon: number | null } {
+  // tabloya girilen planda ödemesiz aylar ve balon doğrudan satırlara yazılır
+  if (f.plan === 'custom') return { grace: null, kind: 'interest_only', balloon: null };
   const g = (f.graceMonths ?? '').trim();
   const b = (f.balloon ?? '').trim();
   const grace = !g || g === '0' ? null : /^\d{1,2}$/.test(g) ? Number(g) : NaN;
@@ -397,6 +403,19 @@ export function formExtras(f: LoanForm): { grace: number | null; kind: GraceKind
 /** Taksit tablosunu düzenlenebilir alan metinlerine çevirir */
 export const scheduleInputs = (rows: ScheduleRow[]): string[] => rows.map((x) => inputNumber(x.amount));
 export const amountInputs = (amounts: number[]): string[] => amounts.map((a) => inputNumber(a));
+
+/** Tabloya girilen taksitleri vadeye göre uzatır ya da kısaltır; girilmiş tutarlar korunur */
+export function resizeAmounts(amounts: string[] | null | undefined, term: number): string[] {
+  const n = term >= 1 && term <= 480 ? Math.floor(term) : 0;
+  return Array.from({ length: n }, (_, i) => amounts?.[i] ?? '');
+}
+
+/** i. taksitin tutarını sonraki taksitlere de yazar */
+export const fillDown = (amounts: string[], i: number): string[] => amounts.map((v, j) => (j > i ? amounts[i] : v));
+
+/** Tabloda dolu (geçerli) taksit sayısı */
+export const filledCount = (amounts: string[] | null | undefined): number =>
+  (amounts ?? []).filter((v) => parseAmount(v) != null || v.trim() === '0').length;
 
 /** Formdaki plan: elle düzeltilmiş taksitler ya da plan türüne göre hesaplanan tablo; hesaplanamıyorsa null */
 export function formSchedule(f: LoanForm): { rows: ScheduleRow[]; rate: number; custom: boolean } | null {
@@ -409,6 +428,7 @@ export function formSchedule(f: LoanForm): { rows: ScheduleRow[]; rate: number; 
   const x = formExtras(f);
   if (Number.isNaN(x.grace) || Number.isNaN(x.balloon)) return null;
   const capG = x.grace && x.kind === 'capitalized' ? x.grace : 0;
+  if (plan === 'custom' && f.customAmounts?.length !== N) return null;
   if (f.customAmounts && f.customAmounts.length === N) {
     const amounts = f.customAmounts.map((v) => parseAmount(v) ?? (v.trim() === '0' ? 0 : NaN));
     if (amounts.some((a) => Number.isNaN(a))) return null;
@@ -425,7 +445,7 @@ export function formSchedule(f: LoanForm): { rows: ScheduleRow[]; rate: number; 
   if (plan === 'step' && (stepRate == null || Number.isNaN(stepRate) || !(stepEvery >= 1 && stepEvery <= 120))) return null;
   return {
     rows: buildSchedule({
-      principal: P, rate, term: N, plan, payment: plan === 'annuity' && !extras ? A : null, stepRate, stepEvery,
+      principal: P, rate, term: N, plan: plan === 'custom' ? 'annuity' : plan, payment: plan === 'annuity' && !extras ? A : null, stepRate, stepEvery,
       graceMonths: x.grace, graceKind: x.kind, balloon: x.balloon,
     }),
     rate,
@@ -439,7 +459,7 @@ export function validateLoan(f: LoanForm, defaultName = 'Loan'): Result<LoanInpu
   const errors: FieldErrors<keyof LoanForm> = {};
   const name = f.name.trim() || defaultName;
   const plan = f.plan ?? 'annuity';
-  const custom = !!f.customAmounts;
+  const custom = plan === 'custom' || !!f.customAmounts;
   const principal = parseAmount(f.principal);
   if (principal == null || principal <= 0) errors.principal = msg('validation.loanPrincipal');
   const term = Number(f.term.trim());
@@ -475,7 +495,7 @@ export function validateLoan(f: LoanForm, defaultName = 'Loan'): Result<LoanInpu
     if (!/^\d{1,3}$/.test((f.stepEvery ?? '').trim()) || se < 1 || se > 120) errors.stepEvery = msg('validation.stepEvery');
     else stepEvery = se;
   }
-  if (custom && (f.customAmounts!.length !== term || f.customAmounts!.some((v) => parseAmount(v) == null && v.trim() !== '0'))) {
+  if (custom && ((f.customAmounts?.length ?? 0) !== term || (f.customAmounts ?? []).some((v) => parseAmount(v) == null && v.trim() !== '0'))) {
     errors.customAmounts = msg('validation.scheduleAmounts');
   }
   const firstDue = parseDateTR(f.firstDue);

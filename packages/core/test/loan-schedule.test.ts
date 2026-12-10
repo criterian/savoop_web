@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import './i18n-setup.ts';
 
 import {
-  amortize, buildSchedule, emptyLoanForm, parseBankSchedule, formSchedule, loanPayment, loanSummary, scheduleDates, scheduleRate, validateLoan, type LoanRow,
+  amortize, buildSchedule, emptyLoanForm, fillDown, filledCount, loanFormFrom, parseBankSchedule, resizeAmounts, formSchedule, loanPayment, loanSummary, scheduleDates, scheduleRate, validateLoan, type LoanRow,
 } from '../src/loans.ts';
 
 const sum = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100;
@@ -128,4 +128,24 @@ test('banka planı: İngilizce biçim ve yalnız tutar sütunu', () => {
   const r = parseBankSchedule('1 15/01/2027 1.250,00\n2 15/02/2027 1.240,00');
   assert.deepEqual(r.amounts, [1250, 1240]);
   assert.equal(r.firstDue, '2027-01-15');
+});
+
+test('tabloya girilen plan: boş satır hata, faiz gerekmez, satırlar vadeyle uzar', () => {
+  assert.deepEqual(resizeAmounts(['1', '2'], 4), ['1', '2', '', '']);
+  assert.deepEqual(resizeAmounts(['1', '2', '3'], 2), ['1', '2']);
+  assert.deepEqual(fillDown(['9.000', '', '1', ''], 0), ['9.000', '9.000', '9.000', '9.000']);
+  assert.equal(filledCount(['9.000', '', '0']), 2);
+  const base = { ...emptyLoanForm('2026-12-10'), plan: 'custom' as const, principal: '50.000', term: '6', firstDue: '10.01.2027' };
+  const empty = validateLoan({ ...base, customAmounts: resizeAmounts(['9.000'], 6) });
+  assert.equal(!empty.ok && empty.errors.customAmounts?.key, 'validation.scheduleAmounts');
+  assert.equal(!empty.ok && empty.errors.rate, undefined);
+  const ok = validateLoan({ ...base, balloon: '99', graceMonths: '2', customAmounts: ['9.000', '9.000', '9.000', '8.000', '8.000', '8.000'] });
+  assert.ok(ok.ok && ok.value.plan === 'custom' && ok.value.payment === 9000 && ok.value.balloon === null && ok.value.graceMonths === null);
+  assert.ok(ok.ok && Math.abs(ok.value.schedule![5].balance) < 0.05);
+  const row = { id: 'x', name: 'K', lender: null, kind: 'consumer' as const, principal: 50000, monthly_rate: null, term_count: 6, payment: 9000,
+    first_due: '2027-01-10', paid_count: 0, next_due: null, account_id: null, account_name: null, closed_on: null, currency: 'TRY', fx_rate: 1,
+    plan_type: 'custom' as const, schedule: ok.ok ? ok.value.schedule : null };
+  const back = loanFormFrom(row);
+  assert.equal(back.plan, 'custom');
+  assert.equal(back.customAmounts?.length, 6);
 });

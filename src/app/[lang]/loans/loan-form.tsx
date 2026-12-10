@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  addLoan, amountInputs, closeLoan, deleteLoan, emptyLoanForm, entryErrorMessage, formatDateTR, formSchedule, impliedMonthlyRate, loanFormFrom, loanKindKey,
+  addLoan, amountInputs, closeLoan, filledCount, fillDown, loanPlanHintKey, resizeAmounts, deleteLoan, emptyLoanForm, entryErrorMessage, formatDateTR, formSchedule, impliedMonthlyRate, loanFormFrom, loanKindKey,
   loanPayment, loanPlanKey, loanSummary, parseAmount, parseBankSchedule, parseDateTR, parsePercent, scheduleDates, scheduleInputs, updateLoan, validateLoan,
   type AccountRow, type LoanForm as Form, type LoanKind, type GraceKind, type LoanPlan, type LoanRow, type FieldErrors,
 } from "@savoop/core";
@@ -31,8 +31,11 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
   const [pasteMsg, setPasteMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const bind = (k: "name" | "lender" | "principal" | "payment" | "rate" | "term" | "firstDue" | "stepRate" | "stepEvery" | "graceMonths" | "balloon") => ({
     name: `loan-${k}`, value: form[k] ?? "", error: errors[k],
-    // vade değişirse elle düzeltilmiş taksitler geçersiz olur
-    onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value, ...(k === "term" ? { customAmounts: null } : {}) })),
+    // vade değişirse: tabloya girilen planda satırlar uzar/kısalır, hesaplanan planda düzeltmeler silinir
+    onChange: (e: { target: { value: string } }) => setForm((f) => ({
+      ...f, [k]: e.target.value,
+      ...(k === "term" ? { customAmounts: f.plan === "custom" ? resizeAmounts(f.customAmounts, Number(e.target.value)) : null } : {}),
+    })),
   });
   const plan = form.plan ?? "annuity";
   const hasGrace = !!(form.graceMonths ?? "").trim() && (form.graceMonths ?? "").trim() !== "0";
@@ -44,7 +47,7 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
       return setPasteMsg({ text: t("loans.paste.countMismatch", { count: r.amounts.length, term: editing.term_count }), tone: "error" });
     }
     setForm((f) => ({
-      ...f, term: String(r.amounts.length), customAmounts: amountInputs(r.amounts),
+      ...f, plan: "custom", term: String(r.amounts.length), customAmounts: amountInputs(r.amounts),
       firstDue: !editing && r.firstDue ? formatDateTR(r.firstDue) : f.firstDue,
       // yapıştırılan planda yalnız faizli aylar ve balon zaten satır olarak var
       graceMonths: f.graceKind === "capitalized" ? f.graceMonths : "", balloon: "",
@@ -59,7 +62,13 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
   const cur = fmt.currencySymbol(form.currency);
   const sch = formSchedule(form);
   const firstDueIso = parseDateTR(form.firstDue);
-  const dates = sch && firstDueIso ? scheduleDates(firstDueIso, sch.rows.length) : [];
+  const manual = plan === "custom";
+  // tablo satırları: tabloya girilen planda girilen tutarlar, diğerlerinde hesaplanan taksitler
+  const view = manual
+    ? (form.customAmounts ?? []).map((v, i) => ({ seq: i + 1, input: v, row: sch?.rows[i] ?? null }))
+    : (sch?.rows ?? []).map((r, i) => ({ seq: r.seq, input: form.customAmounts?.[i] ?? scheduleInputs([r])[0], row: r }));
+  const dates = firstDueIso && view.length ? scheduleDates(firstDueIso, view.length) : [];
+  const tableOpen = manual || showTable;
   const setAmount = (i: number, v: string) =>
     setForm((f) => {
       const base = f.customAmounts ?? (sch ? scheduleInputs(sch.rows) : []);
@@ -127,14 +136,18 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-semibold">{t("loans.plan.label")}</legend>
         <div className="flex flex-wrap gap-2">
-          {(["annuity", "equal_principal", "step"] as Exclude<LoanPlan, "custom">[]).map((k) => (
+          {(["annuity", "equal_principal", "step", "custom"] as LoanPlan[]).map((k) => (
             <label key={k} className={`flex min-h-10 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold has-focus-visible:ring-2 has-focus-visible:ring-primary ${plan === k ? "border-primary bg-primary-soft text-primary-strong" : "border-line"}`}>
-              <input type="radio" name="loan-plan" value={k} checked={plan === k} className="sr-only" onChange={() => setForm((f) => ({ ...f, plan: k, customAmounts: null }))} />
+              <input type="radio" name="loan-plan" value={k} checked={plan === k} className="sr-only" onChange={() => { setPasteOpen(false); setPasteMsg(null); setForm((f) => ({
+                ...f, plan: k,
+                // tabloya geçerken hesaplanmış taksitler başlangıç olarak gelir
+                customAmounts: k === "custom" ? resizeAmounts(f.customAmounts ?? (sch ? scheduleInputs(sch.rows) : null), Number(f.term)) : null,
+              })); }} />
               {t(loanPlanKey[k])}
             </label>
           ))}
         </div>
-        <p className="text-xs text-muted">{t(plan === "step" ? "loans.planHint.step" : plan === "equal_principal" ? "loans.planHint.equalPrincipal" : "loans.planHint.annuity")}</p>
+        <p className="text-xs text-muted">{t(loanPlanHintKey[plan])}</p>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("loans.nameOptional")} placeholder={t("form.example", { value: t("loans.defaultName", { kind: t(loanKindKey[form.kind]) }) })} {...bind("name")} />
@@ -155,22 +168,26 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
           </>
         ) : null}
         <Field label={t("loans.monthlyRate")} placeholder={t("form.example", { value: fmt.decimal(3.99) })} inputMode="decimal" maxLength={6} {...bind("rate")} />
-        <Field label={t("loans.grace")} placeholder={t("form.example", { value: fmt.number(6) })} inputMode="numeric" maxLength={2}
-          hint={hasGrace ? t(form.graceKind === "capitalized" ? "loans.graceHint.capitalized" : "loans.graceHint.interestOnly") : undefined} {...bind("graceMonths")}
-          onChange={(e) => setForm((f) => ({ ...f, graceMonths: e.target.value, customAmounts: null }))} />
-        <Field label={t("loans.balloon", { unit: cur })} placeholder={t("form.example", { value: fmt.number(50000) })} inputMode="decimal" hint={t("loans.balloonHint")} {...bind("balloon")}
-          onChange={(e) => setForm((f) => ({ ...f, balloon: e.target.value, customAmounts: null }))} />
-        {hasGrace ? (
-          <fieldset className="flex flex-wrap gap-2 sm:col-span-2">
-            <legend className="sr-only">{t("loans.grace")}</legend>
-            {(["interest_only", "capitalized"] as GraceKind[]).map((k) => (
-              <label key={k} className={`flex min-h-10 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold has-focus-visible:ring-2 has-focus-visible:ring-primary ${(form.graceKind ?? "interest_only") === k ? "border-primary bg-primary-soft text-primary-strong" : "border-line"}`}>
-                <input type="radio" name="loan-grace-kind" value={k} checked={(form.graceKind ?? "interest_only") === k} className="sr-only" onChange={() => setForm((f) => ({ ...f, graceKind: k, customAmounts: null }))} />
-                {t(k === "capitalized" ? "loans.graceKind.capitalized" : "loans.graceKind.interestOnly")}
-              </label>
-            ))}
-          </fieldset>
-        ) : null}
+        {manual ? null : (
+          <>
+          <Field label={t("loans.grace")} placeholder={t("form.example", { value: fmt.number(6) })} inputMode="numeric" maxLength={2}
+            hint={hasGrace ? t(form.graceKind === "capitalized" ? "loans.graceHint.capitalized" : "loans.graceHint.interestOnly") : undefined} {...bind("graceMonths")}
+            onChange={(e) => setForm((f) => ({ ...f, graceMonths: e.target.value, customAmounts: null }))} />
+          <Field label={t("loans.balloon", { unit: cur })} placeholder={t("form.example", { value: fmt.number(50000) })} inputMode="decimal" hint={t("loans.balloonHint")} {...bind("balloon")}
+            onChange={(e) => setForm((f) => ({ ...f, balloon: e.target.value, customAmounts: null }))} />
+          {hasGrace ? (
+            <fieldset className="flex flex-wrap gap-2 sm:col-span-2">
+              <legend className="sr-only">{t("loans.grace")}</legend>
+              {(["interest_only", "capitalized"] as GraceKind[]).map((k) => (
+                <label key={k} className={`flex min-h-10 cursor-pointer items-center rounded-full border px-4 text-sm font-semibold has-focus-visible:ring-2 has-focus-visible:ring-primary ${(form.graceKind ?? "interest_only") === k ? "border-primary bg-primary-soft text-primary-strong" : "border-line"}`}>
+                  <input type="radio" name="loan-grace-kind" value={k} checked={(form.graceKind ?? "interest_only") === k} className="sr-only" onChange={() => setForm((f) => ({ ...f, graceKind: k, customAmounts: null }))} />
+                  {t(k === "capitalized" ? "loans.graceKind.capitalized" : "loans.graceKind.interestOnly")}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+          </>
+        )}
         <DateField label={t("loans.firstDue")} disabled={!!editing}
           hint={editing ? t("loans.firstDueLocked") : t("loans.firstDueHint")} {...bind("firstDue")} />
         <SearchSelect
@@ -181,6 +198,71 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
           onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
         />
       </div>
+      {preview ? <p className="text-sm text-muted">{preview}</p> : null}
+      {view.length || manual ? (
+        <div className="flex flex-col gap-2">
+          {manual ? (
+            view.length ? (
+              <p className="text-xs text-muted">{t("loans.schedule.filled", { filled: filledCount(form.customAmounts), total: view.length })}</p>
+            ) : (
+              <div className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">{t("loans.schedule.needTerm")}</div>
+            )
+          ) : (
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" aria-expanded={showTable} className="text-sm font-semibold text-primary hover:underline" onClick={() => setShowTable((v) => !v)}>
+                {showTable ? t("loans.schedule.hide") : t("loans.schedule.show", { count: view.length })}
+              </button>
+              {form.customAmounts ? (
+                <button type="button" className="text-sm font-semibold text-muted hover:underline" onClick={() => setForm((f) => ({ ...f, customAmounts: null }))}>
+                  {t("loans.schedule.reset")}
+                </button>
+              ) : null}
+            </div>
+          )}
+          {!manual && form.customAmounts ? <p className="text-xs text-muted">{t("loans.schedule.edited")}</p> : !manual && showTable ? <p className="text-xs text-muted">{t("loans.schedule.hint")}</p> : null}
+          {errors.customAmounts ? <Notice tone="error">{t.msg(errors.customAmounts)}</Notice> : null}
+          {tableOpen && view.length ? (
+            <div className="max-h-[32rem] overflow-auto rounded-xl border border-line">
+              <table className="w-full text-sm tabular-nums">
+                <thead className="sticky top-0 z-10 bg-surface-alt text-xs text-muted">
+                  <tr>
+                    <th scope="col" className="px-2 py-2 text-start font-semibold">{t("loans.schedule.seq")}</th>
+                    <th scope="col" className="px-2 py-2 text-start font-semibold">{t("loans.schedule.date")}</th>
+                    <th scope="col" className="px-2 py-2 text-end font-semibold">{t("loans.schedule.amount")}</th>
+                    <th scope="col" className="px-2 py-2 text-end font-semibold">{t("loans.schedule.principal")}</th>
+                    <th scope="col" className="px-2 py-2 text-end font-semibold">{t("loans.schedule.interest")}</th>
+                    <th scope="col" className="px-2 py-2 text-end font-semibold">{t("loans.schedule.balance")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {view.map(({ seq, input, row }, i) => (
+                    <tr key={seq}>
+                      <td className="px-2 py-1 text-muted">{seq}</td>
+                      <td className="px-2 py-1">{dates[i] ? fmt.shortDate(dates[i]) : ""}</td>
+                      <td className="px-2 py-1 text-end">
+                        <span className="inline-flex items-center gap-1">
+                          <input aria-label={`${t("loans.schedule.amount")} ${seq}`} inputMode="decimal" name={`loan-row-${seq}`}
+                            value={input} onChange={(e) => setAmount(i, e.target.value)}
+                            className="min-h-9 w-28 rounded-lg border border-line bg-surface px-2 text-end outline-none focus:ring-2 focus:ring-primary" />
+                          {manual && i < view.length - 1 ? (
+                            <button type="button" title={t("loans.schedule.fillDown")} aria-label={t("loans.schedule.fillDownLabel", { seq })}
+                              disabled={!input.trim()}
+                              onClick={() => setForm((f) => ({ ...f, customAmounts: fillDown(f.customAmounts ?? [], i) }))}
+                              className="min-h-9 min-w-9 rounded-lg text-primary hover:bg-primary-soft disabled:opacity-30">↓</button>
+                          ) : manual ? <span className="inline-block min-w-9" /> : null}
+                        </span>
+                      </td>
+                      <td className="px-2 py-1 text-end">{row ? fmt.money(row.principal, form.currency) : "–"}</td>
+                      <td className="px-2 py-1 text-end text-muted">{row ? fmt.money(row.interest, form.currency) : "–"}</td>
+                      <td className={`px-2 py-1 text-end ${row && row.balance < 0 ? "text-accent-text" : ""}`}>{row ? fmt.money(row.balance, form.currency) : "–"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex flex-col gap-2">
         <button type="button" aria-expanded={pasteOpen} className="self-start text-sm font-semibold text-primary hover:underline" onClick={() => { setPasteOpen((v) => !v); setPasteMsg(null); }}>
           {t("loans.paste.button")}
@@ -196,55 +278,6 @@ export function LoanForm({ budgetId, today, accounts, editing }: { budgetId: str
         ) : null}
         {pasteMsg ? <Notice tone={pasteMsg.tone}>{pasteMsg.text}</Notice> : null}
       </div>
-      {preview ? <p className="text-sm text-muted">{preview}</p> : null}
-      {sch?.rows.length ? (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="button" aria-expanded={showTable} className="text-sm font-semibold text-primary hover:underline" onClick={() => setShowTable((v) => !v)}>
-              {showTable ? t("loans.schedule.hide") : t("loans.schedule.show", { count: sch.rows.length })}
-            </button>
-            {form.customAmounts ? (
-              <button type="button" className="text-sm font-semibold text-muted hover:underline" onClick={() => setForm((f) => ({ ...f, customAmounts: null }))}>
-                {t("loans.schedule.reset")}
-              </button>
-            ) : null}
-          </div>
-          {form.customAmounts ? <p className="text-xs text-muted">{t("loans.schedule.edited")}</p> : showTable ? <p className="text-xs text-muted">{t("loans.schedule.hint")}</p> : null}
-          {errors.customAmounts ? <Notice tone="error">{t.msg(errors.customAmounts)}</Notice> : null}
-          {showTable ? (
-            <div className="max-h-96 overflow-auto rounded-xl border border-line">
-              <table className="w-full text-sm tabular-nums">
-                <thead className="sticky top-0 bg-surface-alt text-xs text-muted">
-                  <tr>
-                    <th scope="col" className="px-2 py-2 text-start font-semibold">{t("loans.schedule.seq")}</th>
-                    <th scope="col" className="px-2 py-2 text-start font-semibold">{t("loans.schedule.date")}</th>
-                    <th scope="col" className="px-2 py-2 text-end font-semibold">{t("loans.schedule.amount")}</th>
-                    <th scope="col" className="px-2 py-2 text-end font-semibold">{t("loans.schedule.principal")}</th>
-                    <th scope="col" className="px-2 py-2 text-end font-semibold">{t("loans.schedule.interest")}</th>
-                    <th scope="col" className="px-2 py-2 text-end font-semibold">{t("loans.schedule.balance")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {sch.rows.map((r, i) => (
-                    <tr key={r.seq}>
-                      <td className="px-2 py-1 text-muted">{r.seq}</td>
-                      <td className="px-2 py-1">{dates[i] ? fmt.shortDate(dates[i]) : ""}</td>
-                      <td className="px-2 py-1 text-end">
-                        <input aria-label={`${t("loans.schedule.amount")} ${r.seq}`} inputMode="decimal" name={`loan-row-${r.seq}`}
-                          value={form.customAmounts?.[i] ?? scheduleInputs([r])[0]} onChange={(e) => setAmount(i, e.target.value)}
-                          className="min-h-9 w-28 rounded-lg border border-line bg-surface px-2 text-end outline-none focus:ring-2 focus:ring-primary" />
-                      </td>
-                      <td className="px-2 py-1 text-end">{fmt.money(r.principal, form.currency)}</td>
-                      <td className="px-2 py-1 text-end text-muted">{fmt.money(r.interest, form.currency)}</td>
-                      <td className={`px-2 py-1 text-end ${r.balance < 0 ? "text-accent-text" : ""}`}>{fmt.money(r.balance, form.currency)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" busy={busy}>{t("common.save")}</Button>
