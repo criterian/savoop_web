@@ -4,6 +4,8 @@ import Link from "next/link";
 
 import { BankBadge } from "@/components/bank-badge";
 import { DefHead, MovementHint } from "@/components/def-head";
+import { DefTabs } from "@/components/def-tabs";
+import { FormDrawer } from "@/components/form-drawer";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
 import { todayISO } from "@/lib/format";
@@ -30,7 +32,8 @@ export default async function CardsPage({ searchParams }: PageProps<"/[lang]/car
 const cardBg = ["bg-teal", "bg-deep-teal", "bg-ember-deep"];
 
 async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards">["searchParams"] }) {
-  const { edit, yeni } = await searchParams;
+  const { edit, yeni, g } = await searchParams;
+  const stTab = g === "ekstre";
   const { supabase, budget } = await requireBudget();
   const { t, f } = await getI18n();
   const today = todayISO();
@@ -41,12 +44,22 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
   const balance = editing ? await fetchCardBalance(supabase, editing.id) : null;
   return (
     <>
+      <DefTabs label={t("common.viewTabs")} tabs={[
+        { href: "/cards", label: t("cards.title"), count: cards.length, active: !stTab },
+        { href: "?g=ekstre", label: t("cards.statements"), count: statements.length, active: stTab },
+      ]} />
+      {stTab ? null : (
       <section className="rounded-2xl border border-line bg-surface p-5">
-        <DefHead title={t("cards.title")} addLabel={t("cards.add")} addHref="?yeni=1#duzenle"
+        <DefHead title={t("cards.title")} addLabel={t("cards.add")} addHref="?yeni=1"
           meta={cards.length ? t("cards.count", { count: cards.length }) : t("cards.empty")} />
       </section>
-      {editing || yeni ? <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} balance={balance} banks={banks} /> : null}
-      {cards.length ? (
+      )}
+      {editing || yeni ? (
+        <FormDrawer closeHref="/cards" label={editing ? t("common.editTitle", { name: editing.name }) : t("cards.add")}>
+          <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} balance={balance} banks={banks} />
+        </FormDrawer>
+      ) : null}
+      {!stTab && cards.length ? (
         <ul className="grid gap-4 sm:grid-cols-2">
           {cards.map((c, i) => (
             <li key={c.id} className={`flex flex-col gap-2 rounded-2xl p-5 text-white ${cardBg[i % cardBg.length]}`}>
@@ -64,20 +77,16 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
               </span>
               <span className="flex gap-1">
                 <Link href={`/transfer?to=card:${c.id}`} className="min-h-9 self-start rounded-lg bg-white/15 px-3 text-xs font-semibold leading-9 text-white hover:bg-white/25">{t("cards.payDebt")}</Link>
-                <Link href={`?edit=${c.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-white/85">{t("common.edit")}</Link>
+                <Link href={`?edit=${c.id}`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-white/85">{t("common.edit")}</Link>
                 <DeleteButton kind="card" id={c.id} name={c.name} />
               </span>
             </li>
           ))}
         </ul>
       ) : null}
-      {cards.length ? (
-        <div className="mt-2 flex flex-col gap-1">
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted">{t("cards.movements")}</span>
-          <MovementHint>{t("cards.movementHint")}</MovementHint>
-        </div>
-      ) : null}
-      {statements.length ? (
+      {stTab && cards.length ? <MovementHint>{t("cards.movementHint")}</MovementHint> : null}
+      {stTab && !statements.length ? <p className="text-sm text-muted">{t("common.nothingYet")}</p> : null}
+      {stTab && statements.length ? (
         <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
           <h2 className="text-sm font-semibold">{t("cards.statements")}</h2>
           <ul className="flex flex-col divide-y divide-line">

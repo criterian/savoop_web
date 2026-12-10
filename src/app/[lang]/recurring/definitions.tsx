@@ -5,6 +5,8 @@ import {
 import Link from "next/link";
 
 import { DefHead } from "@/components/def-head";
+import { DefTabs } from "@/components/def-tabs";
+import { FormDrawer } from "@/components/form-drawer";
 import { DeleteButton } from "@/components/delete-button";
 import { requireBudget } from "@/lib/data";
 import { todayISO } from "@/lib/format";
@@ -34,7 +36,8 @@ const monthly = (list: RecurringRow[]) => list.reduce((s, r) => s + monthlyEquiv
 
 /** Gelir tanımları (scope="income", /income) ve gider tanımları (scope="expense", /recurring) aynı bileşeni paylaşır */
 export async function RecurringDefinitions({ params, scope }: { params: Record<string, string | string[] | undefined>; scope: "income" | "expense" }) {
-  const { edit, yeni } = params;
+  const { edit, yeni, g } = params;
+  const occTab = g === "hareket";
   const basePath = scope === "income" ? "/income" : "/recurring";
   const { supabase, budget } = await requireBudget();
   const i18n = await getI18n();
@@ -64,14 +67,18 @@ export async function RecurringDefinitions({ params, scope }: { params: Record<s
       onlyTypes={scope === "income" ? ["income"] : ["fixed_expense", "subscription", "variable_expense"]}
       title={scope === "income" ? t("recurring.defineIncome") : t("recurring.defineExpense")} />
   ) : null;
-  const formSlot = editing ? null : slot;
+  const defCount = groups.reduce((n, x) => n + x.list.length, 0);
 
   return (
     <>
-      {groups.map((g) => (
+      <DefTabs label={t("common.viewTabs")} tabs={[
+        { href: basePath, label: scope === "income" ? t("nav.income") : t("nav.recurring"), count: defCount, active: !occTab },
+        { href: "?g=hareket", label: scope === "income" ? t("recurring.tabIncomeOcc") : t("recurring.occ.expenseTitle"), count: shownOccurrences.length, active: occTab },
+      ]} />
+      {occTab ? null : groups.map((g) => (
         <div key={g.slot} className="contents">
           <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
-            <DefHead title={t(g.title)} addLabel={t(g.add)} addHref={`?yeni=${g.slot}#duzenle`}
+            <DefHead title={t(g.title)} addLabel={t(g.add)} addHref={`?yeni=${g.slot}`}
               meta={g.list.length ? t("recurring.perMonth", { amount: `${g.sign === "~" ? "~" : ""}${f.money(monthly(g.list))}` }) : null} />
             {g.list.length ? (
               <ul className="flex flex-col divide-y divide-line">
@@ -84,7 +91,7 @@ export async function RecurringDefinitions({ params, scope }: { params: Record<s
                     <span className={`text-sm font-semibold tabular-nums ${r.kind === "income" ? "text-primary" : ""}`}>
                       {g.sign ?? ""}{f.money(r.next_amount ?? r.amount)}
                     </span>
-                    <Link href={`?edit=${r.id}#duzenle`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">{t("common.edit")}</Link>
+                    <Link href={`?edit=${r.id}`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">{t("common.edit")}</Link>
                     <DeleteButton kind="recurring" id={r.id} name={r.name} tone="muted" />
                   </li>
                 ))}
@@ -93,11 +100,15 @@ export async function RecurringDefinitions({ params, scope }: { params: Record<s
               <p className="mt-1 text-sm text-muted">{t(g.empty)}</p>
             )}
           </section>
-          {/* Form, açıldığı bölümün hemen altında */}
-          {formSlot === g.slot || (editing && g.list.some((r) => r.id === editing.id)) ? form : null}
         </div>
       ))}
-      {shownOccurrences.length ? (
+      {form ? (
+        <FormDrawer closeHref={basePath} label={editing ? t("common.editTitle", { name: editing.name }) : scope === "income" ? t("recurring.defineIncome") : t("recurring.defineExpense")}>
+          {form}
+        </FormDrawer>
+      ) : null}
+      {occTab && !shownOccurrences.length ? <p className="text-sm text-muted">{t("common.nothingYet")}</p> : null}
+      {occTab && shownOccurrences.length ? (
         <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
           <h2 className="text-sm font-semibold">{scope === "income" ? t("recurring.occ.incomeTitle") : t("recurring.occ.expenseTitle")} · {t("recurring.occ.window", { past: 45, next: 35 })}</h2>
           <p className="text-xs text-muted">{scope === "income" ? t("recurring.occ.incomeHint") : t("recurring.occ.expenseHint")}</p>

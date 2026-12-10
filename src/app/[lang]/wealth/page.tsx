@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { DefHead } from "@/components/def-head";
+import { FormDrawer } from "@/components/form-drawer";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
 import { todayISO } from "@/lib/format";
@@ -79,7 +80,7 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/[lang]/wealt
       </section>
 
       <section className={card}>
-        <DefHead title={t("wealth.deposits.title")} addLabel={t("wealth.deposits.add")} addHref="?yeni=vadeli#vadeli" />
+        <DefHead title={t("wealth.deposits.title")} addLabel={t("wealth.deposits.add")} addHref="?yeni=vadeli" />
         {deposits.length ? (
           <ul className="flex flex-col divide-y divide-line">
             {deposits.map((d) => (
@@ -96,7 +97,7 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/[lang]/wealt
                   {d.currency !== "TRY" && d.balance_base != null ? <span className="block text-xs text-muted tabular-nums">≈ {money(d.balance_base)}</span> : null}
                 </span>
                 <DepositMature deposit={d} accounts={accounts} today={today} />
-                <Link href={`?edit=deposit:${d.id}#vadeli`} className={editLink}>{t("common.edit")}</Link>
+                <Link href={`?edit=deposit:${d.id}`} className={editLink}>{t("common.edit")}</Link>
               </li>
             ))}
           </ul>
@@ -104,10 +105,14 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/[lang]/wealt
           <p className="text-sm text-muted">{t("wealth.deposits.empty")}</p>
         )}
       </section>
-      {editingDeposit || yeni === "vadeli" ? <DepositForm key={editingDeposit?.id ?? "new-deposit"} budgetId={budget.id} today={today} accounts={accounts} editing={editingDeposit} /> : null}
+      {editingDeposit || yeni === "vadeli" ? (
+        <FormDrawer closeHref="/wealth" label={editingDeposit ? t("common.editTitle", { name: editingDeposit.name }) : t("wealth.deposits.add")}>
+          <DepositForm key={editingDeposit?.id ?? "new-deposit"} budgetId={budget.id} today={today} accounts={accounts} editing={editingDeposit} />
+        </FormDrawer>
+      ) : null}
 
       <section className={card}>
-        <DefHead title={t("wealth.holdings.title")} addLabel={t("wealth.holdings.add")} addHref="?yeni=varlik#varlik"
+        <DefHead title={t("wealth.holdings.title")} addLabel={t("wealth.holdings.add")} addHref="?yeni=varlik"
           meta={holdings.length ? t("common.totalAmount", { amount: money(holdingsTotal) }) : null} />
         {ticker.length ? (
           <p className="text-xs text-muted tabular-nums">
@@ -129,7 +134,7 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/[lang]/wealt
                   </span>
                   <span className="text-sm font-semibold tabular-nums">{money(holdingValue(h))}</span>
                   {h.price_code ? null : <HoldingPrice holding={h} />}
-                  <Link href={`?edit=holding:${h.id}#varlik`} className={editLink}>{t("common.edit")}</Link>
+                  <Link href={`?edit=holding:${h.id}`} className={editLink}>{t("common.edit")}</Link>
                 </li>
               );
             })}
@@ -138,10 +143,14 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/[lang]/wealt
           <p className="text-sm text-muted">{t("wealth.holdings.empty")}</p>
         )}
       </section>
-      {editingHolding || yeni === "varlik" ? <HoldingForm key={editingHolding?.id ?? "new-holding"} budgetId={budget.id} editing={editingHolding} rates={rates} /> : null}
+      {editingHolding || yeni === "varlik" ? (
+        <FormDrawer closeHref="/wealth" label={editingHolding ? t("common.editTitle", { name: editingHolding.name }) : t("wealth.holdings.add")}>
+          <HoldingForm key={editingHolding?.id ?? "new-holding"} budgetId={budget.id} editing={editingHolding} rates={rates} />
+        </FormDrawer>
+      ) : null}
 
       <section className={card}>
-        <DefHead title={t("wealth.goals.title")} addLabel={t("wealth.goals.add")} addHref="?yeni=hedef#hedef" />
+        <DefHead title={t("wealth.goals.title")} addLabel={t("wealth.goals.add")} addHref="?yeni=hedef" />
         {goals.length ? (
           <ul className="flex flex-col gap-4 py-2">
             {goals.map((g) => {
@@ -162,7 +171,7 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/[lang]/wealt
                         : g.target_date ? `${shortDate(g.target_date)}` : t("wealth.goals.noDate")}
                       {g.account_name ? ` · ${t("wealth.goals.fromAccount", { account: g.account_name })}` : ""}
                     </span>
-                    <Link href={`?edit=goal:${g.id}#hedef`} className={editLink}>{t("common.edit")}</Link>
+                    <Link href={`?edit=goal:${g.id}`} className={editLink}>{t("common.edit")}</Link>
                   </div>
                 </li>
               );
@@ -172,7 +181,11 @@ async function Wealth({ searchParams }: { searchParams: PageProps<"/[lang]/wealt
           <p className="text-sm text-muted">{t("wealth.goals.empty")}</p>
         )}
       </section>
-      {editingGoal || yeni === "hedef" ? <GoalForm key={editingGoal?.id ?? "new-goal"} budgetId={budget.id} accounts={goalAccounts} editing={editingGoal} /> : null}
+      {editingGoal || yeni === "hedef" ? (
+        <FormDrawer closeHref="/wealth" label={editingGoal ? t("common.editTitle", { name: editingGoal.name }) : t("wealth.goals.add")}>
+          <GoalForm key={editingGoal?.id ?? "new-goal"} budgetId={budget.id} accounts={goalAccounts} editing={editingGoal} />
+        </FormDrawer>
+      ) : null}
     </>
   );
 }

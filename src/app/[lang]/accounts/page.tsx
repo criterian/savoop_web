@@ -4,6 +4,8 @@ import Link from "next/link";
 
 import { BankBadge } from "@/components/bank-badge";
 import { CashFlowTable } from "@/components/cash-flow";
+import { DefTabs } from "@/components/def-tabs";
+import { FormDrawer } from "@/components/form-drawer";
 import { DefHead, MovementHint } from "@/components/def-head";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
@@ -29,7 +31,8 @@ export default async function AccountsPage({ searchParams }: PageProps<"/[lang]/
 }
 
 async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/accounts">["searchParams"] }) {
-  const { edit, yeni } = await searchParams;
+  const { edit, yeni, g } = await searchParams;
+  const flowTab = g === "akis";
   const { supabase, budget } = await requireBudget();
   const { t, f } = await getI18n();
   const today = todayISO();
@@ -39,8 +42,13 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
   const editing = rows.find((a) => a.id === edit) ?? null;
   return (
     <>
+      <DefTabs label={t("common.viewTabs")} tabs={[
+        { href: "/accounts", label: t("nav.accounts"), count: rows.length, active: !flowTab },
+        { href: "?g=akis", label: t("accounts.tabCashFlow"), active: flowTab },
+      ]} />
+      {flowTab ? null : (
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
-        <DefHead title={t("nav.accounts")} addLabel={t("accounts.add")} addHref="?yeni=1#duzenle"
+        <DefHead title={t("nav.accounts")} addLabel={t("accounts.add")} addHref="?yeni=1"
           meta={rows.length ? <span className={liq.balance < 0 ? "text-accent-text" : ""}>{t("common.totalAmount", { amount: f.money(liq.balance) })}</span> : null} />
         {rows.length ? (
           <ul className="flex flex-col divide-y divide-line">
@@ -64,7 +72,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
                   {a.currency !== "TRY" && a.balance_base != null ? <span className="block text-xs text-muted tabular-nums">≈ {f.money(a.balance_base)}</span> : null}
                   {a.balance < 0 ? <span className="block text-xs text-accent-text">{t("accounts.overdraftInUse")}</span> : null}
                 </span>
-                <Link href={`?edit=${a.id}#duzenle`} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline">
+                <Link href={`?edit=${a.id}`} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline">
                   {t("common.edit")}
                 </Link>
               </li>
@@ -74,9 +82,18 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
           <p className="text-sm text-muted">{t("accounts.empty")}</p>
         )}
       </section>
-      {editing || yeni ? <AccountForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} banks={banks} /> : null}
-      {rows.length ? <MovementHint>{t("accounts.movementHint")}</MovementHint> : null}
-      <CashFlowTable rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={DAYS} />
+      )}
+      {flowTab ? (
+        <>
+          {rows.length ? <MovementHint>{t("accounts.movementHint")}</MovementHint> : null}
+          <CashFlowTable rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={DAYS} />
+        </>
+      ) : null}
+      {editing || yeni ? (
+        <FormDrawer closeHref="/accounts" label={editing ? t("common.editTitle", { name: editing.name }) : t("accounts.add")}>
+          <AccountForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} banks={banks} />
+        </FormDrawer>
+      ) : null}
     </>
   );
 }

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { DefHead } from "@/components/def-head";
+import { FormDrawer } from "@/components/form-drawer";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
 import { todayISO } from "@/lib/format";
@@ -36,7 +37,7 @@ async function Loans({ searchParams }: { searchParams: PageProps<"/[lang]/loans"
   return (
     <>
       <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
-        <DefHead title={t("nav.loans")} addLabel={t("loans.add")} addHref="?yeni=1#duzenle" meta={open.length ? t("loans.remainingPrincipal", { amount: f.money(total) }) : null} />
+        <DefHead title={t("nav.loans")} addLabel={t("loans.add")} addHref="?yeni=1" meta={open.length ? t("loans.remainingPrincipal", { amount: f.money(total) }) : null} />
         {rows.length ? (
           <ul className="flex flex-col divide-y divide-line">
             {rows.map((l) => {
@@ -60,7 +61,7 @@ async function Loans({ searchParams }: { searchParams: PageProps<"/[lang]/loans"
                       </span>
                     )}
                     {l.closed_on ? null : <Link href={`/transfer?to=loan:${l.id}`} className="min-h-9 rounded-lg bg-primary-soft px-3 text-xs font-semibold leading-9 text-primary-strong hover:bg-primary hover:text-on-primary">{t("loans.payInstallment")}</Link>}
-                    <Link href={`?edit=${l.id}#duzenle`} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline">{t("common.edit")}</Link>
+                    <Link href={`?edit=${l.id}`} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline">{t("common.edit")}</Link>
                   </div>
                   {l.closed_on ? null : (
                     <div className="h-1.5 overflow-hidden rounded-full bg-surface-alt">
@@ -75,7 +76,11 @@ async function Loans({ searchParams }: { searchParams: PageProps<"/[lang]/loans"
           <p className="text-sm text-muted">{t("loans.empty")}</p>
         )}
       </section>
-      {editing || yeni ? <LoanForm key={editing?.id ?? "new"} budgetId={budget.id} today={today} accounts={accounts} editing={editing} /> : null}
+      {editing || yeni ? (
+        <FormDrawer closeHref="/loans" label={editing ? t("common.editTitle", { name: editing.name }) : t("loans.addTitle")}>
+          <LoanForm key={editing?.id ?? "new"} budgetId={budget.id} today={today} accounts={accounts} editing={editing} />
+        </FormDrawer>
+      ) : null}
     </>
   );
 }
