@@ -34,17 +34,19 @@ export interface AccountRow {
   iban_holder: string | null;
   /** KMH ödeme günü (ayın günü, 1–31) */
   overdraft_due_day: number | null;
+  /** seçilen banka; null: otomatik */
+  bank_code: string | null;
 }
 
 const n = (v: unknown) => (v == null ? 0 : Number(v));
 
-type Extra = { id: string; iban: string | null; iban_holder: string | null; overdraft_due_day: number | null };
+type Extra = { id: string; iban: string | null; iban_holder: string | null; overdraft_due_day: number | null; bank_code?: string | null };
 
 export async function fetchAccounts(db: Db, budgetId: string, today: ISODate): Promise<AccountRow[]> {
   const [{ data, error }, ibans] = await Promise.all([
     db.rpc('account_overview', { p_budget: budgetId, p_today: today }),
     // IBAN tabloda; eski sunucuda sütun yoksa boş kalır
-    db.from('accounts').select('id, iban, iban_holder, overdraft_due_day').eq('budget_id', budgetId).then(
+    db.from('accounts').select('id, iban, iban_holder, overdraft_due_day, bank_code').eq('budget_id', budgetId).then(
       (r: { data: Extra[] | null; error: unknown }) => (r.error ? [] : r.data ?? []),
       () => [],
     ),
@@ -56,6 +58,7 @@ export async function fetchAccounts(db: Db, budgetId: string, today: ISODate): P
     overdraft_rate: a.overdraft_rate == null ? null : Number(a.overdraft_rate),
     iban: byId.get(a.id)?.iban ?? null, iban_holder: byId.get(a.id)?.iban_holder ?? null,
     overdraft_due_day: byId.get(a.id)?.overdraft_due_day ?? null,
+    bank_code: byId.get(a.id)?.bank_code ?? null,
   }));
 }
 

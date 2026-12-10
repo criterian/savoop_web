@@ -120,6 +120,13 @@ export const de: Messages = {
     signUpSubtitle: 'Wisse schon vorher, was am Ende des Zeitraums übrig bleibt.',
     signUpTitle: 'Konto erstellen',
   },
+  bank: {
+    auto: 'Automatisch: {name}',
+    autoNone: 'Automatisch (nicht erkannt)',
+    hint: 'Wird aus IBAN oder Name erkannt; falls falsch, aus der Liste wählen.',
+    label: 'Bank',
+    search: 'Bank suchen',
+  },
   budget: {
     addHint: 'Ausgaben fügst du mit der +-Taste in der Ecke hinzu.',
     empty: 'Sobald du Ausgaben einträgst, erscheint hier für jede Kategorie der Durchschnitt der letzten 3 Zeiträume als Schätzung.',

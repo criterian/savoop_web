@@ -2,22 +2,24 @@
 
 import {
   addCard, cardBalanceFormFrom, cardFormFrom, emptyCardBalanceForm, emptyCardForm, entryErrorMessage, hasCardBalance, saveCardBalance,
-  updateCard, validateCard, validateCardBalance,
-  type CardBalance, type CardBalanceForm, type CardForm as Form, type CardSummary, type FieldErrors,
+  setAccountBank, updateCard, validateCard, validateCardBalance,
+  type Bank, type CardBalance, type CardBalanceForm, type CardForm as Form, type CardSummary, type FieldErrors,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { BankSelect } from "@/components/bank-select";
 import { Button, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
 
-export function CardForm({ budgetId, editing, balance }: { budgetId: string; editing?: CardSummary | null; balance?: CardBalance | null }) {
+export function CardForm({ budgetId, editing, balance, banks = [] }: { budgetId: string; editing?: CardSummary | null; balance?: CardBalance | null; banks?: Bank[] }) {
   const router = useRouter();
   const { t, f: fmt } = useI18n();
   const [form, setForm] = useState<Form>(() => (editing ? cardFormFrom(editing) : emptyCardForm));
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
+  const [bankCode, setBankCode] = useState(editing?.bank_code ?? "");
   const [debt, setDebt] = useState<CardBalanceForm>(() => cardBalanceFormFrom(balance ?? null));
   const [debtErrors, setDebtErrors] = useState<FieldErrors<keyof CardBalanceForm>>({});
   const [busy, setBusy] = useState(false);
@@ -48,11 +50,14 @@ export function CardForm({ budgetId, editing, balance }: { budgetId: string; edi
       if (editing) {
         await updateCard(createClient(), editing.id, r.value);
         await saveCardBalance(createClient(), editing.id, d.value);
+        if (bankCode !== (editing.bank_code ?? "")) await setAccountBank(createClient(), editing.id, bankCode || null);
         router.push("/cards");
       } else {
         const id = await addCard(createClient(), budgetId, r.value);
         if (hasCardBalance(d.value)) await saveCardBalance(createClient(), id, d.value);
+        if (bankCode) await setAccountBank(createClient(), id, bankCode);
         setForm(emptyCardForm);
+        setBankCode("");
         setDebt(emptyCardBalanceForm);
         setMsg({ text: t("common.added", { name: r.value.name }), tone: "info" });
       }
@@ -69,6 +74,7 @@ export function CardForm({ budgetId, editing, balance }: { budgetId: string; edi
       <h2 className="text-sm font-semibold">{editing ? t("common.editTitle", { name: editing.name }) : t("cards.addTitle")}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("cards.form.name")} placeholder={t("cards.form.namePlaceholder")} {...bind("name")} />
+        <BankSelect name="card-bank" banks={banks} value={bankCode} onChange={setBankCode} accountName={form.name} />
         <Field
           label={t("recurring.form.bill.day")} placeholder="1–31" inputMode="numeric" maxLength={2} {...bind("dueDay")}
           hint={t("cards.form.dueHint")}

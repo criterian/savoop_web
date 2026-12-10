@@ -120,6 +120,13 @@ export const tr: Messages = {
     signUpSubtitle: 'Dönem sonunda ne kalacağını önceden bil.',
     signUpTitle: 'Hesabını oluştur',
   },
+  bank: {
+    auto: 'Otomatik: {name}',
+    autoNone: 'Otomatik (tanınmadı)',
+    hint: 'IBAN’dan ya da addan bulunur; yanlışsa listeden seç.',
+    label: 'Banka',
+    search: 'Banka ara',
+  },
   budget: {
     addHint: 'Harcamaları sağ alttaki + düğmesinden ekleyebilirsin.',
     empty: 'Harcama girdikçe her kategori için son 3 dönemin ortalaması burada tahmin olarak görünür.',

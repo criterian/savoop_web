@@ -120,6 +120,13 @@ export const zh: Messages = {
     signUpSubtitle: '提前知道周期结束时还剩多少钱。',
     signUpTitle: '创建你的账户',
   },
+  bank: {
+    auto: '自动：{name}',
+    autoNone: '自动（未识别）',
+    hint: '根据 IBAN 或名称识别；如有误，请从列表中选择。',
+    label: '银行',
+    search: '搜索银行',
+  },
   budget: {
     addHint: '可以用右下角的 + 按钮添加支出。',
     empty: '随着你记录支出，每个分类最近 3 个周期的平均值会在这里显示为预估。',

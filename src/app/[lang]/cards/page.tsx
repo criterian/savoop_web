@@ -1,7 +1,8 @@
-import { fetchAccounts, fetchCardBalance, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
+import { bankBadge, fetchAccounts, fetchBanks, fetchCardBalance, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { BankBadge } from "@/components/bank-badge";
 import { DefHead, MovementHint } from "@/components/def-head";
 import { PageShell } from "@/components/page-shell";
 import { requireBudget } from "@/lib/data";
@@ -33,8 +34,8 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
   const { supabase, budget } = await requireBudget();
   const { t, f } = await getI18n();
   const today = todayISO();
-  const [cards, statements, accounts] = await Promise.all([
-    fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today),
+  const [cards, statements, accounts, banks] = await Promise.all([
+    fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today), fetchBanks(supabase),
   ]);
   const editing = cards.find((c) => c.id === edit) ?? null;
   const balance = editing ? await fetchCardBalance(supabase, editing.id) : null;
@@ -44,13 +45,16 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
         <DefHead title={t("cards.title")} addLabel={t("cards.add")} addHref="?yeni=1#duzenle"
           meta={cards.length ? t("cards.count", { count: cards.length }) : t("cards.empty")} />
       </section>
-      {editing || yeni ? <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} balance={balance} /> : null}
+      {editing || yeni ? <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} balance={balance} banks={banks} /> : null}
       {cards.length ? (
         <ul className="grid gap-4 sm:grid-cols-2">
           {cards.map((c, i) => (
             <li key={c.id} className={`flex flex-col gap-2 rounded-2xl p-5 text-white ${cardBg[i % cardBg.length]}`}>
-              <div className="flex items-start justify-between gap-3">
-                <span className="font-semibold">{c.name}</span>
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <BankBadge badge={bankBadge(banks, c)} size={32} ring />
+                  <span className="font-semibold">{c.name}</span>
+                </span>
                 {c.last4 ? <span className="text-sm opacity-85">•••• {c.last4}</span> : null}
               </div>
               <span className="text-xs opacity-85">{t("cards.limit")}</span>

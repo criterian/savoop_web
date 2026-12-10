@@ -120,6 +120,13 @@ export const fr: Messages = {
     signUpSubtitle: 'Sache à l\'avance ce qu\'il te restera en fin de période.',
     signUpTitle: 'Crée ton compte',
   },
+  bank: {
+    auto: 'Automatique : {name}',
+    autoNone: 'Automatique (non reconnue)',
+    hint: 'Détectée depuis l’IBAN ou le nom ; choisis dans la liste si c’est faux.',
+    label: 'Banque',
+    search: 'Rechercher une banque',
+  },
   budget: {
     addHint: 'Tu peux ajouter des dépenses avec le bouton + dans le coin.',
     empty: 'Au fil de tes dépenses, la moyenne des 3 dernières périodes de chaque catégorie apparaît ici comme estimation.',

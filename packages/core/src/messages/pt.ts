@@ -120,6 +120,13 @@ export const pt: Messages = {
     signUpSubtitle: 'Saiba com antecedência quanto vai sobrar no fim do período.',
     signUpTitle: 'Crie sua conta',
   },
+  bank: {
+    auto: 'Automático: {name}',
+    autoNone: 'Automático (não reconhecido)',
+    hint: 'Detectado pelo IBAN ou pelo nome; se estiver errado, escolha na lista.',
+    label: 'Banco',
+    search: 'Buscar banco',
+  },
   budget: {
     addHint: 'Você pode adicionar gastos pelo botão + no canto.',
     empty: 'Conforme você registra gastos, a média dos últimos 3 períodos de cada categoria aparece aqui como estimativa.',

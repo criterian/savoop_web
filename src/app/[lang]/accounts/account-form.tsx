@@ -2,21 +2,23 @@
 
 import {
   accountFormFrom, accountKindKey, addAccount, deleteAccount, emptyAccountForm, entryErrorMessage, updateAccount,
-  validateAccount, type AccountForm as Form, type AccountRow, type LiquidKind, type FieldErrors,
+  setAccountBank, validateAccount, type AccountForm as Form, type AccountRow, type Bank, type LiquidKind, type FieldErrors,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { BankSelect } from "@/components/bank-select";
 import { Button, CurrencySelect, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
 
-export function AccountForm({ budgetId, editing }: { budgetId: string; editing?: AccountRow | null }) {
+export function AccountForm({ budgetId, editing, banks = [] }: { budgetId: string; editing?: AccountRow | null; banks?: Bank[] }) {
   const router = useRouter();
   const { t, f: fmt } = useI18n();
   const [form, setForm] = useState<Form>(() => (editing ? accountFormFrom(editing) : emptyAccountForm("bank")));
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
+  const [bankCode, setBankCode] = useState(editing?.bank_code ?? "");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const bind = (k: "name" | "balance" | "overdraftLimit" | "overdraftRate" | "overdraftDueDay" | "iban" | "ibanHolder") => ({
@@ -38,10 +40,13 @@ export function AccountForm({ budgetId, editing }: { budgetId: string; editing?:
     try {
       if (editing) {
         await updateAccount(createClient(), editing, r.value);
+        if (editing.kind === "bank" && bankCode !== (editing.bank_code ?? "")) await setAccountBank(createClient(), editing.id, bankCode || null);
         router.push("/accounts");
       } else {
-        await addAccount(createClient(), budgetId, r.value);
+        const id = await addAccount(createClient(), budgetId, r.value);
+        if (r.value.kind === "bank" && bankCode) await setAccountBank(createClient(), id, bankCode);
         setForm(emptyAccountForm(form.kind));
+        setBankCode("");
         setMsg({ text: t("common.added", { name: r.value.name }), tone: "info" });
       }
       router.refresh();
@@ -88,6 +93,7 @@ export function AccountForm({ budgetId, editing }: { budgetId: string; editing?:
           hint={bank ? t("accounts.balanceHintBank") : t("accounts.balanceHintCash")} />
         {bank ? (
           <>
+            <BankSelect name="acc-bank" banks={banks} value={bankCode} onChange={setBankCode} accountName={form.name} iban={form.iban} />
             <Field label={t("accounts.overdraftLimit", { unit: cur })} placeholder={t("accounts.overdraftLimitPlaceholder")} inputMode="decimal" {...bind("overdraftLimit")} />
             <Field label={t("accounts.overdraftRate")} placeholder={t("form.example", { value: fmt.decimal(4.25) })} inputMode="decimal" maxLength={6} {...bind("overdraftRate")} />
             <Field label={t("accounts.overdraftDueDay")} hint={t("accounts.overdraftDueDayHint")} placeholder={t("form.example", { value: fmt.number(5) })}

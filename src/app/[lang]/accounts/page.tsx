@@ -1,7 +1,8 @@
-import { accountKindKey, fetchAccounts, fetchCashFlow, fetchLiquidity } from "@savoop/core";
+import { accountKindKey, bankBadge, fetchAccounts, fetchBanks, fetchCashFlow, fetchLiquidity } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { BankBadge } from "@/components/bank-badge";
 import { CashFlowTable } from "@/components/cash-flow";
 import { DefHead, MovementHint } from "@/components/def-head";
 import { PageShell } from "@/components/page-shell";
@@ -32,8 +33,8 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
   const { supabase, budget } = await requireBudget();
   const { t, f } = await getI18n();
   const today = todayISO();
-  const [rows, flow, liq] = await Promise.all([
-    fetchAccounts(supabase, budget.id, today), fetchCashFlow(supabase, budget.id, today, DAYS), fetchLiquidity(supabase, budget.id, today),
+  const [rows, flow, liq, banks] = await Promise.all([
+    fetchAccounts(supabase, budget.id, today), fetchCashFlow(supabase, budget.id, today, DAYS), fetchLiquidity(supabase, budget.id, today), fetchBanks(supabase),
   ]);
   const editing = rows.find((a) => a.id === edit) ?? null;
   return (
@@ -45,6 +46,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
           <ul className="flex flex-col divide-y divide-line">
             {rows.map((a) => (
               <li key={a.id} className="flex items-center gap-3 py-3">
+                <BankBadge badge={bankBadge(banks, a.kind === "bank" ? a : { name: a.name })} />
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="text-sm font-semibold">{a.name}</span>
                   <span className="text-xs text-muted">
@@ -72,7 +74,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
           <p className="text-sm text-muted">{t("accounts.empty")}</p>
         )}
       </section>
-      {editing || yeni ? <AccountForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} /> : null}
+      {editing || yeni ? <AccountForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} banks={banks} /> : null}
       {rows.length ? <MovementHint>{t("accounts.movementHint")}</MovementHint> : null}
       <CashFlowTable rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={DAYS} />
     </>

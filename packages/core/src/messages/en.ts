@@ -119,6 +119,13 @@ export const en = {
     signUpSubtitle: 'Know what\'s left at the end of the period, ahead of time.',
     signUpTitle: 'Create your account',
   },
+  bank: {
+    auto: 'Automatic: {name}',
+    autoNone: 'Automatic (not recognised)',
+    hint: 'Detected from the IBAN or the name; pick from the list if it’s wrong.',
+    label: 'Bank',
+    search: 'Search banks',
+  },
   budget: {
     addHint: 'You can add spending with the + button in the corner.',
     empty: 'As you enter spending, the average of the last 3 periods for each category shows up here as the estimate.',
