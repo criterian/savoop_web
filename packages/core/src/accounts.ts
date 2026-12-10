@@ -32,25 +32,30 @@ export interface AccountRow {
   iban: string | null;
   /** IBAN paylaşılırken gönderilen alıcı adı */
   iban_holder: string | null;
+  /** KMH ödeme günü (ayın günü, 1–31) */
+  overdraft_due_day: number | null;
 }
 
 const n = (v: unknown) => (v == null ? 0 : Number(v));
+
+type Extra = { id: string; iban: string | null; iban_holder: string | null; overdraft_due_day: number | null };
 
 export async function fetchAccounts(db: Db, budgetId: string, today: ISODate): Promise<AccountRow[]> {
   const [{ data, error }, ibans] = await Promise.all([
     db.rpc('account_overview', { p_budget: budgetId, p_today: today }),
     // IBAN tabloda; eski sunucuda sütun yoksa boş kalır
-    db.from('accounts').select('id, iban, iban_holder').eq('budget_id', budgetId).then(
-      (r: { data: { id: string; iban: string | null; iban_holder: string | null }[] | null; error: unknown }) => (r.error ? [] : r.data ?? []),
+    db.from('accounts').select('id, iban, iban_holder, overdraft_due_day').eq('budget_id', budgetId).then(
+      (r: { data: Extra[] | null; error: unknown }) => (r.error ? [] : r.data ?? []),
       () => [],
     ),
   ]);
   if (error) throw new Error(error.message);
-  const byId = new Map((ibans as { id: string; iban: string | null; iban_holder: string | null }[]).map((x) => [x.id, x]));
+  const byId = new Map((ibans as Extra[]).map((x) => [x.id, x]));
   return (data as AccountRow[]).map((a) => ({
     ...a, balance: n(a.balance), balance_base: a.balance_base == null ? null : Number(a.balance_base), overdraft_limit: n(a.overdraft_limit),
     overdraft_rate: a.overdraft_rate == null ? null : Number(a.overdraft_rate),
     iban: byId.get(a.id)?.iban ?? null, iban_holder: byId.get(a.id)?.iban_holder ?? null,
+    overdraft_due_day: byId.get(a.id)?.overdraft_due_day ?? null,
   }));
 }
 
@@ -102,9 +107,11 @@ export interface AccountForm {
   /** yalnızca banka hesabında; eski formlar göndermeyebilir */
   iban?: string;
   ibanHolder?: string;
+  /** KMH ödeme günü, isteğe bağlı */
+  overdraftDueDay?: string;
 }
 export const emptyAccountForm = (kind: LiquidKind = 'bank'): AccountForm => ({
-  kind, name: '', balance: '', overdraftLimit: '', overdraftRate: '', currency: BASE_CURRENCY, iban: '', ibanHolder: '',
+  kind, name: '', balance: '', overdraftLimit: '', overdraftRate: '', currency: BASE_CURRENCY, iban: '', ibanHolder: '', overdraftDueDay: '',
 });
 
 const txt = (v: number | null) => (v == null || v === 0 ? '' : inputNumber(v));
@@ -114,6 +121,7 @@ export const accountFormFrom = (a: AccountRow): AccountForm => ({
   overdraftRate: a.overdraft_rate == null ? '' : inputNumber(Math.round(a.overdraft_rate * 10000) / 100),
   currency: a.currency,
   iban: a.iban ? formatIban(a.iban) : '', ibanHolder: a.iban_holder ?? '',
+  overdraftDueDay: a.overdraft_due_day == null ? '' : String(a.overdraft_due_day),
 });
 
 export interface AccountInput {
@@ -126,6 +134,8 @@ export interface AccountInput {
   /** normalize edilmiş IBAN; yalnızca banka hesabında */
   iban: string | null;
   ibanHolder: string | null;
+  /** KMH ödeme günü; yalnızca banka hesabında */
+  overdraftDueDay: number | null;
 }
 
 export function validateAccount(f: AccountForm): Result<AccountInput, keyof AccountForm> {
@@ -154,8 +164,15 @@ export function validateAccount(f: AccountForm): Result<AccountInput, keyof Acco
   const iban = f.kind === 'bank' && (f.iban ?? '').trim() ? normalizeIban(f.iban ?? '') : null;
   if (iban && !isValidIban(iban)) errors.iban = msg('validation.iban');
   const ibanHolder = f.kind === 'bank' ? (f.ibanHolder ?? '').trim().slice(0, 120) || null : null;
+  let overdraftDueDay: number | null = null;
+  const dd = f.kind === 'bank' ? (f.overdraftDueDay ?? '').trim() : '';
+  if (dd) {
+    const d = /^\d{1,2}$/.test(dd) ? Number(dd) : NaN;
+    if (!(d >= 1 && d <= 31)) errors.overdraftDueDay = msg('validation.overdraftDueDay');
+    else overdraftDueDay = d;
+  }
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { kind: f.kind, name, balance, overdraftLimit, overdraftRate, currency: f.currency || BASE_CURRENCY, iban, ibanHolder } };
+  return { ok: true, value: { kind: f.kind, name, balance, overdraftLimit, overdraftRate, currency: f.currency || BASE_CURRENCY, iban, ibanHolder, overdraftDueDay } };
 }
 
 export async function addAccount(db: Db, budgetId: string, a: AccountInput): Promise<string> {
@@ -165,7 +182,14 @@ export async function addAccount(db: Db, budgetId: string, a: AccountInput): Pro
   });
   if (error) throw new Error(error.message);
   if (a.iban || a.ibanHolder) await setAccountIban(db, data as string, a.iban, a.ibanHolder);
+  if (a.overdraftDueDay != null) await setOverdraftDueDay(db, data as string, a.overdraftDueDay);
   return data as string;
+}
+
+/** KMH ödeme günü; null temizler */
+export async function setOverdraftDueDay(db: Db, accountId: string, day: number | null): Promise<void> {
+  const { error } = await db.rpc('set_account_overdraft_due_day', { p_account: accountId, p_day: day });
+  if (error) throw new Error(error.message);
 }
 
 /** IBAN ve alıcı adını kaydeder; boş değer temizler */
@@ -183,6 +207,9 @@ export async function updateAccount(db: Db, account: AccountRow, a: AccountInput
   if (error) throw new Error(error.message);
   if (account.kind === 'bank' && ((a.iban ?? null) !== account.iban || (a.ibanHolder ?? null) !== account.iban_holder)) {
     await setAccountIban(db, account.id, a.iban, a.ibanHolder);
+  }
+  if (account.kind === 'bank' && (a.overdraftDueDay ?? null) !== account.overdraft_due_day) {
+    await setOverdraftDueDay(db, account.id, a.overdraftDueDay ?? null);
   }
   if (Math.abs(a.balance - account.balance) >= 0.005) await setAccountBalance(db, account.id, a.balance);
 }

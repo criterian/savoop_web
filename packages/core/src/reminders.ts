@@ -61,6 +61,15 @@ export function planReminders(upcoming: UpcomingRow[], prefs: ReminderPrefs, i18
       const at = localDate(u.due_date, off, prefs.hour);
       if (at <= now) continue;
       const card = u.kind === 'card_due';
+      if (u.kind === 'overdraft_due') {
+        out.push({
+          id: `${u.kind}:${u.title}:${u.due_date}:${off}`,
+          at,
+          title: t('push.overdraftTitle', { title: u.title, when: when(off) }),
+          body: t('push.overdraftBody', { amount: f.money(u.amount ?? 0) }),
+        });
+        continue;
+      }
       out.push({
         id: `${u.kind}:${u.title}:${u.due_date}:${off}`,
         at,

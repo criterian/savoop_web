@@ -51,6 +51,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
                     {t(accountKindKey[a.kind])}
                     {a.currency !== "TRY" ? ` · ${a.currency}` : ""}
                     {a.overdraft_limit > 0 ? ` · ${t("accounts.overdraftShort", { amount: f.money(a.overdraft_limit, a.currency) })}` : ""}
+                    {a.overdraft_due_day ? ` · ${t("accounts.overdraftDueShort", { day: f.number(a.overdraft_due_day) })}` : ""}
                     {a.is_default ? ` · ${t("accounts.default")}` : ""}
                     {a.balance_checked_on ? ` · ${t("accounts.updatedOn", { date: f.shortDate(a.balance_checked_on) })}` : ""}
                   </span>

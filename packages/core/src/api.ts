@@ -39,7 +39,7 @@ export interface ProjectionRow {
 
 export interface UpcomingRow {
   due_date: ISODate;
-  kind: 'card_due' | 'card_statement' | 'fixed_expense' | 'variable_expense' | 'debt_in' | 'debt_out' | 'planned' | 'deposit_due';
+  kind: 'card_due' | 'card_statement' | 'fixed_expense' | 'variable_expense' | 'debt_in' | 'debt_out' | 'planned' | 'deposit_due' | 'overdraft_due';
   title: string;
   account_name: string | null;
   amount: number | null;
@@ -202,6 +202,8 @@ export function upcomingTitle(u: Pick<UpcomingRow, 'kind' | 'title'>, t: Transla
       return t('upcoming.cardStatement', { title: u.title });
     case 'deposit_due':
       return t('upcoming.depositDue', { title: u.title });
+    case 'overdraft_due':
+      return t('upcoming.overdraftDue', { title: u.title });
     case 'debt_out':
     case 'debt_in': {
       const m = /^(.*) · (?:borç|alacak)( \([A-Z]{3}\))?$/.exec(u.title);
