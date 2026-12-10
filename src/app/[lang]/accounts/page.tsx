@@ -10,6 +10,7 @@ import { todayISO } from "@/lib/format";
 import { getI18n } from "@/i18n/server";
 
 import { AccountForm } from "./account-form";
+import { IbanActions } from "./iban-actions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n();
@@ -53,6 +54,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
                     {a.is_default ? ` · ${t("accounts.default")}` : ""}
                     {a.balance_checked_on ? ` · ${t("accounts.updatedOn", { date: f.shortDate(a.balance_checked_on) })}` : ""}
                   </span>
+                  <IbanActions account={a} />
                 </span>
                 <span className="text-end">
                   <span className={`block text-sm font-semibold tabular-nums ${a.balance < 0 ? "text-accent-text" : ""}`}>{f.money(a.balance, a.currency)}</span>

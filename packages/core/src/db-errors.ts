@@ -5,6 +5,7 @@
 import { msg, type MessageKey, type Msg } from './i18n/translate.ts';
 
 const rules: [RegExp, MessageKey][] = [
+  [/^iban_invalid$/i, 'validation.iban'],
   [/^(.+?)\ için\ kur\ bulunamadı$/i, 'dbError.rateNotFound'],
   [/^gelir\ için\ bir\ gelir\ kategorisi\ seçilmeli$/i, 'dbError.incomeCategory'],
   [/^harcama\ için\ bir\ gider\ kategorisi\ seçilmeli$/i, 'dbError.expenseCategory'],

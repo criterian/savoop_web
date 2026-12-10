@@ -1,5 +1,5 @@
 {
- "keys": 1548,
+ "keys": 1556,
  "locales": {
   "tr": {
    "missing": [],
@@ -19,6 +19,7 @@
    "missing": [],
    "untranslated": [
     "account.upgrade",
+    "accounts.iban",
     "cards.form.limit",
     "cards.limit",
     "common.name",

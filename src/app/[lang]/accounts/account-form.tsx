@@ -19,9 +19,9 @@ export function AccountForm({ budgetId, editing }: { budgetId: string; editing?:
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
-  const bind = (k: "name" | "balance" | "overdraftLimit" | "overdraftRate") => ({
+  const bind = (k: "name" | "balance" | "overdraftLimit" | "overdraftRate" | "iban" | "ibanHolder") => ({
     name: `acc-${k}`,
-    value: form[k],
+    value: form[k] ?? "",
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
     error: errors[k],
   });
@@ -90,6 +90,9 @@ export function AccountForm({ budgetId, editing }: { budgetId: string; editing?:
           <>
             <Field label={t("accounts.overdraftLimit", { unit: cur })} placeholder={t("accounts.overdraftLimitPlaceholder")} inputMode="decimal" {...bind("overdraftLimit")} />
             <Field label={t("accounts.overdraftRate")} placeholder={t("form.example", { value: fmt.decimal(4.25) })} inputMode="decimal" maxLength={6} {...bind("overdraftRate")} />
+            <Field label={t("accounts.iban")} placeholder="TR00 0000 0000 0000 0000 0000 00" autoComplete="off" spellCheck={false} maxLength={42}
+              dir="ltr" {...bind("iban")} />
+            <Field label={t("accounts.ibanHolder")} hint={t("accounts.ibanHolderHint")} autoComplete="name" maxLength={120} {...bind("ibanHolder")} />
           </>
         ) : null}
       </div>
