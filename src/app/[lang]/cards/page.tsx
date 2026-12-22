@@ -74,18 +74,30 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
                 </span>
                 {c.last4 ? <span className="text-sm opacity-85">•••• {c.last4}</span> : null}
               </div>
-              <span className="text-xs opacity-85">
-                {lim.cardCount > 1 ? t("cards.limitShared", { cards: t("cards.count", { count: lim.cardCount }) }) : t("cards.limit")}
+              <span className="flex flex-col">
+                <span className="text-xs opacity-85">{t("cards.debtTotal")}</span>
+                <span className="font-display text-3xl font-semibold tabular-nums">{f.money(owed?.total ?? 0)}</span>
               </span>
-              <span className="font-display text-3xl font-semibold tabular-nums">{lim.limit == null ? "—" : f.money(lim.limit)}</span>
-              {lim.remaining == null ? null : <span className="text-sm font-semibold tabular-nums">{t("cards.limitRemaining", { amount: f.money(lim.remaining) })}</span>}
-              {owed ? (
-                <span className="flex flex-col gap-0.5 rounded-xl bg-white/10 px-3 py-2 tabular-nums">
-                  <span className="text-sm font-semibold">{t("cards.debtTotal", { amount: f.money(owed.total) })}</span>
-                  {owed.installments > 0 ? <span className="text-xs opacity-85">{t("cards.debtSplit", { installments: f.money(owed.installments), other: f.money(owed.other) })}</span> : null}
-                  {owed.over > 0 ? <span className="text-xs font-semibold">{t("cards.debtOver", { amount: f.money(owed.over) })}</span> : null}
-                </span>
+              {owed && owed.installments > 0 ? (
+                <dl className="grid grid-cols-2 gap-3 rounded-xl bg-white/10 px-3 py-2 tabular-nums">
+                  <div>
+                    <dt className="text-xs opacity-85">{t("cards.debtInstallments")}</dt>
+                    <dd className="font-semibold">{f.money(owed.installments)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs opacity-85">{t("cards.debtOther")}</dt>
+                    <dd className="font-semibold">{f.money(owed.other)}</dd>
+                  </div>
+                </dl>
               ) : null}
+              {owed && owed.over > 0 ? <span className="text-xs font-semibold">{t("cards.debtOver", { amount: f.money(owed.over) })}</span> : null}
+              <span className="flex flex-col gap-0.5 text-xs tabular-nums opacity-85">
+                <span className="flex justify-between gap-3">
+                  <span>{lim.cardCount > 1 ? t("cards.limitShared", { cards: t("cards.count", { count: lim.cardCount }) }) : t("cards.limit")}</span>
+                  <span>{lim.limit == null ? "—" : f.money(lim.limit)}</span>
+                </span>
+                {lim.remaining == null ? null : <span>{t("cards.limitRemaining", { amount: f.money(lim.remaining) })}</span>}
+              </span>
               <span className="text-xs opacity-85">
                 {t("cards.dueLine", { day: f.ordinalDay(c.due_day) })} · {c.statement_day ? t("cards.cutLine", { day: f.ordinalDay(c.statement_day) }) : t("cards.cutDefault")}
               </span>
