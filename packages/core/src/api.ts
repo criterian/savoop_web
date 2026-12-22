@@ -165,6 +165,9 @@ export function projectionItemNote(i: ProjectionItem, t: Translate, date: (d: IS
       if (d.statementDate) parts.push(t('projection.detail.statement', { date: date(String(d.statementDate) as ISODate) }));
       if (d.manual) parts.push(t('projection.detail.manual'));
       if (d.overdue) parts.push(t('projection.detail.overdue'));
+      if (Number(d.paid ?? 0) > 0) {
+        parts.push(Number(d.paid) >= i.amount ? t('projection.detail.paid') : t('projection.detail.paidPart', { amount: money(Number(d.paid)) }));
+      }
       break;
     case 'estimated_spending':
       parts.push(t('projection.detail.estimate', { estimate: money(Number(d.estimate ?? 0)), spent: money(Number(d.spent ?? 0)) }));
@@ -174,6 +177,7 @@ export function projectionItemNote(i: ProjectionItem, t: Translate, date: (d: IS
       if (d.estimated) parts.push(t('projection.detail.estimatedAmount'));
       if (d.oneOff) parts.push(t('projection.detail.oneOff'));
       if (d.done) parts.push(t('projection.detail.done'));
+      if (d.paid) parts.push(t(i.part === 'income' ? 'projection.detail.received' : 'projection.detail.paid'));
   }
   return parts.join(' · ');
 }

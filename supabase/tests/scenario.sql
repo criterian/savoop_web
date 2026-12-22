@@ -261,6 +261,7 @@ select update_budget_settings(b.id, 'Yeni Ev', 1) from budgets b where b.name = 
 select 'update_budget_settings: ad ve devir günü' t, count(*) = 1 ok from budgets b where b.name = 'Yeni Ev' and b.period_start_day = 1;
 select update_budget_settings(b.id, 'Yeni', 15) from budgets b where b.name = 'Yeni Ev';
 
+create temp table _load as select b.id budget, sum(p.card_debt) total from budgets b, budget_projection(b.id, 6) p where b.name = 'Yeni' group by b.id;
 -- ekstre ödemesi (Bonus: bu döngüde en az 1. taksit 2000,05 + kart harcaması 300; ayın gününe göre karttan çekilen düzenli ödemeler de girebilir)
 select pay_statement(o.id) from budgets b, statement_overview(b.id) o
  where b.name = 'Yeni' and o.card_name = 'Bonus' and o.statement_date = (select min(statement_date) from statement_overview(b.id));
@@ -268,6 +269,11 @@ select 'pay_statement: tamamı ödendi, ödeme toplama girmez' t,
        o.total >= 2300.05 and o.paid = o.total and o.remaining = 0 and o.phase = 'paid' ok
   from budgets b, statement_overview(b.id) o
  where b.name = 'Yeni' and o.statement_date = (select min(statement_date) from statement_overview(b.id));
+select 'projeksiyon: ödenen ekstre yükten düşmez, ödendiği dönemde sayılır' t,
+       (select sum(card_debt) from budget_projection(budget, 6)) = total
+   and (select sum(amount) from budget_projection_items(budget, 6) where part = 'card_debt') = total
+   and exists (select 1 from budget_projection_items(budget, 1) where part = 'card_debt' and (detail ->> 'paid')::numeric = amount) ok
+  from _load;
 select 'pay_statement: ödenen ekstre yaklaşanlarda yok' t,
        not exists (select 1 from budgets b, upcoming_payments(b.id) u, statement_overview(b.id) o
                     where b.name = 'Yeni' and u.kind = 'card_due' and u.due_date = o.due_date and o.phase = 'paid') ok;
@@ -1125,3 +1131,12 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002
 select 'işlemler: üye olmayan düzenli kayıtları da göremez' t, not exists (select 1 from transaction_list(budget, p_recurring => true)) ok from _r;
 reset role;
 delete from recurring_items where id in (select inc from _r union select rent from _r);
+-- projeksiyon: kredi eklenirken ödenmiş sayılan taksit, vadesinin döneminde yükte kalır
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select 'projeksiyon: ödenmiş sayılan kredi taksitleri dönem yükünde, satırlarla toplam aynı' t,
+       (select count(*) = 3 and bool_and(amount = 15000) from projection_loans_paid(b.id, current_date - 100, current_date - 1) where name = 'Taşıt')
+   and not exists (select 1 from projection_loans_paid(b.id, current_date + 7, current_date + 300))
+   and (select fixed from budget_projection(b.id, 1)) = (select coalesce(sum(amount), 0) from budget_projection_items(b.id, 1) where part = 'fixed') ok
+  from budgets b where b.name = 'Nakit';
+reset role;

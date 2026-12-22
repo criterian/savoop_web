@@ -15,3 +15,11 @@ test('projeksiyon kalemi: taksit, ekstre ve tahmin açıklaması', () => {
   assert.equal(note(item('variable', { card: 'Maximiles', estimated: true })), 'Maximiles ekstresiyle · tahmini tutar');
   assert.equal(note(item('income', {})), '');
 });
+
+test('projeksiyon kalemi: ödenen ekstre, kredi taksiti ve gelen maaş işaretlenir', () => {
+  assert.match(note({ ...item('card_debt', { paid: 100 }), amount: 100 }), /ödendi$/);
+  assert.match(note({ ...item('card_debt', { paid: 40 }), amount: 100 }), /40,00.* ödendi$/);
+  assert.equal(note(item('card_debt', { paid: 0 })), '');
+  assert.equal(note(item('fixed', { paid: true })), 'ödendi');
+  assert.equal(note(item('income', { paid: true })), 'geldi');
+});
