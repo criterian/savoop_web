@@ -54,13 +54,20 @@ test('parseDateTR', async () => {
 });
 
 test('validateInstallment ve validateExpense', async () => {
-  const { validateInstallment, emptyInstallmentForm, validateExpense, emptyExpenseForm } = await import('../src/entries.ts');
+  const { validateInstallment, emptyInstallmentForm, ongoingLeft, validateExpense, emptyExpenseForm } = await import('../src/entries.ts');
   const bad = validateInstallment(emptyInstallmentForm('2026-11-30'));
   assert.ok(!bad.ok && bad.errors.cardId && bad.errors.amount && bad.errors.count && bad.errors.description);
   const good = validateInstallment({ ...emptyInstallmentForm('2026-11-30', 'c1'), description: 'Buzdolabı', amount: '22.050', count: '9' });
   assert.ok(good.ok && good.value.total === 22050 && good.value.monthly === null && good.value.purchaseDate === '2026-11-30');
   const monthly = validateInstallment({ ...emptyInstallmentForm('2026-11-30', 'c1'), description: 'Bilet', amountMode: 'monthly', amount: '1900', count: '3', deferCycles: '2' });
   assert.ok(monthly.ok && monthly.value.monthly === 1900 && monthly.value.deferCycles === 2);
+  // devam eden taksit: tarih yerine sıradaki taksit numarası
+  const old = { ...emptyInstallmentForm('2026-11-30', 'c1'), description: 'Eski', amountMode: 'monthly' as const, amount: '1000', count: '6', timing: 'ongoing' as const, currentSeq: '3', deferCycles: '2' };
+  const ongoing = validateInstallment(old, { debt: 5000, installments: 0, entered: 5000, enteredOn: '2026-11-30', included: 0 });
+  assert.ok(ongoing.ok && ongoing.value.purchaseDate === null && ongoing.value.currentSeq === 3 && ongoing.value.deferCycles === 0 && ongoing.value.inCardDebt);
+  assert.deepEqual(ongoingLeft(old), { count: 4, per: 1000, total: 4000 });
+  const over = validateInstallment({ ...old, currentSeq: '7' });
+  assert.ok(!over.ok && over.errors.currentSeq);
   const e = validateExpense({ ...emptyExpenseForm('2026-11-30'), amount: '450' });
   assert.ok(!e.ok && e.errors.categoryId);
   const r = validateExpense({ ...emptyExpenseForm('2026-11-30'), kind: 'refund', amount: '99,90' });

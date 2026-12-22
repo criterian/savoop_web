@@ -2,6 +2,7 @@
 // Kalan limit tahminidir: ödenmemiş ekstreler, bu dönemin harcamaları ve ekstreye girmemiş taksitlerin tamamı
 // limiti paylaşan bütün kartlar için düşülür.
 
+import type { CardDebt } from './card-debt.ts';
 import type { CardSummary } from './api.ts';
 import { resolveBank, type Bank } from './banks.ts';
 import type { ISODate } from './dates.ts';
@@ -9,10 +10,15 @@ import type { ISODate } from './dates.ts';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any };
 
-export async function fetchCardDebts(db: Db, budgetId: string, today: ISODate): Promise<Record<string, number>> {
+export async function fetchCardDebts(db: Db, budgetId: string, today: ISODate): Promise<Record<string, CardDebt>> {
   const { data, error } = await db.rpc('card_debts', { p_budget: budgetId, p_today: today });
   if (error) throw new Error(error.message);
-  return Object.fromEntries((data as { card_id: string; debt: number | string }[]).map((r) => [r.card_id, Number(r.debt)]));
+  return Object.fromEntries((data as {
+    card_id: string; debt: number; installment_debt: number; entered_debt: number | null; entered_on: ISODate | null; included_installments: number;
+  }[]).map((r) => [r.card_id, {
+    debt: Number(r.debt), installments: Number(r.installment_debt), entered: r.entered_debt == null ? null : Number(r.entered_debt),
+    enteredOn: r.entered_on, included: Number(r.included_installments),
+  }]));
 }
 
 /** Kartla aynı limiti kullanan bütün kartlar (kendisi dahil) */
@@ -29,9 +35,9 @@ export interface CardLimitInfo {
   remaining: number | null;
 }
 
-export function cardLimitInfo(cards: CardSummary[], debts: Record<string, number>, card: CardSummary): CardLimitInfo {
+export function cardLimitInfo(cards: CardSummary[], debts: Record<string, CardDebt>, card: CardSummary): CardLimitInfo {
   const group = cardsOnLimit(cards, card);
-  const cents = group.reduce((sum, c) => sum + Math.round((debts[c.id] ?? 0) * 100), 0);
+  const cents = group.reduce((sum, c) => sum + Math.round((debts[c.id]?.debt ?? 0) * 100), 0);
   return {
     limit: card.credit_limit, cardCount: group.length, used: cents / 100,
     remaining: card.credit_limit == null ? null : (Math.round(card.credit_limit * 100) - cents) / 100,

@@ -123,7 +123,7 @@ export function CardForm({ budgetId, editing, balance, banks = [], cards = [] }:
       </div>
       <fieldset className="flex flex-col gap-3 border-t border-line pt-4">
         <legend className="text-sm font-semibold">{t("cards.balance.title")}</legend>
-        <p className="-mt-1 text-xs text-muted">{t("cards.balance.intro")}</p>
+        <p className="-mt-1 text-xs text-muted">{t("cards.balance.intro")} {t("cards.balance.totalNote")}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field
             label={t("cards.balance.total")} inputMode="decimal" {...bindDebt("total")}

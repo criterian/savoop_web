@@ -1,4 +1,4 @@
-import { bankBadge, cardLimitInfo, fetchAccounts, fetchBanks, fetchCardBalance, fetchCardDebts, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
+import { bankBadge, cardDebtSplit, cardLimitInfo, fetchAccounts, fetchBanks, fetchCardBalance, fetchCardDebts, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -64,6 +64,7 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
         <ul className="grid gap-4 sm:grid-cols-2">
           {cards.map((c, i) => {
             const lim = cardLimitInfo(cards, debts, c);
+            const owed = cardDebtSplit(debts[c.id]);
             return (
             <li key={c.id} className={`flex flex-col gap-2 rounded-2xl p-5 text-white ${cardBg[i % cardBg.length]}`}>
               <div className="flex items-center justify-between gap-3">
@@ -78,6 +79,13 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
               </span>
               <span className="font-display text-3xl font-semibold tabular-nums">{lim.limit == null ? "—" : f.money(lim.limit)}</span>
               {lim.remaining == null ? null : <span className="text-sm font-semibold tabular-nums">{t("cards.limitRemaining", { amount: f.money(lim.remaining) })}</span>}
+              {owed ? (
+                <span className="flex flex-col gap-0.5 rounded-xl bg-white/10 px-3 py-2 tabular-nums">
+                  <span className="text-sm font-semibold">{t("cards.debtTotal", { amount: f.money(owed.total) })}</span>
+                  {owed.installments > 0 ? <span className="text-xs opacity-85">{t("cards.debtSplit", { installments: f.money(owed.installments), other: f.money(owed.other) })}</span> : null}
+                  {owed.over > 0 ? <span className="text-xs font-semibold">{t("cards.debtOver", { amount: f.money(owed.over) })}</span> : null}
+                </span>
+              ) : null}
               <span className="text-xs opacity-85">
                 {t("cards.dueLine", { day: f.ordinalDay(c.due_day) })} · {c.statement_day ? t("cards.cutLine", { day: f.ordinalDay(c.statement_day) }) : t("cards.cutDefault")}
               </span>

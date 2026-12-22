@@ -1053,3 +1053,33 @@ delete from accounts where name = 'Limit B';
 select 'ortak limit: tek kart kalınca grup kalkar, limit kalır' t, c.limit_group is null and c.credit_limit = 60000 ok
   from credit_cards c join accounts a on a.id = c.account_id where a.name = 'Limit A';
 reset role;
+-- karta girilen borcun içindeki taksitler: toplam değişmez, taksitler aylara dağılır
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+create temp table _d as select add_card('10000000-0000-0000-0000-000000000001', 'Borçlu', 12) card;
+select set_card_balance((select card from _d), null, null, 10000);
+create temp table _p as select add_installment_plan('10000000-0000-0000-0000-000000000001', (select card from _d), 'Eski', current_date, 6, null, 1000,
+  p_in_card_debt => true, p_current_seq => 3) id;
+select 'borçtaki taksit: toplam borç değişmez, 4 taksit ayrılır' t,
+       debt = 10000 and installment_debt = 4000 and entered_debt = 10000 and included_installments = 4000 and entered_on = current_date ok
+  from card_debts('10000000-0000-0000-0000-000000000001') where card_id = (select card from _d);
+select 'borçtaki taksit: açık ekstre 6000 + 1000, geçmiş ekstreye borç yazılmaz' t,
+       (select total from v_statement_totals where card_account_id = (select card from _d) and statement_date >= current_date order by statement_date limit 1) = 7000
+   and not exists (select 1 from v_statement_totals where card_account_id = (select card from _d) and statement_date < current_date and remaining > 0) ok;
+select 'borçtaki taksit: 2/6 ödenmiş, kalan 4000' t, paid_count = 2 and remaining_amount = 4000 and per_installment = 1000 and in_card_debt ok
+  from installment_overview('10000000-0000-0000-0000-000000000001') where id = (select id from _p);
+select update_installment_plan((select id from _p), (select card from _d), 'Eski', (select purchase_date from installment_plans where id = (select id from _p)), 6, null, 1000);
+select 'borçtaki taksit: eski istemciyle düzenlemede işaret korunur' t, debt = 10000 and included_installments = 4000 ok
+  from card_debts('10000000-0000-0000-0000-000000000001') where card_id = (select card from _d);
+select update_installment_plan((select id from _p), (select card from _d), 'Eski', (select purchase_date from installment_plans where id = (select id from _p)), 6, null, 1000, 0, false);
+select 'borçtaki taksit: işaret kalkınca borca eklenir' t, debt = 14000 and included_installments = 0 ok
+  from card_debts('10000000-0000-0000-0000-000000000001') where card_id = (select card from _d);
+select update_installment_plan((select id from _p), (select card from _d), 'Eski', (select purchase_date from installment_plans where id = (select id from _p)), 6, null, 3000, 0, true);
+select 'borçtaki taksit: girilen borcu aşarsa devreden eksiye düşmez' t, debt = 12000 and included_installments = 12000 ok
+  from card_debts('10000000-0000-0000-0000-000000000001') where card_id = (select card from _d);
+delete from installment_plans where id = (select id from _p);
+select add_installment_plan('10000000-0000-0000-0000-000000000001', (select card from _d), 'Yeni', current_date, 3, 900);
+select 'yeni taksit: borca eklenir, girilen tutar durur' t, debt = 10900 and entered_debt = 10000 and included_installments = 0 ok
+  from card_debts('10000000-0000-0000-0000-000000000001') where card_id = (select card from _d);
+delete from accounts where id = (select card from _d);
+reset role;

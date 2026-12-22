@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  addInstallmentPlan, emptyInstallmentForm, entryErrorMessage, installmentFormFrom, parseAmount, updateInstallmentPlan,
-  validateInstallment, type InstallmentForm as Form, type InstallmentRow, type FieldErrors,
+  addInstallmentPlan, cardDebtChoice, emptyInstallmentForm, entryErrorMessage, installmentFormFrom, ongoingLeft, parseAmount, parseDateTR, updateInstallmentPlan,
+  validateInstallment, type CardDebt, type InstallmentForm as Form, type InstallmentRow, type FieldErrors,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,12 +10,13 @@ import { useState, type FormEvent } from "react";
 
 import { Button, DateField, Field, Notice, TimeField } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { Pills } from "@/components/pills";
 import { SearchSelect } from "@/components/search-select";
 import { useI18n } from "@/i18n/client";
 
 export function InstallmentForm({
-  budgetId, today, cards, editing,
-}: { budgetId: string; today: string; cards: { id: string; name: string }[]; editing?: InstallmentRow | null }) {
+  budgetId, today, cards, debts, editing,
+}: { debts: Record<string, CardDebt>; budgetId: string; today: string; cards: { id: string; name: string }[]; editing?: InstallmentRow | null }) {
   const router = useRouter();
   const { t, f: fmt } = useI18n();
   const initial = () => (editing ? installmentFormFrom(editing) : emptyInstallmentForm(today, cards.length === 1 ? cards[0].id : null));
@@ -23,7 +24,7 @@ export function InstallmentForm({
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
-  const bind = (k: "description" | "amount" | "count" | "purchaseDate" | "purchaseTime" | "deferCycles") => ({
+  const bind = (k: "description" | "amount" | "count" | "purchaseDate" | "purchaseTime" | "deferCycles" | "currentSeq") => ({
     name: `inst-${k}`,
     value: form[k],
     onChange: (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value })),
@@ -34,9 +35,13 @@ export function InstallmentForm({
   const n = Number(form.count);
   const preview = amt && n >= 1 && n <= 60 ? (form.amountMode === "total" ? `${fmt.number(n)} × ${fmt.money(amt / n)}` : t("common.totalAmount", { amount: fmt.money(amt * n) })) : null;
 
+  const debt = form.cardId ? debts[form.cardId] : undefined;
+  const inDebt = cardDebtChoice(form, parseDateTR(form.purchaseDate), debt);
+  const left = ongoingLeft(form);
+
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const r = validateInstallment(form);
+    const r = validateInstallment(form, debt);
     if (!r.ok) {
       setErrors(r.errors);
       return;
@@ -84,9 +89,34 @@ export function InstallmentForm({
         </fieldset>
         <Field label={t("form.withUnit", { label: t(form.amountMode === "total" ? "installments.total" : "installments.monthly"), unit: fmt.currencySymbol("TRY") })} placeholder={t("form.example", { value: fmt.number(22050) })} inputMode="decimal" {...bind("amount")} />
         <Field label={t("installments.count")} placeholder={t("form.example", { value: fmt.number(9) })} inputMode="numeric" maxLength={2} hint={preview ?? undefined} {...bind("count")} />
-        <DateField label={t("installments.date")} hint={t("installments.dateHint")} {...bind("purchaseDate")} />
-        <TimeField label={t("form.timeOptional")} {...bind("purchaseTime")} />
-        <Field label={t("installments.defer")} placeholder={t("form.example", { value: fmt.number(3) })} inputMode="numeric" maxLength={2} {...bind("deferCycles")} />
+        <div className="sm:col-span-2">
+          <Pills
+            legend={t("installments.timing")} name="inst-timing" value={form.timing}
+            options={[{ value: "new", label: t("installments.timingNew") }, { value: "ongoing", label: t("installments.timingOngoing") }]}
+            onChange={(timing) => setForm((f) => ({ ...f, timing }))}
+          />
+        </div>
+        {form.timing === "ongoing" ? (
+          <Field
+            label={t("installments.currentSeq")} placeholder={t("form.example", { value: fmt.number(3) })} inputMode="numeric" maxLength={2} {...bind("currentSeq")}
+            hint={left ? t("installments.left", { amount: `${fmt.number(left.count)} × ${fmt.money(left.per)} = ${fmt.money(left.total)}` }) : t("installments.currentSeqHint")}
+          />
+        ) : (
+          <>
+            <DateField label={t("installments.date")} hint={t("installments.dateHint")} {...bind("purchaseDate")} />
+            <TimeField label={t("form.timeOptional")} {...bind("purchaseTime")} />
+            <Field label={t("installments.defer")} placeholder={t("form.example", { value: fmt.number(3) })} inputMode="numeric" maxLength={2} {...bind("deferCycles")} />
+          </>
+        )}
+        {inDebt.ask ? (
+          <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-surface-alt p-3 sm:col-span-2">
+            <input type="checkbox" name="inst-in-debt" className="mt-1" checked={inDebt.on} onChange={(e) => setForm((f) => ({ ...f, inCardDebt: e.target.checked }))} />
+            <span className="flex flex-col gap-0.5">
+              <span className="text-sm font-semibold">{t("installments.inCardDebt")}</span>
+              <span className="text-xs text-muted">{t("installments.inCardDebtHint")}</span>
+            </span>
+          </label>
+        ) : null}
       </div>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       {editing ? <Notice>{t("installments.editNotice")}</Notice> : null}

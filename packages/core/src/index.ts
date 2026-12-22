@@ -22,4 +22,5 @@ export * from './feedback.ts';
 export * from './i18n/index.ts';
 export * from './app-status.ts';
 export * from './card-balance.ts';
+export * from './card-debt.ts';
 export * from './card-limit.ts';

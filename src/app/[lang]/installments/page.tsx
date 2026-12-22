@@ -1,4 +1,4 @@
-import { fetchCards, fetchInstallments } from "@savoop/core";
+import { fetchCardDebts, fetchCards, fetchInstallments } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -29,7 +29,7 @@ async function Installments({ searchParams }: { searchParams: PageProps<"/[lang]
   const { supabase, budget } = await requireBudget();
   const { t, f } = await getI18n();
   const today = todayISO();
-  const [rows, cards] = await Promise.all([fetchInstallments(supabase, budget.id, today), fetchCards(supabase, budget.id)]);
+  const [rows, cards, debts] = await Promise.all([fetchInstallments(supabase, budget.id, today), fetchCards(supabase, budget.id), fetchCardDebts(supabase, budget.id, today)]);
   const editing = rows.find((r) => r.id === edit) ?? null;
   const remaining = rows.reduce((s, r) => s + r.remaining_amount, 0);
   return (
@@ -67,7 +67,7 @@ async function Installments({ searchParams }: { searchParams: PageProps<"/[lang]
         )}
       </section>
       {cards.length ? (
-        <InstallmentForm key={editing?.id ?? "new"} editing={editing} budgetId={budget.id} today={today} cards={cards.map((c) => ({ id: c.id, name: c.name }))} />
+        <InstallmentForm key={editing?.id ?? "new"} editing={editing} budgetId={budget.id} today={today} debts={debts} cards={cards.map((c) => ({ id: c.id, name: c.name }))} />
       ) : (
         <p className="rounded-2xl border border-line bg-surface p-5 text-sm text-muted">
           {t.rich("installments.needCard", { link: <Link key="l" href="/cards?yeni=1#duzenle" className="font-semibold text-primary underline-offset-2 hover:underline">{t("installments.needCardLink")}</Link> })}

@@ -7,6 +7,7 @@ import type { ISODate } from './dates.ts';
 import { dbErrorMessage } from './db-errors.ts';
 import { getInputLocale, inputNumber, parseLocaleNumber } from './i18n/format.ts';
 import { msg, type MessageKey, type Msg } from './i18n/translate.ts';
+import { cardDebtChoice, type CardDebt } from './card-debt.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -281,9 +282,16 @@ export interface InstallmentForm {
   purchaseDate: string; // GG.AA.YYYY
   purchaseTime: string; // SS:DD, boş olabilir
   deferCycles: string;
+  /** new: tarihiyle girilen alışveriş; ongoing: sıradaki taksit numarasıyla girilen eski plan */
+  timing: 'new' | 'ongoing';
+  /** ongoing: sıradaki (kesilmemiş) ekstreye düşen taksitin numarası */
+  currentSeq: string;
+  /** karta girilen toplam borcun içinde; null: kullanıcı seçmedi (cardDebtChoice karar verir) */
+  inCardDebt: boolean | null;
 }
 export const emptyInstallmentForm = (today: ISODate, cardId: string | null = null, time = ''): InstallmentForm => ({
   cardId, description: '', amountMode: 'total', amount: '', count: '', purchaseDate: formatDateTR(today), purchaseTime: time, deferCycles: '',
+  timing: 'new', currentSeq: '', inCardDebt: null,
 });
 
 export interface InstallmentInput {
@@ -292,13 +300,16 @@ export interface InstallmentInput {
   total: number | null;
   monthly: number | null;
   count: number;
-  purchaseDate: ISODate;
+  /** devam eden taksitte null: sunucu sıradaki taksitten hesaplar */
+  purchaseDate: ISODate | null;
   /** SS:DD ya da null (düzenlemede kayıtlı saat korunur) */
   time: string | null;
   deferCycles: number;
+  currentSeq: number | null;
+  inCardDebt: boolean;
 }
 
-export function validateInstallment(f: InstallmentForm): Result<InstallmentInput, keyof InstallmentForm> {
+export function validateInstallment(f: InstallmentForm, debt?: CardDebt): Result<InstallmentInput, keyof InstallmentForm> {
   const errors: FieldErrors<keyof InstallmentForm> = {};
   if (!f.cardId) errors.cardId = msg('validation.installmentCard');
   const description = f.description.trim();
@@ -307,12 +318,18 @@ export function validateInstallment(f: InstallmentForm): Result<InstallmentInput
   if (amount == null || amount <= 0) errors.amount = f.amountMode === 'total' ? msg('validation.totalAmount') : msg('validation.monthlyAmount');
   const count = Number(f.count.trim());
   if (!/^\d{1,2}$/.test(f.count.trim()) || count < 1 || count > 60) errors.count = msg('validation.installmentCount');
-  const purchaseDate = parseDateTR(f.purchaseDate);
-  if (!purchaseDate) errors.purchaseDate = msg('validation.date');
-  const t = optionalTime(f.purchaseTime);
+  const ongoing = f.timing === 'ongoing';
+  let currentSeq: number | null = null;
+  if (ongoing) {
+    currentSeq = Number(f.currentSeq.trim());
+    if (!/^\d{1,2}$/.test(f.currentSeq.trim()) || currentSeq < 1 || (!errors.count && currentSeq > count)) errors.currentSeq = msg('validation.currentInstallment');
+  }
+  const purchaseDate = ongoing ? null : parseDateTR(f.purchaseDate);
+  if (!ongoing && !purchaseDate) errors.purchaseDate = msg('validation.date');
+  const t = ongoing ? { time: null, error: null } : optionalTime(f.purchaseTime);
   if (t.error) errors.purchaseTime = t.error;
   let deferCycles = 0;
-  if (f.deferCycles.trim()) {
+  if (!ongoing && f.deferCycles.trim()) {
     deferCycles = Number(f.deferCycles.trim());
     if (!Number.isInteger(deferCycles) || deferCycles < 0 || deferCycles > 12) errors.deferCycles = msg('validation.deferCycles');
   }
@@ -320,16 +337,29 @@ export function validateInstallment(f: InstallmentForm): Result<InstallmentInput
   return {
     ok: true,
     value: {
-      cardId: f.cardId!, description, count, purchaseDate: purchaseDate!, time: t.time, deferCycles,
+      cardId: f.cardId!, description, count, purchaseDate, time: t.time, deferCycles, currentSeq,
+      inCardDebt: cardDebtChoice(f, purchaseDate, debt).on,
       total: f.amountMode === 'total' ? amount : null, monthly: f.amountMode === 'monthly' ? amount : null,
     },
   };
+}
+
+/** Devam eden taksitte bu taksitle birlikte kalanlar; alanlar eksikse null */
+export function ongoingLeft(f: InstallmentForm): { count: number; per: number; total: number } | null {
+  const amount = parseAmount(f.amount);
+  const n = Number(f.count);
+  const seq = Number(f.currentSeq);
+  if (f.timing !== 'ongoing' || !amount || !Number.isInteger(n) || !Number.isInteger(seq) || n < 1 || n > 60 || seq < 1 || seq > n) return null;
+  const per = f.amountMode === 'total' ? Math.round((amount / n) * 100) / 100 : amount;
+  const count = n - seq + 1;
+  return { count, per, total: Math.round(per * count * 100) / 100 };
 }
 
 export async function addInstallmentPlan(db: Db, budgetId: string, i: InstallmentInput): Promise<string> {
   const { data, error } = await withEntryTime(db.rpc('add_installment_plan', {
     p_budget: budgetId, p_card: i.cardId, p_description: i.description, p_purchase_date: i.purchaseDate,
     p_count: i.count, p_total: i.total, p_monthly: i.monthly, p_defer_cycles: i.deferCycles,
+    p_in_card_debt: i.inCardDebt, p_current_seq: i.currentSeq,
   }), i.time);
   if (error) throw new Error(error.message);
   return data as string;
@@ -358,6 +388,8 @@ export interface InstallmentRow {
   entry_mode: 'total' | 'monthly' | 'each';
   monthly_amount: number | null;
   defer_cycles: number;
+  /** karta girilen toplam borcun içinde */
+  in_card_debt: boolean;
 }
 
 export async function fetchInstallments(db: Db, budgetId: string, today: ISODate): Promise<InstallmentRow[]> {
@@ -763,12 +795,14 @@ export const installmentFormFrom = (i: InstallmentRow): InstallmentForm => ({
   amount: amountText(i.entry_mode === 'monthly' ? i.monthly_amount : i.total_amount),
   count: String(i.installment_count), purchaseDate: formatDateTR(i.purchase_date), purchaseTime: i.purchase_time?.slice(0, 5) ?? '',
   deferCycles: i.defer_cycles ? String(i.defer_cycles) : '',
+  timing: 'new', currentSeq: '', inCardDebt: i.in_card_debt,
 });
 
 export async function updateInstallmentPlan(db: Db, planId: string, i: InstallmentInput): Promise<void> {
   const { error } = await withEntryTime(db.rpc('update_installment_plan', {
     p_plan: planId, p_card: i.cardId, p_description: i.description, p_purchase_date: i.purchaseDate,
     p_count: i.count, p_total: i.total, p_monthly: i.monthly, p_defer_cycles: i.deferCycles,
+    p_in_card_debt: i.inCardDebt, p_current_seq: i.currentSeq,
   }), i.time);
   if (error) throw new Error(error.message);
 }
