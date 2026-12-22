@@ -723,6 +723,23 @@ export async function fetchOccurrences(db: Db, budgetId: string, today: ISODate)
   }));
 }
 
+/** Hesap hareketleri satırı: elle girilen işlem ya da gerçekleşen düzenli gelir / ödeme */
+export type PeriodMovement =
+  | { type: 'entry'; date: ISODate; row: TransactionRow }
+  | { type: 'recurring'; date: ISODate; kind: 'income' | 'expense'; amount: number; row: OccurrenceRow };
+
+/** Dönemin işlemleri ile geldi / ödendi (karttakilerde ekstreye işlendi) olan düzenli kayıtlar, yeniden eskiye */
+export function periodMovements(rows: TransactionRow[], occurrences: OccurrenceRow[], start: ISODate, end: ISODate): PeriodMovement[] {
+  const recurring = occurrences.flatMap((o): PeriodMovement[] => {
+    const amount = o.actual_amount ?? o.expected_amount;
+    if (o.phase !== 'done' || amount == null || o.due_date < start || o.due_date > end) return [];
+    return [{ type: 'recurring', date: o.due_date, kind: o.kind === 'income' ? 'income' : 'expense', amount, row: o }];
+  });
+  // Sıralama kararlı: aynı günde işlemler kendi sırasıyla, düzenli kayıtlar arkalarından
+  return [...rows.map((row): PeriodMovement => ({ type: 'entry', date: row.occurred_on, row })), ...recurring]
+    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}
+
 /** Gerçek tutarı kaydet; paid: ödendi / geldi (karttakilerde yalnızca tutar) */
 export async function setOccurrenceAmount(db: Db, id: string, amount: number, paid = true): Promise<void> {
   const { error } = await db.rpc('set_occurrence_amount', { p_occurrence: id, p_amount: amount, p_paid: paid });

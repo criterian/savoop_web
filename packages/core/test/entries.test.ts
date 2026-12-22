@@ -158,3 +158,20 @@ test('kayıt saati: boş, geçerli, geçersiz', async () => {
   withEntryTime(q, null);
   assert.deepEqual(seen, ['x-entry-time=14:30']);
 });
+
+test('periodMovements: geldi / ödendi işaretli düzenli kayıtlar dönem listesine girer', async () => {
+  const { periodMovements } = await import('../src/entries.ts');
+  type Occ = Parameters<typeof periodMovements>[1][number];
+  type Txn = Parameters<typeof periodMovements>[0][number];
+  const occ = (x: Partial<Occ>): Occ => ({
+    id: 'o', item_id: 'i', kind: 'income', name: 'Maaş', account_name: 'Banka', on_card: false, due_date: '2026-12-15',
+    expected_amount: 90000, actual_amount: null, estimate_method: 'fixed', phase: 'done', ...x,
+  });
+  const txn = (id: string, occurred_on: Txn['occurred_on']) => ({ id, occurred_on, kind: 'expense', amount: 10 }) as Txn;
+  const list = periodMovements([txn('yeni', '2026-12-20'), txn('aynı gün', '2026-12-15')], [
+    occ({ id: 'maaş', actual_amount: 91230.76 }), occ({ id: 'kira', kind: 'fixed_expense', due_date: '2026-12-31' }),
+    occ({ id: 'bekleyen', phase: 'upcoming', due_date: '2027-01-05' }), occ({ id: 'önceki dönem', due_date: '2026-12-14' }),
+  ], '2026-12-15', '2027-01-14');
+  assert.deepEqual(list.map((m) => m.row.id), ['kira', 'yeni', 'aynı gün', 'maaş']);
+  assert.deepEqual(list.filter((m) => m.type === 'recurring').map((m) => [m.kind, m.amount]), [['expense', 90000], ['income', 91230.76]]);
+});
