@@ -495,8 +495,7 @@ select 'net varlık: nakit, varlıklar, alacak ve borç parçaları' t,
   from budgets b where b.name = 'Nakit';
 select 'net varlık: kesilmemiş ekstrelerdeki gelecek düzenli ödemeler kart borcuna sayılmaz' t,
        (select -n.amount from net_worth_parts(b.id) n where n.part = 'cards')
-       = (select coalesce(sum(case when t.statement_date <= current_date then t.remaining else greatest(t.purchases + t.installments - t.paid, 0) end), 0)
-            from v_statement_totals t join card_statements s on s.id = t.statement_id where t.budget_id = b.id and s.status <> 'paid')
+       = (select sum(d.debt) from card_debts(b.id) d)
    and (select -n.amount from net_worth_parts(b.id) n where n.part = 'cards')
        < (select sum(t.remaining) from v_statement_totals t join card_statements s on s.id = t.statement_id where t.budget_id = b.id and s.status <> 'paid') ok
   from budgets b where exists (select 1 from recurring_items i join credit_cards c on c.account_id = i.account_id where i.budget_id = b.id)
@@ -1045,6 +1044,11 @@ select 'ortak limit: bir kartta değişen tutar diğerine de yazılır' t, bool_
   from credit_cards c join accounts a on a.id = c.account_id where a.name in ('Limit A', 'Limit B');
 select 'kart borcu: harcaması olmayan kart 0' t,
        (select debt from card_debts('10000000-0000-0000-0000-000000000001') d join accounts a on a.id = d.card_id where a.name = 'Limit A') = 0 ok;
+create temp table _nw as select amount from net_worth_parts('10000000-0000-0000-0000-000000000001') where part = 'cards';
+select set_card_balance((select id from accounts where name = 'Limit A'), null, null, 1500);
+select 'net varlık: açık ekstreye girilen devreden borç kart borcuna sayılır' t,
+       n.amount = w.amount - 1500 and -n.amount = (select sum(d.debt) from card_debts('10000000-0000-0000-0000-000000000001') d) ok
+  from net_worth_parts('10000000-0000-0000-0000-000000000001') n, _nw w where n.part = 'cards';
 delete from accounts where name = 'Limit B';
 select 'ortak limit: tek kart kalınca grup kalkar, limit kalır' t, c.limit_group is null and c.credit_limit = 60000 ok
   from credit_cards c join accounts a on a.id = c.account_id where a.name = 'Limit A';
