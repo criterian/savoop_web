@@ -1031,3 +1031,21 @@ select 'kur alarmı: Pro olmayan kuramaz' t, error_of($$select save_rate_alert('
 reset role;
 update subscriptions set status = 'active' where user_id = '00000000-0000-0000-0000-000000000001';
 select 'kur alarmı: fiyat yazımı' t, tr_price(45.123) = '45,12 ₺' and tr_price(1234.5) = '1.234,50 ₺' and tr_price(0.0532) = '0,0532 ₺' ok;
+-- ortak kart limiti: iki yeni kart tek limite bağlanır, tutar iki kartta birlikte değişir, silinince grup kalkar
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select add_card('10000000-0000-0000-0000-000000000001', 'Limit A', 12, null, 50000);
+select add_card('10000000-0000-0000-0000-000000000001', 'Limit B', 20);
+select share_card_limit((select id from accounts where name = 'Limit B'), (select id from accounts where name = 'Limit A'));
+select 'ortak limit: boş limitli kart diğerinin limitini alır' t,
+       count(*) = 2 and count(distinct c.limit_group) = 1 and bool_and(c.credit_limit = 50000) ok
+  from credit_cards c join accounts a on a.id = c.account_id where a.name in ('Limit A', 'Limit B') and c.limit_group is not null;
+select update_card((select id from accounts where name = 'Limit B'), 'Limit B', 20, null, 60000);
+select 'ortak limit: bir kartta değişen tutar diğerine de yazılır' t, bool_and(c.credit_limit = 60000) ok
+  from credit_cards c join accounts a on a.id = c.account_id where a.name in ('Limit A', 'Limit B');
+select 'kart borcu: harcaması olmayan kart 0' t,
+       (select debt from card_debts('10000000-0000-0000-0000-000000000001') d join accounts a on a.id = d.card_id where a.name = 'Limit A') = 0 ok;
+delete from accounts where name = 'Limit B';
+select 'ortak limit: tek kart kalınca grup kalkar, limit kalır' t, c.limit_group is null and c.credit_limit = 60000 ok
+  from credit_cards c join accounts a on a.id = c.account_id where a.name = 'Limit A';
+reset role;

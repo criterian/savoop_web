@@ -1,4 +1,4 @@
-import { bankBadge, fetchAccounts, fetchBanks, fetchCardBalance, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
+import { bankBadge, cardLimitInfo, fetchAccounts, fetchBanks, fetchCardBalance, fetchCardDebts, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
@@ -37,8 +37,9 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
   const { supabase, budget } = await requireBudget();
   const { t, f } = await getI18n();
   const today = todayISO();
-  const [cards, statements, accounts, banks] = await Promise.all([
+  const [cards, statements, accounts, banks, debts] = await Promise.all([
     fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today), fetchBanks(supabase),
+    fetchCardDebts(supabase, budget.id, today),
   ]);
   const editing = cards.find((c) => c.id === edit) ?? null;
   const balance = editing ? await fetchCardBalance(supabase, editing.id) : null;
@@ -56,12 +57,14 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
       )}
       {editing || yeni ? (
         <FormDrawer closeHref="/cards" label={editing ? t("common.editTitle", { name: editing.name }) : t("cards.add")}>
-          <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} balance={balance} banks={banks} />
+          <CardForm key={editing?.id ?? "new"} budgetId={budget.id} editing={editing} balance={balance} banks={banks} cards={cards} />
         </FormDrawer>
       ) : null}
       {!stTab && cards.length ? (
         <ul className="grid gap-4 sm:grid-cols-2">
-          {cards.map((c, i) => (
+          {cards.map((c, i) => {
+            const lim = cardLimitInfo(cards, debts, c);
+            return (
             <li key={c.id} className={`flex flex-col gap-2 rounded-2xl p-5 text-white ${cardBg[i % cardBg.length]}`}>
               <div className="flex items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-2.5">
@@ -70,8 +73,11 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
                 </span>
                 {c.last4 ? <span className="text-sm opacity-85">•••• {c.last4}</span> : null}
               </div>
-              <span className="text-xs opacity-85">{t("cards.limit")}</span>
-              <span className="font-display text-3xl font-semibold tabular-nums">{c.credit_limit == null ? "—" : f.money(c.credit_limit)}</span>
+              <span className="text-xs opacity-85">
+                {lim.cardCount > 1 ? t("cards.limitShared", { cards: t("cards.count", { count: lim.cardCount }) }) : t("cards.limit")}
+              </span>
+              <span className="font-display text-3xl font-semibold tabular-nums">{lim.limit == null ? "—" : f.money(lim.limit)}</span>
+              {lim.remaining == null ? null : <span className="text-sm font-semibold tabular-nums">{t("cards.limitRemaining", { amount: f.money(lim.remaining) })}</span>}
               <span className="text-xs opacity-85">
                 {t("cards.dueLine", { day: f.ordinalDay(c.due_day) })} · {c.statement_day ? t("cards.cutLine", { day: f.ordinalDay(c.statement_day) }) : t("cards.cutDefault")}
               </span>
@@ -81,7 +87,8 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
                 <DeleteButton kind="card" id={c.id} name={c.name} />
               </span>
             </li>
-          ))}
+            );
+          })}
         </ul>
       ) : null}
       {stTab && cards.length ? <MovementHint>{t("cards.movementHint")}</MovementHint> : null}

@@ -52,6 +52,8 @@ export interface CardSummary {
   name: string;
   last4: string | null;
   credit_limit: number | null;
+  /** aynı değeri taşıyan kartlar tek limiti kullanır; null: kendi limiti */
+  limit_group: string | null;
   due_day: number;
   statement_day: number | null;
   /** Kart bazında asgari ödeme oranı (boşsa bütçe/ülke oranı) */
@@ -224,10 +226,10 @@ export async function fetchUpcoming(db: Db, budgetId: string, from: ISODate, day
 
 export async function fetchCards(db: Db, budgetId: string): Promise<CardSummary[]> {
   const rows = await unwrap<
-    { id: string; name: string; bank_code?: string | null; credit_cards: { last4: string | null; credit_limit: number | null; due_day: number; statement_day: number | null; min_payment_rate: number | null } | null }[]
+    { id: string; name: string; bank_code?: string | null; credit_cards: { last4: string | null; credit_limit: number | null; limit_group: string | null; due_day: number; statement_day: number | null; min_payment_rate: number | null } | null }[]
   >(
     db.from('accounts')
-      .select('id, name, bank_code, credit_cards(last4, credit_limit, due_day, statement_day, min_payment_rate)')
+      .select('id, name, bank_code, credit_cards(last4, credit_limit, limit_group, due_day, statement_day, min_payment_rate)')
       .eq('budget_id', budgetId)
       .eq('kind', 'credit_card')
       .is('deleted_at', null)
@@ -236,6 +238,7 @@ export async function fetchCards(db: Db, budgetId: string): Promise<CardSummary[
   return rows.map((r) => ({
     id: r.id, name: r.name, last4: r.credit_cards?.last4 ?? null,
     credit_limit: r.credit_cards?.credit_limit == null ? null : Number(r.credit_cards.credit_limit),
+    limit_group: r.credit_cards?.limit_group ?? null,
     due_day: r.credit_cards?.due_day ?? 0,
     statement_day: r.credit_cards?.statement_day ?? null,
     min_payment_rate: r.credit_cards?.min_payment_rate == null ? null : Number(r.credit_cards.min_payment_rate),
