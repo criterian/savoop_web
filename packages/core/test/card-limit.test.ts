@@ -68,6 +68,9 @@ test('taksit girilen borcun içinde mi: tarih ve türe göre sorulur, seçim kor
   assert.deepEqual(cardDebtChoice(auto, '2026-10-01', owe(100)), { ask: false, on: false });
   assert.deepEqual(cardDebtChoice({ timing: 'ongoing', inCardDebt: null }, null, d), { ask: true, on: true });
   assert.deepEqual(cardDebtChoice({ timing: 'ongoing', inCardDebt: false }, null, d), { ask: true, on: false });
+  // borç girilmemişken ya da bilgisi eskiyken devam eden taksit yine borcun içinde kaydedilir
+  assert.deepEqual(cardDebtChoice({ timing: 'ongoing', inCardDebt: null }, null, owe(0)), { ask: false, on: true });
+  assert.deepEqual(cardDebtChoice({ timing: 'ongoing', inCardDebt: null }, null, undefined), { ask: false, on: true });
   // işaretli planın kartında borç bilgisi artık yoksa da işaret korunur
   assert.deepEqual(cardDebtChoice({ timing: 'new', inCardDebt: true }, '2026-10-01', undefined), { ask: true, on: true });
 });

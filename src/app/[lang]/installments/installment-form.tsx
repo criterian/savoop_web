@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  addInstallmentPlan, cardDebtChoice, emptyInstallmentForm, entryErrorMessage, installmentFormFrom, ongoingLeft, parseAmount, parseDateTR, updateInstallmentPlan,
+  addInstallmentPlan, cardDebtChoice, emptyInstallmentForm, entryErrorMessage, fetchCardDebts, installmentFormFrom, ongoingLeft, parseAmount, parseDateTR, updateInstallmentPlan,
   validateInstallment, type CardDebt, type InstallmentForm as Form, type InstallmentRow, type FieldErrors,
 } from "@savoop/core";
 import Link from "next/link";
@@ -41,7 +41,7 @@ export function InstallmentForm({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const r = validateInstallment(form, debt);
+    let r = validateInstallment(form, debt);
     if (!r.ok) {
       setErrors(r.errors);
       return;
@@ -50,6 +50,9 @@ export function InstallmentForm({
     setBusy(true);
     setMsg(null);
     try {
+      // Form açıkken karta borç girilmiş olabilir: kullanıcı seçmediyse karar güncel borca göre verilir
+      if (form.inCardDebt === null) r = validateInstallment(form, (await fetchCardDebts(createClient(), budgetId, today))[r.value.cardId]);
+      if (!r.ok) return;
       if (editing) {
         await updateInstallmentPlan(createClient(), editing.id, r.value);
         router.push("/installments");

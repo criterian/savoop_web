@@ -1083,3 +1083,17 @@ select 'yeni taksit: borca eklenir, girilen tutar durur' t, debt = 10900 and ent
   from card_debts('10000000-0000-0000-0000-000000000001') where card_id = (select card from _d);
 delete from accounts where id = (select card from _d);
 reset role;
+
+-- borç taksitten sonra girilirse: devam eden taksit yine borcun içinde kalır
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+create temp table _d2 as select add_card('10000000-0000-0000-0000-000000000001', 'Sonradan', 12) card;
+select add_installment_plan('10000000-0000-0000-0000-000000000001', (select card from _d2), 'Eski', current_date, 6, null, 1000,
+  p_in_card_debt => true, p_current_seq => 6);
+select 'önce taksit: borç girilmemişse kalan taksit borçtur' t, debt = 1000 ok
+  from card_debts('10000000-0000-0000-0000-000000000001') where card_id = (select card from _d2);
+select set_card_balance((select card from _d2), null, null, 5000);
+select 'önce taksit: sonradan girilen toplam borcun içinde kalır' t, debt = 5000 and installment_debt = 1000 ok
+  from card_debts('10000000-0000-0000-0000-000000000001') where card_id = (select card from _d2);
+delete from accounts where id = (select card from _d2);
+reset role;

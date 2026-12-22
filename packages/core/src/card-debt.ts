@@ -33,6 +33,7 @@ export function cardDebtChoice(
   const ongoing = f.timing === 'ongoing';
   const entered = debt?.entered != null && debt.enteredOn != null;
   const ask = f.inCardDebt === true || (entered && (ongoing || (purchaseDate != null && purchaseDate <= debt.enteredOn!)));
-  const auto = entered && (ongoing || (purchaseDate != null && purchaseDate < debt.enteredOn!));
-  return { ask, on: ask && (f.inCardDebt ?? auto) };
+  // Devam eden taksit borç girilmemiş (ya da bilgisi gelmemiş) kartta da içinde sayılır: borç sonradan girilince iki kez sayılmaz
+  const auto = ongoing || (entered && purchaseDate != null && purchaseDate < debt.enteredOn!);
+  return { ask, on: f.inCardDebt ?? auto };
 }
