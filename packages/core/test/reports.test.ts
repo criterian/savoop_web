@@ -55,7 +55,7 @@ test('zaman dilimi, önceki aralık ve yüzde değişim', async () => {
 test('CSV: Türkçe Excel biçimi, işaret, kaçış ve formül koruması', () => {
   const base = {
     occurred_time: null, currency: 'TRY', counter_amount: null, category_id: null, account_id: 'a', account_kind: 'bank',
-    counter_account: null, created_by_name: 'Ali', refund_of: null, occurrence_id: null,
+    counter_account: null, created_by_name: 'Ali', refund_of: null, occurrence_id: null, recurring_kind: null,
   };
   const csv = transactionsCsv([
     { ...base, id: '1', kind: 'expense', occurred_on: '2026-12-02', occurred_time: '13:05', amount: 1234.5, amount_base: 1234.5, description: 'Migros; "büyük" alışveriş', category: 'Market › Gıda', account: 'TEB' },
@@ -74,4 +74,16 @@ test('kayıtlı filtre eşleşmesi adres biçimine göre', () => {
   const a = { ...emptyTransactionFilter(), kinds: ['expense' as const], search: ' migros ' };
   assert.ok(sameFilter(a, { ...a, search: 'migros' }));
   assert.ok(!sameFilter(a, emptyTransactionFilter()));
+});
+
+test('occurrenceOf: düzenli satır kendi formunda, elle girilen işlem harcama formunda açılır', async () => {
+  const { occurrenceOf } = await import('../src/reports.ts');
+  const row = {
+    id: 'o1', kind: 'income' as const, occurred_on: '2026-12-15' as const, occurred_time: null, amount: 91230.76, currency: 'TRY', amount_base: 91230.76,
+    counter_amount: null, description: 'Maaş', category_id: null, category: null, account_id: 'a', account: 'Banka', account_kind: 'bank',
+    counter_account: null, created_by_name: null, refund_of: null, occurrence_id: 'o1', recurring_kind: 'income' as const,
+  };
+  const o = occurrenceOf(row)!;
+  assert.ok(o.id === 'o1' && o.name === 'Maaş' && o.actual_amount === 91230.76 && o.phase === 'done' && !o.on_card);
+  assert.equal(occurrenceOf({ ...row, recurring_kind: null }), null);
 });

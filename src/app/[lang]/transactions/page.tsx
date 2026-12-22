@@ -1,7 +1,7 @@
 import {
-  fetchAccounts, fetchCards, fetchCategoryTree, fetchMembers, fetchSavedFilters, fetchTransactionComparison, fetchTransactionList, fetchTransactionSummary,
+  addDays, fetchAccounts, fetchCards, fetchCategoryTree, fetchMembers, fetchSavedFilters, fetchTransactionComparison, fetchTransactionList, fetchTransactionSummary,
   fetchTransactionTrend, filterFromQuery, pctChange,
-  filterToQuery, groupByDay, presetRange, TRANSACTION_PAGE, transactionTitle, txnKindKey,
+  filterToQuery, groupByDay, presetRange, recurringKindKey, TRANSACTION_PAGE, transactionTitle, txnKindKey,
 } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -164,8 +164,12 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/[lang]
               const sign = r.kind === "expense" ? "−" : r.kind === "income" || r.kind === "refund" ? "+" : "";
               const tint = r.kind === "expense" ? "" : r.kind === "income" || r.kind === "refund" ? "text-primary" : "text-muted";
               const editable = r.kind === "expense" || r.kind === "income" || r.kind === "refund";
+              // Düzenli kayıt kendi sekmesinde düzenlenir; orada son 45 gün listelenir
+              const editHref = !editable ? null
+                : !r.recurring_kind ? `/spending?edit=${r.id}&gun=${r.occurred_on}#duzenle`
+                  : r.occurred_on >= addDays(today, -45) ? `${r.recurring_kind === "income" ? "/income" : "/recurring"}?g=hareket` : null;
               const meta = [
-                r.occurred_time, editable && r.kind !== "refund" ? null : t(txnKindKey[r.kind]),
+                r.occurred_time, r.recurring_kind ? t(recurringKindKey[r.recurring_kind]) : editable && r.kind !== "refund" ? null : t(txnKindKey[r.kind]),
                 r.description && r.category ? r.category : null,
                 r.kind === "transfer" || r.kind === "card_payment" ? null : r.account,
                 showMembers ? r.created_by_name : null,
@@ -180,8 +184,8 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/[lang]
                     {sign}{f.money(r.amount_base)}
                     {r.currency !== "TRY" ? <span className="text-xs font-normal text-muted">{f.money(r.amount, r.currency)}</span> : null}
                   </span>
-                  {editable ? (
-                    <Link href={`/spending?edit=${r.id}&gun=${r.occurred_on}#duzenle`} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary hover:underline">{t("common.edit")}</Link>
+                  {editHref ? (
+                    <Link href={editHref} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary hover:underline">{t("common.edit")}</Link>
                   ) : <span className="w-[60px]" aria-hidden />}
                 </li>
               );

@@ -1097,3 +1097,31 @@ select 'önce taksit: sonradan girilen toplam borcun içinde kalır' t, debt = 5
   from card_debts('10000000-0000-0000-0000-000000000001') where card_id = (select card from _d2);
 delete from accounts where id = (select card from _d2);
 reset role;
+-- işlemler: gerçekleşen düzenli kayıtlar (p_recurring); hesap verilmemişse varsayılan nakit hesabı
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+create temp table _r as select b.id budget, add_recurring(b.id, 'income', 'Rapor maaşı', 5000, extract(day from current_date)::int) inc,
+  add_recurring(b.id, 'fixed_expense', 'Rapor kirası', 2000, extract(day from current_date)::int) rent from budgets b where b.name = 'Nakit';
+create temp table _b as select transaction_summary(budget) old, transaction_summary(budget, p_recurring => true) new from _r;
+select set_occurrence_amount((select o.id from recurring_occurrences o where o.item_id = i order by o.due_date limit 1), a, true)
+  from _r, lateral (values (inc, 5100), (rent, 2000)) v(i, a);
+select 'işlemler: geldi / ödendi işaretlenince özete girer, eski istemcide girmez' t,
+       (s ->> 'income')::numeric = (new ->> 'income')::numeric + 5100 and (s ->> 'expense')::numeric = (new ->> 'expense')::numeric + 2000
+   and (s ->> 'count')::int = (new ->> 'count')::int + 2 and transaction_summary(budget)::text = old::text ok
+  from _r, _b, lateral (select transaction_summary(budget, p_recurring => true) s) x;
+select 'işlemler: düzenli satır adı, türü, hesabı ve tutarıyla listede; arama ve tür filtresi çalışır' t,
+       (select count(*) = 1 and bool_and(kind = 'income' and amount_base = 5100 and recurring_kind = 'income' and account is not null and occurrence_id = id)
+          from transaction_list(budget, p_search => 'rapor maaşı', p_recurring => true))
+   and not exists (select 1 from transaction_list(budget, p_kinds => array['income'], p_search => 'rapor kirası', p_recurring => true))
+   and (select count(*) from transaction_list(budget, p_limit => 1000, p_recurring => true)) = (transaction_summary(budget, p_recurring => true) ->> 'count')::int ok
+  from _r;
+select 'işlemler: grafik ve hesap kırılımı düzenli kayıtlarla özete eşit' t,
+       (select sum(income) from transaction_trend(budget, current_date, current_date + 40, 'day', p_recurring => true))
+         = (transaction_summary(budget, current_date, current_date + 40, p_recurring => true) ->> 'income')::numeric
+   and (select sum((x ->> 'amount')::numeric) from json_array_elements(transaction_summary(budget, p_recurring => true) -> 'by_account') x)
+         = (transaction_summary(budget, p_recurring => true) ->> 'expense')::numeric ok
+  from _r;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', false);
+select 'işlemler: üye olmayan düzenli kayıtları da göremez' t, not exists (select 1 from transaction_list(budget, p_recurring => true)) ok from _r;
+reset role;
+delete from recurring_items where id in (select inc from _r union select rent from _r);

@@ -4,7 +4,7 @@
  * hazır tarih aralıkları, URL'ye yazma ve günlere göre gruplama.
  */
 import { addDays, budgetPeriod, type ISODate } from './dates.ts';
-import { entryErrorMessage, parseAmount, parseDateTR } from './entries.ts';
+import { entryErrorMessage, parseAmount, parseDateTR, type OccurrenceRow, type RecurringKind } from './entries.ts';
 import type { I18n } from './i18n/index.ts';
 import type { Format } from './i18n/format.ts';
 import { msg, type MessageKey, type Msg, type Translate } from './i18n/translate.ts';
@@ -86,6 +86,7 @@ function rpcArgs(budgetId: string, f: TransactionFilter, periodStartDay: number,
     p_min: f.min.trim() ? parseAmount(f.min) : null,
     p_max: f.max.trim() ? parseAmount(f.max) : null,
     p_member: f.member,
+    p_recurring: true,
   };
 }
 
@@ -111,6 +112,17 @@ export interface TransactionListRow {
   created_by_name: string | null;
   refund_of: string | null;
   occurrence_id: string | null;
+  /** Geldi / ödendi işaretli düzenli kayıtsa türü (id = tekrar kaydı); elle girilen işlemde null */
+  recurring_kind: RecurringKind | null;
+}
+
+/** Düzenli satırın düzenleme formu için tekrar kaydı; elle girilen işlemde null */
+export function occurrenceOf(r: TransactionListRow): OccurrenceRow | null {
+  if (!r.recurring_kind) return null;
+  return {
+    id: r.id, item_id: '', kind: r.recurring_kind, name: r.description ?? '', account_name: r.account || null, on_card: r.account_kind === 'credit_card',
+    due_date: r.occurred_on, expected_amount: null, actual_amount: r.amount_base, estimate_method: 'manual', phase: 'done',
+  };
 }
 
 export interface TransactionSummary {
@@ -133,7 +145,7 @@ export async function fetchTransactionList(
   const { data, error } = await db.rpc('transaction_list', { ...rpcArgs(budgetId, f, periodStartDay, today), p_limit: limit, p_offset: offset });
   if (error) throw new Error(error.message);
   return (data as TransactionListRow[]).map((r) => ({
-    ...r, amount: Number(r.amount), amount_base: Number(r.amount_base),
+    ...r, account: r.account ?? '', amount: Number(r.amount), amount_base: Number(r.amount_base),
     counter_amount: r.counter_amount == null ? null : Number(r.counter_amount),
     occurred_time: r.occurred_time ? r.occurred_time.slice(0, 5) : null,
   }));
