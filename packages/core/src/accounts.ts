@@ -272,10 +272,10 @@ export async function addTransfer(
  */
 export function accountChoices(
   liquid: AccountRow[], cards: CardSummary[] = [],
-  opts: { cards?: boolean; baseOnly?: boolean; /** hiç hesap yoksa gösterilen seçenek, ör. t('accounts.bankOrCash') */ fallbackLabel?: string } = { cards: true },
+  opts: { cards?: boolean; baseOnly?: boolean; /** baseOnly ile: bu dövizdeki hesaplar da seçilebilir */ currency?: string; /** hiç hesap yoksa gösterilen seçenek, ör. t('accounts.bankOrCash') */ fallbackLabel?: string } = { cards: true },
 ): { value: string | null; label: string; currency: string }[] {
   // Düzenli kalem, kredi ve planlı kalemler yalnızca TL hesaplarla çalışır
-  const pool = opts.baseOnly ? liquid.filter((a) => a.currency === BASE_CURRENCY) : liquid;
+  const pool = opts.baseOnly ? liquid.filter((a) => a.currency === BASE_CURRENCY || a.currency === opts.currency) : liquid;
   const base = pool.length
     ? pool.map((a) => ({ value: a.is_default ? null : a.id, label: a.currency === BASE_CURRENCY ? a.name : `${a.name} (${a.currency})`, currency: a.currency }))
     : [{ value: null, label: opts.fallbackLabel ?? 'Bank / cash', currency: BASE_CURRENCY }];

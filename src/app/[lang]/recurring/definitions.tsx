@@ -1,5 +1,5 @@
 import {
-  fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, intervalKey, monthlyEquivalent, occurrencePhaseKey,
+  BASE_CURRENCY, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, intervalKey, monthlyEquivalent, occurrencePhaseKey,
   type I18n, type MessageKey, type RecurringInterval, type RecurringRow,
 } from "@savoop/core";
 import Link from "next/link";
@@ -24,14 +24,15 @@ function detail(r: RecurringRow, { t, f }: I18n) {
   const when = r.interval_months > 1
     ? t(intervalKey[r.interval_months as RecurringInterval]).toLocaleLowerCase(f.tag)
     : t(r.kind === "variable_expense" ? "recurring.dueOn" : "recurring.everyMonthOn", { day });
-  const parts = [when, r.account_name ?? t("accounts.bankOrCash")];
+  const parts = [...(r.currency !== BASE_CURRENCY ? [f.money(r.amount, r.currency)] : []), when, r.account_name ?? t("accounts.bankOrCash")];
   if (r.on_card && r.charge_day) parts.push(t("recurring.chargedOn", { day: f.ordinalDay(r.charge_day) }));
   if (r.months_count) parts.push(t(r.interval_months > 1 ? "recurring.timesLeft" : "recurring.monthsLeft", { count: r.remaining ?? 0 }));
-  if (r.interval_months > 1 && r.kind !== "income") parts.push(t("recurring.monthlyEquivalent", { amount: f.money(monthlyEquivalent(r.amount, r.interval_months)) }));
+  if (r.interval_months > 1 && r.kind !== "income") parts.push(t("recurring.monthlyEquivalent", { amount: f.money(monthlyEquivalent(r.amount, r.interval_months), r.currency) }));
   if (r.next_due) parts.push(t("recurring.next", { date: f.shortDate(r.next_due) }));
   return parts.join(" · ");
 }
 
+const foreign = (r: RecurringRow) => r.currency !== BASE_CURRENCY;
 const monthly = (list: RecurringRow[]) => list.reduce((s, r) => s + monthlyEquivalent(r.next_amount ?? r.amount, r.interval_months), 0);
 
 /** Gelir tanımları (scope="income", /income) ve gider tanımları (scope="expense", /recurring) aynı bileşeni paylaşır */
@@ -79,7 +80,7 @@ export async function RecurringDefinitions({ params, scope }: { params: Record<s
         <div key={g.slot} className="contents">
           <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
             <DefHead title={t(g.title)} addLabel={t(g.add)} addHref={`?yeni=${g.slot}`}
-              meta={g.list.length ? t("recurring.perMonth", { amount: `${g.sign === "~" ? "~" : ""}${f.money(monthly(g.list))}` }) : null} />
+              meta={g.list.length ? t("recurring.perMonth", { amount: `${g.sign === "~" || g.list.some(foreign) ? "~" : ""}${f.money(monthly(g.list))}` }) : null} />
             {g.list.length ? (
               <ul className="flex flex-col divide-y divide-line">
                 {g.list.map((r) => (
@@ -89,7 +90,7 @@ export async function RecurringDefinitions({ params, scope }: { params: Record<s
                       <span className="text-xs text-muted">{detail(r, i18n)}</span>
                     </span>
                     <span className={`text-sm font-semibold tabular-nums ${r.kind === "income" ? "text-primary" : ""}`}>
-                      {g.sign ?? ""}{f.money(r.next_amount ?? r.amount)}
+                      {g.sign ?? (foreign(r) ? "~" : "")}{r.next_amount == null ? f.money(r.amount, r.currency) : f.money(r.next_amount)}
                     </span>
                     <Link href={`?edit=${r.id}`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">{t("common.edit")}</Link>
                     <DeleteButton kind="recurring" id={r.id} name={r.name} tone="muted" />
@@ -124,6 +125,7 @@ export async function RecurringDefinitions({ params, scope }: { params: Record<s
                       {t(occurrencePhaseKey(o))}
                     </span>
                     {f.shortDate(o.due_date)}{o.account_name ? ` · ${o.account_name}` : ""}
+                    {o.original_amount != null ? ` · ${f.money(o.original_amount, o.currency)}` : ""}
                     {o.actual_amount == null && o.expected_amount != null ? ` · ${t("recurring.occ.estimate", { amount: f.money(o.expected_amount) })}` : ""}
                   </span>
                 </span>

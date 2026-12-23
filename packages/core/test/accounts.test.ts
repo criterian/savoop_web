@@ -46,6 +46,7 @@ test('accountChoices: varsayılan hesap null, döviz hesabı kodla, TL-only seç
     { value: 'u', label: 'Dolar (USD)', currency: 'USD' }, { value: 'k', label: 'Bonus', currency: 'TRY' },
   ]);
   assert.deepEqual(accountChoices(liquid, [], { cards: false, baseOnly: true }).map((o) => o.value), [null, 'c']);
+  assert.equal(accountChoices(liquid, [], { cards: false, baseOnly: true, currency: 'USD' }).length, liquid.filter((x) => x.currency === 'TRY' || x.currency === 'USD').length);
   assert.deepEqual(accountChoices([], [], { cards: false, fallbackLabel: trI18n.t('accounts.bankOrCash') }), [{ value: null, label: 'Banka / nakit', currency: 'TRY' }]);
 });
 

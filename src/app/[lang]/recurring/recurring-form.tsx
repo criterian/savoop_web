@@ -1,14 +1,14 @@
 "use client";
 
 import {
-  addRecurring, BASE_CURRENCY, emptyRecurringForm, entryErrorMessage, intervalKey, monthlyEquivalent, parseAmount, recurringFormFrom, recurringIntervals, updateRecurring, validateRecurring,
+  addRecurring, BASE_CURRENCY, emptyRecurringForm, entryErrorMessage, intervalKey, monthlyEquivalent, parseAmount, recurringAllowsCurrency, recurringFormFrom, recurringIntervals, updateRecurring, validateRecurring,
   type AccountRow, type CardSummary, type MessageKey, type RecurringForm as Form, type RecurringKind, type RecurringRow, type FieldErrors,
 } from "@savoop/core";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, DateField, Field, Notice } from "@/components/form";
+import { Button, CurrencySelect, DateField, Field, Notice } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
 import { SearchSelect } from "@/components/search-select";
 import { accountSearchOptions } from "@/lib/account-options";
@@ -46,13 +46,20 @@ export function RecurringForm({
 }) {
   const router = useRouter();
   const { t, f: fmt } = useI18n();
-  const unit = fmt.currencySymbol(BASE_CURRENCY);
   const [form, setForm] = useState<Form>(() => (editing ? recurringFormFrom(editing)
     : initialType === "subscription" ? emptyRecurringForm("fixed_expense", true) : emptyRecurringForm(initialType)));
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const type = typeOf(form);
+  const fx = recurringAllowsCurrency(form.kind);
+  const currency = fx ? form.currency : BASE_CURRENCY;
+  const unit = fmt.currencySymbol(currency);
+  // Döviz hesabı yalnızca aynı dövizdeki kalemi ödeyebilir
+  const accountFor = (id: string | null, cur: string) => {
+    const a = accounts.find((x) => x.id === id);
+    return a && a.currency !== BASE_CURRENCY && a.currency !== cur ? null : id;
+  };
   const c = copy[type];
   const periodic = form.interval > 1;
   const onCard = cards.some((c) => c.id === form.accountId);
@@ -110,7 +117,10 @@ export function RecurringForm({
             >
               <input
                 type="radio" name="rec-kind" value={k} checked={type === k} className="sr-only"
-                onChange={() => setForm((f) => ({ ...f, kind: k === "subscription" ? "fixed_expense" : k, isSubscription: k === "subscription" }))}
+                onChange={() => setForm((f) => {
+                  const kind = k === "subscription" ? "fixed_expense" : k;
+                  return { ...f, kind, isSubscription: k === "subscription", accountId: accountFor(f.accountId, recurringAllowsCurrency(kind) ? f.currency : BASE_CURRENCY) };
+                })}
               />
               {t(label)}
             </label>
@@ -139,10 +149,14 @@ export function RecurringForm({
         <Field
           label={periodic ? t("recurring.form.eachTime", { unit }) : t(c.amount, { unit })} placeholder={t("form.example", { value: fmt.number(22000) })} inputMode="decimal"
           hint={periodic && parseAmount(form.amount)
-            ? t("recurring.form.setAside", { amount: fmt.money(monthlyEquivalent(parseAmount(form.amount)!, form.interval), BASE_CURRENCY) })
+            ? t("recurring.form.setAside", { amount: fmt.money(monthlyEquivalent(parseAmount(form.amount)!, form.interval), currency) })
             : c.hint ? t(c.hint) : undefined}
           {...bind("amount")}
         />
+        {fx ? (
+          <CurrencySelect name="rec-currency" value={form.currency} hint={currency === BASE_CURRENCY ? undefined : t("recurring.form.currencyHint")}
+            onChange={(cur) => setForm((f) => ({ ...f, currency: cur, accountId: accountFor(f.accountId, cur) }))} />
+        ) : null}
         {periodic ? (
           <DateField label={editing ? t("recurring.form.nextDate") : t("recurring.form.firstDate")}
             hint={t("recurring.form.dateHint")} {...bind("firstDue")} />
@@ -157,7 +171,7 @@ export function RecurringForm({
         <SearchSelect
           name="rec-account" label={form.kind === "income" ? t("recurring.form.toAccount") : t("recurring.form.fromAccount")}
           value={form.kind === "income" && onCard ? "" : form.accountId ?? ""}
-          options={accountSearchOptions(accounts, cards, { cards: form.kind !== "income", baseOnly: true }, t)} searchPlaceholder={t("form.searchAccountOrCard")}
+          options={accountSearchOptions(accounts, cards, { cards: form.kind !== "income", baseOnly: true, currency }, t)} searchPlaceholder={t("form.searchAccountOrCard")}
           hint={form.kind !== "income" && onCard ? t("recurring.form.onCardHint") : undefined}
           onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
         />

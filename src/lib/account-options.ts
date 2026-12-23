@@ -7,7 +7,7 @@ import type { SearchOption } from "@/components/search-select";
  * ya da kartın son 4 hanesi. Varsayılan hesap boş string ("") değeriyle gelir (sunucu null'u varsayılana yazar).
  */
 export function accountSearchOptions(
-  liquid: AccountRow[], cards: CardSummary[], opts: { cards?: boolean; baseOnly?: boolean } | undefined, t: Translate,
+  liquid: AccountRow[], cards: CardSummary[], opts: { cards?: boolean; baseOnly?: boolean; currency?: string } | undefined, t: Translate,
 ): SearchOption[] {
   return accountChoices(liquid, cards, { cards: true, ...opts, fallbackLabel: t("accounts.bankOrCash") }).map((o) => {
     const card = cards.find((k) => k.id === o.value);

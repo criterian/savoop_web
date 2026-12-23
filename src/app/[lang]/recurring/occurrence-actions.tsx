@@ -37,9 +37,14 @@ export function OccurrenceActions({ o }: { o: OccurrenceRow }) {
   const saveLabel = o.on_card ? t("recurring.occ.saveAmount") : o.kind === "income" ? t("recurring.occ.received") : t("recurring.occ.paid");
   return (
     <div className="flex flex-col items-end gap-1">
+      {o.original_amount != null ? (
+        <span id={`fx-${o.id}`} className="max-w-72 text-end text-xs text-muted">
+          {t("recurring.occ.fxHint", { amount: f.money(o.original_amount, o.currency) })}
+        </span>
+      ) : null}
       <div className="flex flex-wrap items-center justify-end gap-2">
         <AmountInput
-          aria-label={t("recurring.occ.amountAria", { name: o.name })} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
+          aria-label={t("recurring.occ.amountAria", { name: o.name })} aria-describedby={o.original_amount != null ? `fx-${o.id}` : undefined} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)}
           placeholder={o.expected_amount != null ? `~${f.money(o.expected_amount)}` : t("common.amount")}
           className="min-h-9 w-28 rounded-lg border border-line bg-surface px-2 text-end text-sm tabular-nums outline-none focus:ring-2 focus:ring-primary"
         />

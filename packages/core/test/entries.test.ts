@@ -175,3 +175,11 @@ test('periodMovements: geldi / ödendi işaretli düzenli kayıtlar dönem liste
   assert.deepEqual(list.map((m) => m.row.id), ['kira', 'yeni', 'aynı gün', 'maaş']);
   assert.deepEqual(list.filter((m) => m.type === 'recurring').map((m) => [m.kind, m.amount]), [['expense', 90000], ['income', 91230.76]]);
 });
+
+test('validateRecurring: döviz yalnızca sabit gider ve abonelikte', () => {
+  const f = { ...emptyRecurringForm('fixed_expense', true), name: 'Claude', amount: '20', dayOfMonth: '5', currency: 'USD' };
+  const sub = validateRecurring(f);
+  assert.ok(sub.ok && sub.value.currency === 'USD' && sub.value.amount === 20);
+  const bill = validateRecurring({ ...f, kind: 'variable_expense' });
+  assert.ok(bill.ok && bill.value.currency === 'TRY');
+});

@@ -1140,3 +1140,39 @@ select 'projeksiyon: ödenmiş sayılan kredi taksitleri dönem yükünde, satı
    and (select fixed from budget_projection(b.id, 1)) = (select coalesce(sum(amount), 0) from budget_projection_items(b.id, 1) where part = 'fixed') ok
   from budgets b where b.name = 'Nakit';
 reset role;
+-- dövizli abonelik: TL karşılığı güncel kurla, karttaki geçmiş çekim sabit, ödenen döviz tutarı saklanır
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+create temp table _fx as select b.id budget, (select price from market_rates where code = 'USD') usd, k.id card, d.id dolar,
+  add_recurring(b.id, 'fixed_expense', 'Claude kart', 20, 1, current_date - 70, null, k.id, p_is_subscription => true, p_currency => 'usd') sub,
+  add_recurring(b.id, 'fixed_expense', 'Claude dolar', 20, extract(day from current_date)::int, current_date, null, d.id, p_is_subscription => true, p_currency => 'USD') sub2
+  from budgets b join accounts k on k.budget_id = b.id and k.name = 'Nakit Kartı' join accounts d on d.budget_id = b.id and d.name = 'Dolar' where b.name = 'Nakit';
+select 'dövizli abonelik: tutar USD, tekrarlar ve sıradaki ödeme TL karşılığıyla' t,
+       (select bool_and(expected_amount = round(20 * usd, 2)) and count(*) > 12 from recurring_occurrences where item_id = sub)
+   and exists (select 1 from recurring_overview(budget) r where r.id = sub and r.currency = 'USD' and r.amount = 20 and r.next_amount = round(20 * usd, 2))
+   and exists (select 1 from occurrence_overview(budget) r where r.item_id = sub and r.currency = 'USD' and r.original_amount = 20) ok from _fx;
+select 'dövizli abonelik: gelir ve faturada döviz, desteklenmeyen para birimi reddedilir' t,
+       raises(format('select add_recurring(%L, ''variable_expense'', ''X'', 20, 1, p_currency => ''USD'')', budget))
+   and raises(format('select add_recurring(%L, ''fixed_expense'', ''X'', 20, 1, p_currency => ''XXX'')', budget)) ok from _fx;
+create temp table _fxb as select account_balance(dolar) bal from _fx;
+select set_occurrence_amount((select id from recurring_occurrences where item_id = sub2 order by due_date limit 1), 1100, true) from _fx;
+select update_recurring(sub2, 'Claude dolar', 25, extract(day from current_date)::int, p_account => dolar, p_is_subscription => true) from _fx;
+select 'dövizli abonelik: dolar hesabından 20 USD düşer; zam ve para birimi göndermeyen eski sürüm geçmişi bozmaz' t,
+       account_balance(dolar) = bal - 20 and (select currency = 'USD' and amount = 25 from recurring_items where id = sub2)
+   and (select expected_amount = round(25 * usd, 2) from recurring_occurrences where item_id = sub2 order by due_date desc limit 1) ok from _fx, _fxb;
+select 'dövizli abonelik: ödeme işaretlenirken yazılan TL karşılığı gerçekleşen tutar olur' t,
+       (select status = 'paid' and actual_amount = 1100 and actual_fx = 20 from recurring_occurrences where item_id = sub2 order by due_date limit 1)
+   and exists (select 1 from transaction_list(budget, p_search => 'Claude dolar', p_recurring => true) where amount_base = 1100 and amount = 20 and currency = 'USD') ok from _fx;
+reset role;
+update market_rates set price = price * 2 where code = 'USD';
+select refresh_fx_occurrences();
+select refresh_item_estimates(sub) from _fx;
+select 'dövizli abonelik: kur değişince gelecek güncellenir, karttan çekilmiş olan sabit kalır' t,
+       (select bool_and(expected_amount = round(20 * usd, 2)) and count(*) >= 2 from recurring_occurrences where item_id = sub and due_date < current_date)
+   and (select bool_and(expected_amount = round(20 * usd * 2, 2)) from recurring_occurrences where item_id = sub and due_date >= current_date) ok from _fx;
+update market_rates set price = price / 2 where code = 'USD';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+select update_recurring(sub, 'Claude kart', 900, 1, p_account => card, p_is_subscription => true, p_currency => 'TRY') from _fx;
+select 'dövizli abonelik: TL''ye çevrilince gelecek tekrarlar TL tutarla' t,
+       (select bool_and(expected_amount = 900) from recurring_occurrences where item_id = sub and due_date >= current_date) ok from _fx;
+delete from recurring_items where id in (select sub from _fx union select sub2 from _fx);
