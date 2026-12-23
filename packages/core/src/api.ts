@@ -5,7 +5,7 @@
 import { addDays, type ISODate } from './dates.ts';
 import { isLocale, type Locale } from './i18n/locales.ts';
 import { isNumberFormat, type NumberFormatId } from './i18n/format.ts';
-import type { Translate } from './i18n/translate.ts';
+import type { MessageKey, Translate } from './i18n/translate.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -185,6 +185,49 @@ export function projectionItemNote(i: ProjectionItem, t: Translate, date: (d: IS
 /** Dönemin toplam ödeme yükü (gelir hariç tüm çıkışlar) */
 export const projectionLoad = (r: ProjectionRow) =>
   r.fixed + r.variable + r.installments + r.card_debt + r.estimated_spending + r.planned_expense;
+
+/** Yük dökümünün satırları; ekranda bu sırayla gösterilir */
+export type LoadLineKey =
+  | 'loans' | 'subscriptions' | 'fixed' | 'bills' | 'installments' | 'cardDebt' | 'estimate' | 'planned';
+export const loadLineLabels = {
+  loans: 'nav.loans',
+  subscriptions: 'recurring.group.subscription',
+  fixed: 'recurring.group.fixed',
+  bills: 'overview.seg.bills',
+  installments: 'nav.installments',
+  cardDebt: 'overview.seg.cardDebt',
+  estimate: 'overview.seg.estimate',
+  planned: 'overview.seg.planned',
+} as const satisfies Record<LoadLineKey, MessageKey>;
+/** Tutarı 0 olsa da gösterilenler: kullanıcı eksik kaydı buradan fark eder */
+const alwaysShown: LoadLineKey[] = ['loans', 'subscriptions', 'bills', 'installments', 'cardDebt'];
+
+function loadParts(r: ProjectionRow, items: ProjectionItem[]): Record<LoadLineKey, number> {
+  const group = (g: string) => items
+    .filter((i) => i.period_start === r.period_start && i.part === 'fixed' && i.detail.group === g)
+    .reduce((n, i) => n + i.amount, 0);
+  const loans = group('loan');
+  const subscriptions = group('subscription');
+  return {
+    loans, subscriptions,
+    fixed: Math.round((r.fixed - loans - subscriptions) * 100) / 100,
+    bills: r.variable, installments: r.installments, cardDebt: r.card_debt,
+    estimate: r.estimated_spending, planned: r.planned_expense,
+  };
+}
+
+/**
+ * Verilen dönemlerin yük dökümü: satır başına dönem tutarları; her sütunun toplamı projectionLoad'a eşittir.
+ * Kredi ve abonelik, kalemlerin detail.group bilgisinden ayrılır; sunucu bunu göndermiyorsa ikisi de sabit giderde kalır.
+ */
+export function loadBreakdown(rows: ProjectionRow[], items: ProjectionItem[] | null): { key: LoadLineKey; amounts: number[] }[] {
+  const grouped = (items ?? []).some((i) => i.detail.group !== undefined);
+  const parts = rows.map((r) => loadParts(r, items ?? []));
+  return (Object.keys(loadLineLabels) as LoadLineKey[])
+    .map((key) => ({ key, amounts: parts.map((p) => p[key]) }))
+    .filter(({ key, amounts }) => amounts.some((a) => a !== 0)
+      || (alwaysShown.includes(key) && (grouped || (key !== 'loans' && key !== 'subscriptions'))));
+}
 
 export async function fetchProjection(db: Db, budgetId: string, periods: number, today: ISODate): Promise<ProjectionRow[]> {
   const rows = await unwrap<ProjectionRow[]>(

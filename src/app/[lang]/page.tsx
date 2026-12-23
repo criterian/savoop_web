@@ -1,7 +1,8 @@
-import { budgetPeriod, upcomingTitle, fetchCashFlow, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchRateAlerts, fetchNetWorth, fetchProjection, fetchUpcoming, projectionLoad, seriesColors, type UpcomingRow } from "@savoop/core";
+import { budgetPeriod, upcomingTitle, fetchCashFlow, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchRateAlerts, fetchNetWorth, fetchProjection, fetchProjectionItems, fetchUpcoming, projectionLoad, seriesColors, type UpcomingRow } from "@savoop/core";
 import { Suspense } from "react";
 
 import { CashSummary } from "@/components/cash-flow";
+import { LoadBreakdown } from "@/components/load-breakdown";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import { AnnouncementBar } from "@/components/announcement-bar";
 import { AppBar } from "@/components/app-bar";
@@ -36,7 +37,7 @@ async function Overview() {
   // Not: sunucu saat dilimi; kullanıcı saat dilimi profiles.timezone'dan okunacak.
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [projection, upcoming, flow, liq, nw, myRates, allRates, alerts, me] = await Promise.all([
+  const [projection, upcoming, flow, liq, nw, myRates, allRates, alerts, me, items] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today),
     fetchUpcoming(supabase, budget.id, today, 30),
     fetchCashFlow(supabase, budget.id, today, 45),
@@ -46,6 +47,8 @@ async function Overview() {
     fetchMarketRates(supabase),
     fetchRateAlerts(supabase).catch(() => []),
     getAccount(),
+    // eski sunucuda fonksiyon yoksa döküm kredi / abonelik ayrımı olmadan gösterilir
+    fetchProjectionItems(supabase, budget.id, 2, today).catch(() => null),
   ]);
   const p = projection[0];
   const load = projectionLoad(p);
@@ -94,6 +97,8 @@ async function Overview() {
           )}
         </div>
       </section>
+
+      {load > 0 || nextLoad > 0 ? <LoadBreakdown rows={projection.slice(0, 2)} items={items} i18n={i18n} /> : null}
 
       <CashSummary rows={flow} balance={liq.balance} limit={liq.overdraftLimit} days={45} />
 

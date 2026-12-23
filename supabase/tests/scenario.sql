@@ -1175,4 +1175,10 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001
 select update_recurring(sub, 'Claude kart', 900, 1, p_account => card, p_is_subscription => true, p_currency => 'TRY') from _fx;
 select 'dövizli abonelik: TL''ye çevrilince gelecek tekrarlar TL tutarla' t,
        (select bool_and(expected_amount = 900) from recurring_occurrences where item_id = sub and due_date >= current_date) ok from _fx;
+select 'projeksiyon kalemi: abonelik ve kredi türü işaretli, diğer sabit gider işaretsiz' t,
+       exists (select 1 from budget_projection_items(budget, 3) where title = 'Claude kart' and detail ->> 'group' = 'subscription')
+   and not exists (select 1 from budgets b, budget_projection_items(b.id, 3) i where b.name in ('Nakit', 'Yeni') and i.part = 'fixed'
+                    and (i.detail ->> 'group') is distinct from
+                        (case when exists (select 1 from loans l join recurring_items r on r.id = l.recurring_item_id where l.budget_id = b.id and r.name = i.title) then 'loan'
+                              when exists (select 1 from recurring_items r where r.budget_id = b.id and r.name = i.title and r.is_subscription) then 'subscription' end)) ok from _fx;
 delete from recurring_items where id in (select sub from _fx union select sub2 from _fx);
