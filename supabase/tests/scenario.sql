@@ -91,7 +91,14 @@ select 'telefon karttan -> ekstreye bağlı' t, bool_and(statement_id is not nul
 
 select * from v_statement_totals order by statement_date limit 4;
 select * from budget_projection('10000000-0000-0000-0000-000000000001', 6, '2026-11-30');
-select 'gelecek dönem tahmini sabit 5500' t, bool_and(estimated_spending = 5500) ok from budget_projection('10000000-0000-0000-0000-000000000001', 6, '2026-11-30') where period_start > '2026-11-15';
+select 'kart harcamaları ödeme yükü tahminine girmez (ekstrede sayılır), Bütçe ekranı tahmini değişmez' t,
+       (select bool_and(estimated_spending = 0) from budget_projection('10000000-0000-0000-0000-000000000001', 6, '2026-11-30') where period_start > '2026-11-15')
+   and category_estimate('10000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '2026-12-15', '2026-11-30') = 5500 ok;
+insert into transactions (id, budget_id, account_id, category_id, kind, occurred_on, amount, currency, amount_base) values
+ ('60000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'expense', '2026-10-21', 900, 'TRY', 900);
+select 'nakit / banka harcaması tahmine 3 dönem ortalamasıyla girer' t,
+       (select bool_and(estimated_spending = 300) from budget_projection('10000000-0000-0000-0000-000000000001', 6, '2026-11-30') where period_start > '2026-11-15') ok;
+delete from transactions where id = '60000000-0000-0000-0000-0000000000e1';
 
 -- iptal
 select cancel_installment_plan('30000000-0000-0000-0000-000000000002', '2026-12-10');
