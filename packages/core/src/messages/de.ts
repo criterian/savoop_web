@@ -1134,6 +1134,7 @@ export const de: Messages = {
     incomeSub: 'Gehalt, erwartete und geschätzte Einnahmen',
     load: 'Fällige Zahlungen gesamt',
     loadBreakdown: 'Aufschlüsselung der fälligen Zahlungen',
+    loadNext: 'Nächster Zeitraum: {amount}',
     loadSub: 'Fixkosten, Rechnungen, Raten, Kartenabrechnungen und geschätzte Ausgaben, inklusive bereits Bezahltem',
     net: 'Geschätzter Restbetrag',
     netEmpty: 'Die Schätzung entsteht hier, sobald du Einnahmen, Karten und regelmäßige Zahlungen hinzufügst.',

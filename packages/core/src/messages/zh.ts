@@ -1120,6 +1120,7 @@ export const zh: Messages = {
     incomeSub: '工资、预期和预估收入',
     load: '待付款总额',
     loadBreakdown: '待付款明细',
+    loadNext: '下一周期：{amount}',
     loadSub: '固定支出、账单、分期、信用卡账单和预估支出，含本期已付',
     net: '预估剩余',
     netEmpty: '添加收入、卡片和固定付款后，预估会在这里逐步形成。',

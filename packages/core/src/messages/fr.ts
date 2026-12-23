@@ -1134,6 +1134,7 @@ export const fr: Messages = {
     incomeSub: 'Salaire, revenus attendus et estimés',
     load: 'Total des paiements à venir',
     loadBreakdown: 'Détail des paiements à venir',
+    loadNext: 'Période suivante : {amount}',
     loadSub: 'Fixes, factures, échéances, relevés de carte et dépenses estimées, y compris ce qui est déjà payé',
     net: 'Reste estimé',
     netEmpty: 'L\'estimation se construit ici à mesure que tu ajoutes tes revenus, cartes et paiements réguliers.',

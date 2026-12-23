@@ -1134,6 +1134,7 @@ export const es: Messages = {
     incomeSub: 'Salario, ingresos previstos y estimados',
     load: 'Total de pagos pendientes',
     loadBreakdown: 'Desglose de pagos pendientes',
+    loadNext: 'Próximo periodo: {amount}',
     loadSub: 'Fijos, facturas, cuotas, extractos de tarjeta y gasto estimado, incluido lo ya pagado',
     net: 'Restante estimado',
     netEmpty: 'La estimación se va formando aquí a medida que añades ingresos, tarjetas y pagos periódicos.',

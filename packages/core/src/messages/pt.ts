@@ -1134,6 +1134,7 @@ export const pt: Messages = {
     incomeSub: 'Salário, receitas previstas e estimadas',
     load: 'Total de pagamentos a vencer',
     loadBreakdown: 'Detalhamento dos pagamentos a vencer',
+    loadNext: 'Próximo período: {amount}',
     loadSub: 'Fixas, contas, parcelas, faturas do cartão e gasto estimado, incluindo o que já foi pago',
     net: 'Saldo estimado',
     netEmpty: 'A estimativa vai se formando aqui conforme você adiciona receitas, cartões e pagamentos recorrentes.',

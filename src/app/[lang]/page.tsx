@@ -49,6 +49,7 @@ async function Overview() {
   ]);
   const p = projection[0];
   const load = projectionLoad(p);
+  const nextLoad = projection[1] ? projectionLoad(projection[1]) : 0;
   const income = p.income + p.planned_income;
   const segments = [
     { label: t("overview.seg.fixed"), value: p.fixed, color: seriesColors.fixed },
@@ -67,7 +68,8 @@ async function Overview() {
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label={t("overview.periodSummary")}>
         <Kpi label={t("overview.income")} value={f.money(income)} sub={t("overview.incomeSub")} />
-        <Kpi label={t("overview.load")} value={f.money(load)} sub={t("overview.loadSub")} />
+        <Kpi label={t("overview.load")} value={f.money(load)} sub={t("overview.loadSub")}
+          note={nextLoad > 0 ? t("overview.loadNext", { amount: f.money(nextLoad) }) : undefined} />
         <div className="flex flex-col gap-3 rounded-2xl bg-hero p-5 text-white">
           <span className="text-sm text-hero-muted">{t("overview.net")}</span>
           <span className="font-display text-3xl font-semibold tabular-nums">{f.money(p.net)}</span>
@@ -185,11 +187,12 @@ function UpcomingItem({ u, i18n }: { u: UpcomingRow; i18n: I18n }) {
   );
 }
 
-function Kpi({ label, value, sub }: { label: string; value: string; sub: string }) {
+function Kpi({ label, value, sub, note }: { label: string; value: string; sub: string; note?: string }) {
   return (
     <div className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
       <span className="text-sm text-muted">{label}</span>
       <span className="font-display text-3xl font-semibold tabular-nums">{value}</span>
+      {note ? <span className="text-sm font-semibold tabular-nums">{note}</span> : null}
       <span className="text-xs text-muted">{sub}</span>
     </div>
   );

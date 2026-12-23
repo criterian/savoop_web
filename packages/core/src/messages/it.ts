@@ -1134,6 +1134,7 @@ export const it: Messages = {
     incomeSub: 'Stipendio, entrate previste e stimate',
     load: 'Totale pagamenti in scadenza',
     loadBreakdown: 'Dettaglio dei pagamenti in scadenza',
+    loadNext: 'Prossimo periodo: {amount}',
     loadSub: 'Fisse, bollette, rate, estratti conto delle carte e spese stimate, incluso quanto già pagato',
     net: 'Residuo stimato',
     netEmpty: 'La stima si forma qui man mano che aggiungi entrate, carte e pagamenti ricorrenti.',

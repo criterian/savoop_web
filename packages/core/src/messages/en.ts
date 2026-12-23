@@ -1133,6 +1133,7 @@ export const en = {
     incomeSub: 'Salary, expected and estimated income',
     load: 'Total payments due',
     loadBreakdown: 'Breakdown of payments due',
+    loadNext: 'Next period: {amount}',
     loadSub: 'Fixed, bills, installments, card statements and estimated spending, including what you already paid this period',
     net: 'Estimated amount left',
     netEmpty: 'The estimate builds up here as you add your income, cards and regular payments.',

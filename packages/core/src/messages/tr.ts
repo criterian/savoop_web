@@ -1134,6 +1134,7 @@ export const tr: Messages = {
     incomeSub: 'Maaş, beklenen ve tahmini gelirler',
     load: 'Toplam ödeme yükü',
     loadBreakdown: 'Ödeme yükü dağılımı',
+    loadNext: 'Gelecek dönem: {amount}',
     loadSub: 'Sabit, fatura, taksit, kart ekstresi ve tahmini harcama; dönemde ödenenler dahil',
     net: 'Tahmini net kalan',
     netEmpty: 'Gelirini, kartlarını ve düzenli ödemelerini ekledikçe tahmin burada oluşacak.',
