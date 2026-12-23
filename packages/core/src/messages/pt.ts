@@ -152,6 +152,15 @@ export const pt: Messages = {
       totalHintNew: 'O saldo completo que o banco mostra, fatura incluída. O que estiver fora da fatura vai para a próxima.',
       totalNote: 'Informe o total com as parcelas futuras, não só a fatura do período. Depois você pode adicionar as parcelas e separá-las dessa dívida.',
     },
+    best: {
+      days: {
+        one: '{count} dia',
+        other: '{count} dias',
+      },
+      due: 'Gastando hoje, você paga até {date} (fatura de {cut})',
+      others: 'Próximas opções',
+      title: 'Cartão com o maior prazo hoje',
+    },
     count: {
       one: '{count} cartão',
       other: '{count} cartões',

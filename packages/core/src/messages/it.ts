@@ -152,6 +152,15 @@ export const it: Messages = {
       totalHintNew: 'Il saldo completo indicato dalla banca, estratto conto incluso. La parte oltre l\'estratto va sul prossimo.',
       totalNote: 'Inserisci il totale comprese le rate future, non solo il saldo del periodo. Potrai aggiungere le rate più tardi e separarle da questo debito.',
     },
+    best: {
+      days: {
+        one: '{count} giorno',
+        other: '{count} giorni',
+      },
+      due: 'Spendi oggi, paghi entro il {date} (estratto conto del {cut})',
+      others: 'Altre opzioni',
+      title: 'Carta con la scadenza più lunga oggi',
+    },
     count: {
       one: '{count} carta',
       other: '{count} carte',

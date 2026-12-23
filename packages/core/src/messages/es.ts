@@ -152,6 +152,15 @@ export const es: Messages = {
       totalHintNew: 'El saldo completo que muestra tu banco, extracto incluido. Lo que no está en el extracto va al siguiente.',
       totalNote: 'Ingresa el total con las cuotas futuras, no solo el saldo del periodo. Después puedes añadir las cuotas y separarlas de esta deuda.',
     },
+    best: {
+      days: {
+        one: '{count} día',
+        other: '{count} días',
+      },
+      due: 'Si gastas hoy, pagas hasta el {date} (extracto del {cut})',
+      others: 'Siguientes opciones',
+      title: 'Tarjeta con el plazo más largo hoy',
+    },
     count: {
       one: '{count} tarjeta',
       other: '{count} tarjetas',

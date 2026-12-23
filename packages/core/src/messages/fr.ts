@@ -152,6 +152,15 @@ export const fr: Messages = {
       totalHintNew: 'Le solde complet affiché par ta banque, relevé compris. Le reste hors relevé va sur le prochain relevé.',
       totalNote: 'Saisis le total avec les mensualités futures, pas seulement le solde de la période. Tu pourras ajouter les mensualités plus tard et les séparer de cette dette.',
     },
+    best: {
+      days: {
+        one: '{count} jour',
+        other: '{count} jours',
+      },
+      due: 'Dépense aujourd\'hui, à payer avant le {date} (relevé du {cut})',
+      others: 'Autres options',
+      title: 'Carte au délai de paiement le plus long aujourd\'hui',
+    },
     count: {
       one: '{count} carte',
       other: '{count} cartes',

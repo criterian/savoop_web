@@ -152,6 +152,15 @@ export const tr: Messages = {
       totalHintNew: 'Bankanın gösterdiği güncel borcun tamamı, ekstre dahil. Ekstre dışında kalan kısım bir sonraki ekstreye yazılır.',
       totalNote: 'Gelecek taksitler dahil toplamı gir; bankalar bunu genelde “toplam borç” diye gösterir, dönem borcu değil. Taksitleri sonra ekleyip bu borçtan ayırabilirsin.',
     },
+    best: {
+      days: {
+        one: '{count} gün',
+        other: '{count} gün',
+      },
+      due: 'Bugün harcarsan son ödeme {date} ({cut} kesimli ekstre)',
+      others: 'Sonraki seçenekler',
+      title: 'Bugün için vadesi en uzun kart',
+    },
     count: {
       one: '{count} kart',
       other: '{count} kart',

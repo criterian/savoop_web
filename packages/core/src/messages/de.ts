@@ -152,6 +152,15 @@ export const de: Messages = {
       totalHintNew: 'Der gesamte Saldo laut Bank, inklusive Abrechnung. Der Rest außerhalb der Abrechnung kommt auf die nächste Abrechnung.',
       totalNote: 'Gib den Gesamtbetrag einschließlich künftiger Raten ein, nicht nur den Betrag dieses Zeitraums. Du kannst die Raten später hinzufügen und davon abtrennen.',
     },
+    best: {
+      days: {
+        one: '{count} Tag',
+        other: '{count} Tage',
+      },
+      due: 'Heute ausgeben, zahlen bis {date} (Abrechnung vom {cut})',
+      others: 'Nächstbeste Optionen',
+      title: 'Karte mit dem längsten Zahlungsziel heute',
+    },
     count: {
       one: '{count} Karte',
       other: '{count} Karten',

@@ -24,3 +24,4 @@ export * from './app-status.ts';
 export * from './card-balance.ts';
 export * from './card-debt.ts';
 export * from './card-limit.ts';
+export * from './card-float.ts';

@@ -151,6 +151,15 @@ export const en = {
       totalHintNew: 'The full balance your bank shows, statement included. Anything beyond the statement goes on the next statement.',
       totalNote: 'Enter the total including future installments, not just this period\'s balance. You can add the installments later and take them out of this debt.',
     },
+    best: {
+      days: {
+        one: '{count} day',
+        other: '{count} days',
+      },
+      due: 'Spend today, pay by {date} (statement of {cut})',
+      others: 'Next best options',
+      title: 'Card with the longest time to pay today',
+    },
     count: {
       one: '{count} card',
       other: '{count} cards',

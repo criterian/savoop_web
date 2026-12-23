@@ -152,6 +152,14 @@ export const zh: Messages = {
       totalHintNew: '银行显示的全部欠款（含账单）。账单以外的部分计入下一期账单。',
       totalNote: '请输入包含未来分期的总额，而不只是本期账单。之后可以添加分期，并从这笔欠款中拆分出来。',
     },
+    best: {
+      days: {
+        other: '{count} 天',
+      },
+      due: '今天消费，最迟 {date} 还款（{cut} 出账）',
+      others: '其他选择',
+      title: '今天免息期最长的卡',
+    },
     count: {
       other: '{count} 张卡',
     },

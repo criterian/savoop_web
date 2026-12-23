@@ -1,6 +1,7 @@
-import { budgetPeriod, upcomingTitle, fetchCashFlow, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchRateAlerts, fetchNetWorth, fetchProjection, fetchProjectionItems, fetchUpcoming, projectionLoad, seriesColors, type UpcomingRow } from "@savoop/core";
+import { budgetPeriod, cardFloats, upcomingTitle, fetchBanks, fetchCardDebts, fetchCards, fetchCashFlow, fetchHolidays, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchRateAlerts, fetchNetWorth, fetchProjection, fetchProjectionItems, fetchUpcoming, projectionLoad, seriesColors, type UpcomingRow } from "@savoop/core";
 import { Suspense } from "react";
 
+import { BestCard } from "@/components/best-card";
 import { CashSummary } from "@/components/cash-flow";
 import { LoadBreakdown } from "@/components/load-breakdown";
 import { NetWorthChart } from "@/components/net-worth-chart";
@@ -37,7 +38,7 @@ async function Overview() {
   // Not: sunucu saat dilimi; kullanıcı saat dilimi profiles.timezone'dan okunacak.
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [projection, upcoming, flow, liq, nw, myRates, allRates, alerts, me, items] = await Promise.all([
+  const [projection, upcoming, flow, liq, nw, myRates, allRates, alerts, me, items, floats, banks] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today),
     fetchUpcoming(supabase, budget.id, today, 30),
     fetchCashFlow(supabase, budget.id, today, 45),
@@ -49,6 +50,10 @@ async function Overview() {
     getAccount(),
     // eski sunucuda fonksiyon yoksa döküm kredi / abonelik ayrımı olmadan gösterilir
     fetchProjectionItems(supabase, budget.id, 2, today).catch(() => null),
+    // öneri kartı yüklenemezse özet yine açılır
+    Promise.all([fetchCards(supabase, budget.id), fetchCardDebts(supabase, budget.id, today), fetchHolidays(supabase, budget.country, today)])
+      .then(([cards, debts, holidays]) => (cards.length > 1 ? cardFloats(cards, debts, holidays, today) : [])).catch(() => []),
+    fetchBanks(supabase),
   ]);
   const p = projection[0];
   const load = projectionLoad(p);
@@ -97,6 +102,8 @@ async function Overview() {
           )}
         </div>
       </section>
+
+      <BestCard floats={floats} banks={banks} i18n={i18n} />
 
       {load > 0 || nextLoad > 0 ? <LoadBreakdown rows={projection.slice(0, 2)} items={items} i18n={i18n} /> : null}
 
