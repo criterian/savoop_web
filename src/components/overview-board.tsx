@@ -1,6 +1,6 @@
 import {
   AGENDA_DAYS, projectionLoad, type AccountRow, type AgendaGroup, type Bank, type CardFloat, type CardSnapshot, type CashFlowRow, type I18n,
-  type MarketRate, type NetWorth, type ProjectionItem, type ProjectionRow, type RateAlert, type WatchedRate,
+  type MarketRate, type NetWorth, type ProjectionItem, type ProjectionRow, type RateAlert, type TransactionListRow, type WatchedRate,
 } from "@savoop/core";
 import Link from "next/link";
 
@@ -11,6 +11,7 @@ import { LoadBreakdown } from "@/components/load-breakdown";
 import { NetWorthChart } from "@/components/net-worth-chart";
 import { AccountsPanel, CardsPanel } from "@/components/overview-lists";
 import { RatesCard } from "@/components/rates-card";
+import { RecentTransactions } from "@/components/recent-transactions";
 
 export interface OverviewData {
   projection: ProjectionRow[];
@@ -21,6 +22,8 @@ export interface OverviewData {
   flow: CashFlowRow[];
   cards: CardSnapshot[];
   floats: CardFloat[];
+  recent: TransactionListRow[];
+  today: string;
   banks: Bank[];
   netWorth: NetWorth;
   rates: WatchedRate[];
@@ -72,6 +75,7 @@ export function OverviewBoard({ d, i18n }: { d: OverviewData; i18n: I18n }) {
         </div>
       </div>
 
+      <RecentTransactions rows={d.recent} today={d.today} i18n={i18n} />
       <NetWorthChart nw={d.netWorth} />
       <RatesCard rates={d.rates} all={d.allRates} alerts={d.alerts} isPro={d.isPro} />
     </>

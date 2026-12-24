@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  activeFilterCount, emptyTransactionFilter, exportFileName, sameFilter, transactionsCsv, filterFromQuery, filterToQuery, groupByDay, presetRange, transactionTitle,
+  activeFilterCount, emptyTransactionFilter, exportFileName, sameFilter, transactionsCsv, filterFromQuery, filterToQuery, groupByDay, presetRange, fetchRecentTransactions, transactionNote, transactionTitle,
+  type TransactionListRow,
 } from '../src/reports.ts';
 
 test('hazır tarih aralıkları (devir günü 15)', () => {
@@ -86,4 +87,25 @@ test('occurrenceOf: düzenli satır kendi formunda, elle girilen işlem harcama 
   const o = occurrenceOf(row)!;
   assert.ok(o.id === 'o1' && o.name === 'Maaş' && o.actual_amount === 91230.76 && o.phase === 'done' && !o.on_card);
   assert.equal(occurrenceOf({ ...row, recurring_kind: null }), null);
+});
+
+test('son işlemler: bugüne kadarki ilk 20 kayıt istenir', async () => {
+  let args: Record<string, unknown> = {};
+  const db = { rpc: async (_: string, a: Record<string, unknown>) => { args = a; return { data: [], error: null }; } };
+  await fetchRecentTransactions(db as never, 'b1', 15, '2026-12-24');
+  assert.equal(args.p_from, null);
+  assert.equal(args.p_to, '2026-12-24');
+  assert.equal(args.p_limit, 20);
+  assert.equal(args.p_offset, 0);
+});
+
+test('işlem satırının alt yazısı', () => {
+  const r = {
+    kind: 'expense', occurred_time: '12:30', description: 'Migros', category: 'Market', account: 'Bonus', counter_account: null, recurring_kind: null, created_by_name: 'Ada',
+  } as TransactionListRow;
+  assert.equal(transactionNote(r, trI18n.t, false), '12:30 · Market · Bonus');
+  assert.equal(transactionNote({ ...r, description: null }, trI18n.t, true), '12:30 · Bonus · Ada');
+  const pay = { ...r, kind: 'card_payment' as const, category: null, account: 'Enpara', counter_account: 'Bonus' };
+  assert.equal(transactionNote({ ...pay, description: 'Ekstre ödemesi' }, trI18n.t, false), '12:30 · Kart ödemesi · Enpara → Bonus');
+  assert.equal(transactionNote({ ...pay, description: null }, trI18n.t, false), '12:30 · Kart ödemesi');
 });

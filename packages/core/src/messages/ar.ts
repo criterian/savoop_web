@@ -1226,6 +1226,7 @@ export const ar: Messages = {
     nextPeriods: 'الفترات القادمة',
     periodLine: 'المستحق {load} · الدخل {income}',
     periodSummary: 'ملخص الفترة',
+    recent: 'آخر المعاملات',
     seeAll: 'عرض الكل',
     seg: {
       cardDebt: 'كشوف البطاقات',

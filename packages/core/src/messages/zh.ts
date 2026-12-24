@@ -1146,6 +1146,7 @@ export const zh: Messages = {
     nextPeriods: '未来周期',
     periodLine: '待付 {load} · 收入 {income}',
     periodSummary: '周期概要',
+    recent: '最近记录',
     seeAll: '查看全部',
     seg: {
       cardDebt: '信用卡账单',

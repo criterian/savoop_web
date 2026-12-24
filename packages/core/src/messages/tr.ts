@@ -1162,6 +1162,7 @@ export const tr: Messages = {
     nextPeriods: 'Önümüzdeki dönemler',
     periodLine: 'Yük {load} · Gelir {income}',
     periodSummary: 'Dönem özeti',
+    recent: 'Son işlemler',
     seeAll: 'Tümünü gör',
     seg: {
       cardDebt: 'Kart ekstreleri',

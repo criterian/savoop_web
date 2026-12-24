@@ -1162,6 +1162,7 @@ export const es: Messages = {
     nextPeriods: 'Próximos periodos',
     periodLine: 'Pagos {load} · Ingresos {income}',
     periodSummary: 'Resumen del periodo',
+    recent: 'Últimos movimientos',
     seeAll: 'Ver todo',
     seg: {
       cardDebt: 'Extractos de tarjeta',

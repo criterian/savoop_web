@@ -1162,6 +1162,7 @@ export const fr: Messages = {
     nextPeriods: 'Périodes à venir',
     periodLine: 'À payer {load} · Revenus {income}',
     periodSummary: 'Résumé de la période',
+    recent: 'Dernières opérations',
     seeAll: 'Tout voir',
     seg: {
       cardDebt: 'Relevés de carte',

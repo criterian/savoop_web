@@ -1194,6 +1194,7 @@ export const ru: Messages = {
     nextPeriods: 'Следующие периоды',
     periodLine: 'К оплате {load} · Доход {income}',
     periodSummary: 'Итоги периода',
+    recent: 'Последние операции',
     seeAll: 'Показать все',
     seg: {
       cardDebt: 'Выписки по картам',

@@ -1,7 +1,7 @@
 import {
   budgetPeriod, buildAgenda, cardFloats, cardSnapshots, fetchAccounts, fetchAgendaRows, fetchBanks, fetchCardDebts, fetchCards, fetchCashFlow,
   fetchHolidays, fetchLiquidity, fetchMarketRates, fetchMyRates, fetchNetWorth, fetchOccurrences, fetchProjection, fetchProjectionItems,
-  fetchRateAlerts, fetchStatements,
+  fetchRateAlerts, fetchRecentTransactions, fetchStatements,
 } from "@savoop/core";
 import { Suspense } from "react";
 
@@ -37,7 +37,7 @@ async function Overview() {
   // Not: sunucu saat dilimi; kullanıcı saat dilimi profiles.timezone'dan okunacak.
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [projection, items, upcoming, statements, occurrences, accounts, flow, liquidity, cards, debts, holidays, banks, netWorth, rates, allRates, alerts, me] = await Promise.all([
+  const [projection, items, upcoming, statements, occurrences, accounts, flow, liquidity, cards, debts, holidays, banks, netWorth, rates, allRates, alerts, recent, me] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today),
     // eski sunucuda fonksiyon yoksa döküm kredi / abonelik ayrımı olmadan gösterilir
     fetchProjectionItems(supabase, budget.id, 2, today).catch(() => null),
@@ -56,6 +56,7 @@ async function Overview() {
     fetchMyRates(supabase),
     fetchMarketRates(supabase),
     fetchRateAlerts(supabase).catch(() => []),
+    fetchRecentTransactions(supabase, budget.id, budget.period_start_day, today),
     getAccount(),
   ]);
 
@@ -64,7 +65,7 @@ async function Overview() {
       <AppBar eyebrow={t("overview.eyebrow", { budget: budget.name, day: budget.period_start_day })} title={`${f.shortDate(start)} – ${f.shortDate(end)}`} />
       <AnnouncementBar />
       <OverviewBoard i18n={i18n} d={{
-        projection, items, accounts, flow, liquidity, banks, netWorth, rates, allRates, alerts, isPro: me.isPro,
+        projection, items, accounts, flow, liquidity, banks, netWorth, rates, allRates, alerts, isPro: me.isPro, recent, today,
         agenda: buildAgenda(upcoming, statements, occurrences, today),
         cards: cardSnapshots(cards, debts, statements, upcoming),
         floats: holidays && cards.length > 1 ? cardFloats(cards, debts, holidays, today) : [],

@@ -1162,6 +1162,7 @@ export const de: Messages = {
     nextPeriods: 'Kommende Zeiträume',
     periodLine: 'Fällig {load} · Einnahmen {income}',
     periodSummary: 'Zusammenfassung des Zeitraums',
+    recent: 'Letzte Buchungen',
     seeAll: 'Alle anzeigen',
     seg: {
       cardDebt: 'Kartenabrechnungen',

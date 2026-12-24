@@ -4,7 +4,7 @@
  * hazır tarih aralıkları, URL'ye yazma ve günlere göre gruplama.
  */
 import { addDays, budgetPeriod, type ISODate } from './dates.ts';
-import { entryErrorMessage, parseAmount, parseDateTR, type OccurrenceRow, type RecurringKind } from './entries.ts';
+import { entryErrorMessage, formatDateTR, parseAmount, parseDateTR, recurringKindKey, type OccurrenceRow, type RecurringKind } from './entries.ts';
 import type { I18n } from './i18n/index.ts';
 import type { Format } from './i18n/format.ts';
 import { msg, type MessageKey, type Msg, type Translate } from './i18n/translate.ts';
@@ -151,6 +151,12 @@ export async function fetchTransactionList(
   }));
 }
 
+export const RECENT_TRANSACTIONS = 20;
+
+/** Özet: bugüne kadarki son işlemler, yeniden eskiye (ileri tarihli kayıtlar girmez) */
+export const fetchRecentTransactions = (db: Db, budgetId: string, periodStartDay: number, today: ISODate) =>
+  fetchTransactionList(db, budgetId, { ...emptyTransactionFilter(), preset: 'custom', to: formatDateTR(today) }, periodStartDay, today, 0, RECENT_TRANSACTIONS);
+
 export async function fetchTransactionSummary(
   db: Db, budgetId: string, f: TransactionFilter, periodStartDay: number, today: ISODate,
 ): Promise<TransactionSummary> {
@@ -259,6 +265,18 @@ export function transactionTitle(r: Pick<TransactionListRow, 'kind' | 'descripti
     return `${r.account} → ${r.counter_account ?? ''}`.trim();
   }
   return r.description ?? r.category?.split(' › ').pop() ?? t(txnKindKey[r.kind]);
+}
+
+/** Başlığın altındaki satır: saat, tür, kategori, hesap ve istenirse giren kişi */
+export function transactionNote(r: TransactionListRow, t: Translate, withMember: boolean): string {
+  return [
+    r.occurred_time,
+    r.recurring_kind ? t(recurringKindKey[r.recurring_kind]) : r.kind === 'expense' || r.kind === 'income' ? null : t(txnKindKey[r.kind]),
+    r.description && r.category ? r.category : null,
+    // transferde açıklama yoksa "A → B" zaten başlıkta
+    r.kind !== 'transfer' && r.kind !== 'card_payment' ? r.account : r.description && r.counter_account ? `${r.account} → ${r.counter_account}` : null,
+    withMember ? r.created_by_name : null,
+  ].filter(Boolean).join(' · ');
 }
 
 // ---------------------------------------------------------------- web: filtre ↔ adres çubuğu

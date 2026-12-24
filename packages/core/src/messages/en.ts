@@ -1161,6 +1161,7 @@ export const en = {
     nextPeriods: 'Coming periods',
     periodLine: 'Due {load} · Income {income}',
     periodSummary: 'Period summary',
+    recent: 'Recent transactions',
     seeAll: 'See all',
     seg: {
       cardDebt: 'Card statements',

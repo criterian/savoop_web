@@ -1,7 +1,7 @@
 import {
-  addDays, fetchAccounts, fetchCards, fetchCategoryTree, fetchMembers, fetchSavedFilters, fetchTransactionComparison, fetchTransactionList, fetchTransactionSummary,
+  fetchAccounts, fetchCards, fetchCategoryTree, fetchMembers, fetchSavedFilters, fetchTransactionComparison, fetchTransactionList, fetchTransactionSummary,
   fetchTransactionTrend, filterFromQuery, pctChange,
-  filterToQuery, groupByDay, presetRange, recurringKindKey, TRANSACTION_PAGE, transactionTitle, txnKindKey,
+  filterToQuery, groupByDay, presetRange, TRANSACTION_PAGE, transactionNote, transactionTitle,
 } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { PageShell } from "@/components/page-shell";
 import { getAccount } from "@/lib/account";
 import { requireBudget } from "@/lib/data";
 import { todayISO } from "@/lib/format";
+import { transactionEditHref } from "@/lib/transaction-link";
 import { getI18n } from "@/i18n/server";
 
 import { TransactionFilters, type FilterChoices } from "./filters";
@@ -163,22 +164,12 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/[lang]
             {g.rows.map((r) => {
               const sign = r.kind === "expense" ? "−" : r.kind === "income" || r.kind === "refund" ? "+" : "";
               const tint = r.kind === "expense" ? "" : r.kind === "income" || r.kind === "refund" ? "text-primary" : "text-muted";
-              const editable = r.kind === "expense" || r.kind === "income" || r.kind === "refund";
-              // Düzenli kayıt kendi sekmesinde düzenlenir; orada son 45 gün listelenir
-              const editHref = !editable ? null
-                : !r.recurring_kind ? `/spending?edit=${r.id}&gun=${r.occurred_on}#duzenle`
-                  : r.occurred_on >= addDays(today, -45) ? `${r.recurring_kind === "income" ? "/income" : "/recurring"}?g=hareket` : null;
-              const meta = [
-                r.occurred_time, r.recurring_kind ? t(recurringKindKey[r.recurring_kind]) : editable && r.kind !== "refund" ? null : t(txnKindKey[r.kind]),
-                r.description && r.category ? r.category : null,
-                r.kind === "transfer" || r.kind === "card_payment" ? null : r.account,
-                showMembers ? r.created_by_name : null,
-              ].filter(Boolean).join(" · ");
+              const editHref = transactionEditHref(r, today);
               return (
                 <li key={r.id} className="flex items-center gap-3 py-3">
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-semibold">{transactionTitle(r, t)}</span>
-                    <span className="truncate text-xs text-muted">{meta}</span>
+                    <span className="truncate text-xs text-muted">{transactionNote(r, t, showMembers)}</span>
                   </span>
                   <span className={`flex flex-col items-end text-sm font-semibold tabular-nums ${tint}`}>
                     {sign}{f.money(r.amount_base)}
