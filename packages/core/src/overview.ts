@@ -1,0 +1,121 @@
+// Özet ekranı: günlere ayrılmış ödeme takvimi ve kartların kısa durumu. Web ve mobil aynı listeyi gösterir.
+
+import { fetchUpcoming, type CardSummary, type UpcomingRow } from './api.ts';
+import type { CardDebt } from './card-debt.ts';
+import { cardLimitInfo } from './card-limit.ts';
+import { addDays, type ISODate } from './dates.ts';
+import type { OccurrenceRow, StatementRow } from './entries.ts';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
+
+/** Takvimin ileri baktığı gün sayısı */
+export const AGENDA_DAYS = 30;
+/** Günü geçmiş ödemeler için geriye bakılan gün sayısı */
+const OVERDUE_DAYS = 90;
+/** Geçmişte kalınca "günü geçti" sayılanlar; hesap kesimi, vade sonu ve KMH günü geçince iş bırakmaz */
+const canBeOverdue: UpcomingRow['kind'][] = ['card_due', 'fixed_expense', 'variable_expense', 'debt_in', 'debt_out', 'planned'];
+
+export type AgendaKind = UpcomingRow['kind'] | 'card_charge' | 'income';
+
+export interface AgendaItem {
+  key: string;
+  date: ISODate;
+  kind: AgendaKind;
+  title: string;
+  account: string | null;
+  amount: number | null;
+  estimate: boolean;
+  /** out: hesaptan çıkar, in: hesaba girer, none: bugün hesabı etkilemez (kesim, karttan çekim, vade sonu) */
+  flow: 'out' | 'in' | 'none';
+  /** son ödeme tatile geldiği için kaydıysa asıl gün */
+  shiftedFrom: ISODate | null;
+  statement: StatementRow | null;
+  occurrence: OccurrenceRow | null;
+}
+
+export type AgendaGroupKey = 'overdue' | 'today' | 'week' | 'later';
+
+export interface AgendaGroup {
+  key: AgendaGroupKey;
+  items: AgendaItem[];
+  /** hesaptan çıkacak toplam */
+  out: number;
+}
+
+/** Yaklaşanlar ve ödenmeden günü geçenler */
+export async function fetchAgendaRows(db: Db, budgetId: string, today: ISODate): Promise<UpcomingRow[]> {
+  const [past, next] = await Promise.all([
+    fetchUpcoming(db, budgetId, addDays(today, -OVERDUE_DAYS), OVERDUE_DAYS - 1),
+    fetchUpcoming(db, budgetId, today, AGENDA_DAYS),
+  ]);
+  return [...past.filter((u) => canBeOverdue.includes(u.kind)), ...next];
+}
+
+function flowOf(kind: UpcomingRow['kind']): AgendaItem['flow'] {
+  if (kind === 'debt_in') return 'in';
+  return kind === 'card_statement' || kind === 'deposit_due' ? 'none' : 'out';
+}
+
+/**
+ * Takvim: günü geçen, bugün, sonraki 7 gün ve sonrası. "Bugün" boş olsa da döner, diğer gruplar yalnızca doluysa.
+ * Düzenli gelirler ve karttan çekilecek ödemeler tekrarlardan eklenir; karttakiler toplama girmez (ekstreyle ödenir).
+ */
+export function buildAgenda(rows: UpcomingRow[], statements: StatementRow[], occurrences: OccurrenceRow[], today: ISODate): AgendaGroup[] {
+  const until = addDays(today, AGENDA_DAYS);
+  const items: AgendaItem[] = rows.map((u, i) => ({
+    key: `u${i}`, date: u.due_date, kind: u.kind, title: u.title, account: u.account_name, amount: u.amount, estimate: u.is_estimate,
+    flow: flowOf(u.kind),
+    shiftedFrom: u.original_due_date && u.original_due_date !== u.due_date ? u.original_due_date : null,
+    statement: u.kind === 'card_due' ? statements.find((s) => s.card_name === u.title && s.due_date === u.due_date && s.phase !== 'paid') ?? null : null,
+    occurrence: u.kind === 'fixed_expense' || u.kind === 'variable_expense'
+      ? occurrences.find((o) => !o.on_card && o.kind === u.kind && o.name === u.title && o.due_date === u.due_date) ?? null : null,
+  }));
+  for (const o of occurrences) {
+    const income = o.kind === 'income';
+    if (o.phase === 'done' || o.phase === 'skipped' || o.due_date > until || !(income || o.on_card)) continue;
+    // karttan çekilenin günü geçince yapılacak bir şey kalmaz
+    if (!income && o.due_date < today) continue;
+    items.push({
+      key: `o${o.id}`, date: o.due_date, kind: income ? 'income' : 'card_charge', title: o.name, account: o.account_name,
+      amount: o.actual_amount ?? o.expected_amount, estimate: o.actual_amount == null && (o.kind === 'variable_expense' || o.original_amount != null),
+      flow: income ? 'in' : 'none', shiftedFrom: null, statement: null, occurrence: o,
+    });
+  }
+  items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const week = addDays(today, 7);
+  const groupOf = (d: ISODate): AgendaGroupKey => (d < today ? 'overdue' : d === today ? 'today' : d <= week ? 'week' : 'later');
+  return (['overdue', 'today', 'week', 'later'] as const)
+    .map((key) => {
+      const list = items.filter((i) => groupOf(i.date) === key);
+      return { key, items: list, out: list.reduce((n, i) => n + (i.flow === 'out' ? Math.round((i.amount ?? 0) * 100) : 0), 0) / 100 };
+    })
+    .filter((g) => g.key === 'today' || g.items.length > 0);
+}
+
+export interface CardSnapshot {
+  card: CardSummary;
+  /** gelecek taksitler dahil toplam borç */
+  debt: number;
+  remaining: number | null;
+  /** ödenmemiş en erken ekstre */
+  next: StatementRow | null;
+  /** next tutarı tahmin mi: takvimdeki satırla aynı bilgi; takvimin dışındaysa kesilmemiş ekstre tahmindir */
+  nextEstimate: boolean;
+}
+
+/** Kartların kısa durumu: son ödemesi en yakın olan başta, ödenecek ekstresi olmayanlar sonda */
+export function cardSnapshots(cards: CardSummary[], debts: Record<string, CardDebt>, statements: StatementRow[], rows: UpcomingRow[]): CardSnapshot[] {
+  return cards
+    .map((card) => {
+      const next = statements
+        .filter((s) => s.card_account_id === card.id && s.phase !== 'paid' && s.remaining > 0)
+        .sort((a, b) => a.due_date.localeCompare(b.due_date))[0] ?? null;
+      const row = next && rows.find((u) => u.kind === 'card_due' && u.title === next.card_name && u.due_date === next.due_date);
+      return {
+        card, debt: Math.max(debts[card.id]?.debt ?? 0, 0), remaining: cardLimitInfo(cards, debts, card).remaining,
+        next, nextEstimate: row ? row.is_estimate : next?.phase === 'open',
+      };
+    })
+    .sort((a, b) => (a.next?.due_date ?? '9999').localeCompare(b.next?.due_date ?? '9999') || b.debt - a.debt);
+}

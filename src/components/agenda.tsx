@@ -1,0 +1,73 @@
+import { upcomingTitle, type AgendaGroup, type AgendaItem, type AgendaKind, type I18n } from "@savoop/core";
+import Link from "next/link";
+
+import { MoreDetails } from "@/components/more-details";
+
+/** Satıra tıklayınca ödemenin yapıldığı ya da düzenlendiği ekran */
+const target: Record<AgendaKind, string> = {
+  card_due: "/cards?g=ekstre", card_statement: "/cards?g=ekstre",
+  fixed_expense: "/recurring?g=hareket", variable_expense: "/recurring?g=hareket", card_charge: "/recurring?g=hareket",
+  income: "/income?g=hareket", debt_in: "/debts", debt_out: "/debts", planned: "/planned", deposit_due: "/wealth", overdraft_due: "/accounts",
+};
+
+/** Özet: günü geçen, bugünkü ve yaklaşan ödemeler; 7 günden sonrası kapalı gelir */
+export function Agenda({ groups, days, i18n }: { groups: AgendaGroup[]; days: number; i18n: I18n }) {
+  const { t, f } = i18n;
+  const label = { overdue: t("occurrence.phase.overdue"), today: t("common.today"), week: t("overview.agenda.week"), later: t("overview.agenda.later") };
+  const empty = groups.every((g) => !g.items.length);
+  return (
+    <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
+      <h2 className="text-sm font-semibold">{t("overview.upcoming", { count: days })}</h2>
+      {empty ? <p className="text-sm text-muted">{t("overview.upcomingEmpty")}</p> : groups.map((g) => {
+        const list = (
+          <ul className="flex flex-col divide-y divide-line">
+            {g.items.map((i) => <Row key={i.key} item={i} i18n={i18n} />)}
+          </ul>
+        );
+        return (
+          <div key={g.key} className="flex flex-col">
+            <h3 className={`flex items-baseline justify-between gap-3 border-b pb-1.5 text-xs font-semibold ${g.key === "overdue" ? "border-accent text-accent-text" : "border-line text-muted"}`}>
+              <span>{label[g.key]}</span>
+              {g.out > 0 ? <span className="tabular-nums">{t("overview.agenda.out", { amount: f.money(g.out) })}</span> : null}
+            </h3>
+            {!g.items.length ? <p className="py-3 text-sm text-muted">{t("overview.agenda.todayEmpty")}</p>
+              : g.key === "later" ? <MoreDetails more={t("overview.more", { count: g.items.length })} less={t("common.close")}>{list}</MoreDetails> : list}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function note(i: AgendaItem, { t, f }: I18n): string {
+  if (i.kind === "card_statement") return t("overview.statementEstimate", { amount: f.money(i.amount ?? 0) });
+  const parts = [
+    i.kind === "card_charge" ? t("overview.agenda.onCard") : null,
+    i.kind !== "card_due" ? i.account : null,
+    i.estimate && i.kind !== "card_charge" ? t("common.estimated") : null,
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
+
+function Row({ item: i, i18n }: { item: AgendaItem; i18n: I18n }) {
+  const { t, f } = i18n;
+  const sub = note(i, i18n);
+  const title = i.kind === "income" || i.kind === "card_charge" ? i.title : upcomingTitle({ kind: i.kind, title: i.title }, t);
+  return (
+    <li>
+      <Link href={target[i.kind]} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-surface-alt">
+        <span className="grid h-9 w-14 shrink-0 place-items-center rounded-lg bg-surface-alt text-xs font-semibold tabular-nums">{f.shortDate(i.date)}</span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-sm font-semibold">{title}</span>
+          {i.shiftedFrom ? (
+            <span className="self-start rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent-text">{f.shiftNote(i.shiftedFrom, i.date)}</span>
+          ) : sub ? <span className="text-xs text-muted">{sub}</span> : null}
+        </span>
+        <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${i.flow === "in" ? "text-primary" : i.flow === "none" ? "text-muted" : ""}`}>
+          {i.kind === "card_statement" || i.amount == null ? "—" : `${i.flow === "in" ? "+" : ""}${i.estimate ? "~" : ""}${f.money(i.amount)}`}
+        </span>
+        <span aria-hidden className="text-muted rtl:rotate-180">›</span>
+      </Link>
+    </li>
+  );
+}

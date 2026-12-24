@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { cashFlowAlert, type CashAlert, type CashFlowRow, type I18n } from "@savoop/core";
 
 import { getI18n } from "@/i18n/server";
@@ -13,31 +12,6 @@ export function alertText(a: CashAlert, limit: number, { t, f }: Pick<I18n, "t" 
 export function computeAlert(rows: CashFlowRow[], balance: number, limit: number) {
   const start = rows.length ? rows[0].balance - rows[0].amount : balance;
   return cashFlowAlert(rows, start, limit);
-}
-
-/** Özet: hesaplardaki toplam ve eksiye düşme uyarısı */
-export async function CashSummary({ rows, balance, limit, days }: { rows: CashFlowRow[]; balance: number; limit: number; days: number }) {
-  const i18n = await getI18n();
-  const { t, f } = i18n;
-  const alert = computeAlert(rows, balance, limit);
-  const text = alertText(alert, limit, i18n);
-  return (
-    <section className={`flex flex-col gap-2 rounded-2xl border bg-surface p-5 ${text ? "border-accent" : "border-line"}`}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-sm font-semibold">{t("cashFlow.inAccounts")}</h2>
-        <Link href="/accounts" className={`font-display text-xl font-semibold tabular-nums ${balance < 0 ? "text-accent-text" : ""}`}>{f.money(balance)}</Link>
-      </div>
-      {text ? (
-        <p role="alert" className="text-sm text-accent-text">{text}</p>
-      ) : (
-        <p className="text-sm text-muted">
-          {alert.minDay
-            ? t("cashFlow.safeWithMin", { count: days, min: f.money(alert.minBalance), minDay: f.shortDate(alert.minDay) })
-            : t("cashFlow.safe", { count: days })}
-        </p>
-      )}
-    </section>
-  );
 }
 
 /** Projeksiyon / Hesaplar: gün gün nakit akışı */

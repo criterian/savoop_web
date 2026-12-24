@@ -1,0 +1,60 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import type { CardSummary, UpcomingRow } from '../src/api.ts';
+import type { OccurrenceRow, StatementRow } from '../src/entries.ts';
+import { buildAgenda, cardSnapshots } from '../src/overview.ts';
+
+const today = '2026-12-24';
+const up = (due_date: string, kind: UpcomingRow['kind'], title: string, amount: number | null, over: Partial<UpcomingRow> = {}): UpcomingRow =>
+  ({ due_date, kind, title, account_name: null, amount, original_due_date: null, is_estimate: false, ...over });
+const occ = (due_date: string, kind: OccurrenceRow['kind'], name: string, on_card: boolean, phase: OccurrenceRow['phase'], amount = 100): OccurrenceRow =>
+  ({ id: `${name}-${due_date}`, item_id: name, kind, name, account_name: null, on_card, due_date, expected_amount: amount, actual_amount: null, estimate_method: 'fixed', phase });
+const st = (card: string, due_date: string, remaining: number, phase: StatementRow['phase'] = 'open'): StatementRow =>
+  ({ id: `${card}-${due_date}`, card_account_id: card, card_name: card, statement_date: due_date, due_date, original_due_date: due_date, total: remaining, min_payment: 0, paid: 0, remaining, phase });
+
+test('takvim: günler doğru gruba düşer, 7. gün haftaya dahil', () => {
+  const g = buildAgenda([
+    up('2026-12-20', 'card_due', 'Eski', 50), up(today, 'fixed_expense', 'Kira', 10.1), up('2026-12-31', 'planned', 'Lastik', 20.2),
+    up('2027-01-01', 'card_statement', 'Enpara', 999), up('2027-01-04', 'card_due', 'Opet', 30),
+  ], [], [], today);
+  assert.deepEqual(g.map((x) => [x.key, x.items.map((i) => i.title), x.out]), [
+    ['overdue', ['Eski'], 50], ['today', ['Kira'], 10.1], ['week', ['Lastik'], 20.2], ['later', ['Enpara', 'Opet'], 30],
+  ]);
+});
+
+test('takvim: hiç kayıt yokken yalnızca boş "bugün" döner', () => {
+  assert.deepEqual(buildAgenda([], [], [], today), [{ key: 'today', items: [], out: 0 }]);
+});
+
+test('takvim: karttan çekilenler ve gelir görünür ama ödenecek toplama girmez', () => {
+  const g = buildAgenda([up(today, 'variable_expense', 'Su', 40)], [], [
+    occ(today, 'fixed_expense', 'Youtube', true, 'due'), occ(today, 'variable_expense', 'Su', false, 'due', 40), occ('2026-12-28', 'income', 'Ek Ders', false, 'due'),
+    occ('2026-12-10', 'fixed_expense', 'Netflix', true, 'overdue'), occ('2026-12-15', 'income', 'Maaş', false, 'skipped'),
+    occ('2026-12-16', 'income', 'Kira geliri', false, 'overdue'), occ('2027-01-27', 'fixed_expense', 'iCloud', true, 'upcoming'),
+  ], today);
+  assert.deepEqual(g.map((x) => [x.key, x.items.map((i) => `${i.title}:${i.kind}:${i.flow}`), x.out]), [
+    ['overdue', ['Kira geliri:income:in'], 0],
+    ['today', ['Su:variable_expense:out', 'Youtube:card_charge:none'], 40],
+    ['week', ['Ek Ders:income:in'], 0],
+  ]);
+  assert.equal(g[1]!.items[0]!.occurrence?.name, 'Su');
+});
+
+test('takvim: son ödeme satırı ödenecek ekstresine bağlanır, kayan gün işaretlenir', () => {
+  const g = buildAgenda([up('2027-01-04', 'card_due', 'Opet', 30, { original_due_date: '2027-01-02' })], [st('Opet', '2027-01-04', 30, 'due')], [], today);
+  const item = g[1]!.items[0]!;
+  assert.equal(item.statement?.id, 'Opet-2027-01-04');
+  assert.equal(item.shiftedFrom, '2027-01-02');
+});
+
+test('kart özeti: en yakın son ödeme başta, ödenmiş ekstre atlanır', () => {
+  const card = (id: string): CardSummary => ({ id, name: id, last4: null, credit_limit: 1000, limit_group: null, due_day: 1, statement_day: null, min_payment_rate: null });
+  const debt = (n: number) => ({ debt: n, installments: 0, entered: null, enteredOn: null, included: 0 });
+  const r = cardSnapshots([card('boş'), card('geç'), card('erken')], { geç: debt(300), erken: debt(200) },
+    [st('geç', '2027-02-04', 100), st('erken', '2026-12-24', 0, 'paid'), st('erken', '2027-01-25', 220), st('geç', '2027-01-28', 200)],
+    [up('2027-01-25', 'card_due', 'erken', 220)]);
+  assert.deepEqual(r.map((x) => [x.card.id, x.next?.due_date ?? null, x.debt, x.remaining, x.nextEstimate]), [
+    ['erken', '2027-01-25', 200, 800, false], ['geç', '2027-01-28', 300, 700, true], ['boş', null, 0, 1000, false],
+  ]);
+});

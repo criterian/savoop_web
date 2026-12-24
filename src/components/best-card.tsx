@@ -9,7 +9,7 @@ export function BestCard({ floats, banks, i18n }: { floats: CardFloat[]; banks: 
   if (!best) return null;
   const days = (n: number) => t("cards.best.days", { count: n });
   return (
-    <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5 md:grid-cols-[1.4fr_1fr] md:gap-8">
+    <section className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5">
       <div className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold">{t("cards.best.title")}</h2>
         <div className="flex items-center gap-3">
@@ -24,7 +24,7 @@ export function BestCard({ floats, banks, i18n }: { floats: CardFloat[]; banks: 
         {best.remaining != null ? <p className="text-xs text-muted">{t("cards.limit")} · {t("cards.limitRemaining", { amount: f.money(best.remaining) })}</p> : null}
       </div>
       {rest.length ? (
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 border-t border-line pt-3">
           <h3 className="text-xs text-muted">{t("cards.best.others")}</h3>
           <ul className="flex flex-col divide-y divide-line">
             {rest.slice(0, 2).map((x) => (
