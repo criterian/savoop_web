@@ -79,6 +79,7 @@ const rules: [RegExp, MessageKey][] = [
   [/^iade,\ harcamanın\ yapıldığı\ hesaba\ yazılır;\ hesap\ değiştirilemez$/i, 'dbError.refundAccount'],
   [/^iadesi\ olan\ harcamanın\ hesabı\ değiştirilemez$/i, 'dbError.refundedAccount'],
   [/^iadesi\ olan\ harcamanın\ türü\ değiştirilemez$/i, 'dbError.refundedKind'],
+  [/^kapatılmış\ hesabın\ transferi\ değiştirilemez$/i, 'dbError.closedAccountTransfer'],
   [/^kapama\ tutarı\ sıfırdan\ büyük\ olmalı$/i, 'dbError.closeAmount'],
   [/^kart\ adı\ gerekli$/i, 'dbError.cardNameRequired'],
   [/^kart\ borcu\ döviz\ hesabından\ ödenemez;\ (.+?)\ hesabı\ seç$/i, 'dbError.cardDebtCurrency'],

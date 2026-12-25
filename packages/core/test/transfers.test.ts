@@ -2,7 +2,10 @@ import { enI18n, trI18n } from './i18n-setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { emptyUnifiedTransfer, suggestAmount, transferDetail, validateUnifiedTransfer, type TransferTarget } from '../src/transfers.ts';
+import {
+  emptyUnifiedTransfer, removeListedTransaction, suggestAmount, transferDetail, transferEditTargets, transferFormOf, validateUnifiedTransfer,
+  type TransferRecord, type TransferTarget,
+} from '../src/transfers.ts';
 
 const targets = [
   { kind: 'account', id: 'a1', name: 'Vadesiz', detail: null, amount: 5000, due_date: null, currency: 'TRY' },
@@ -63,4 +66,31 @@ test('transferDetail: kart borcu kullanıcının dilinde ve kuruşuyla', () => {
   assert.equal(transferDetail(card, trI18n), trI18n.t('transfer.detail.cardTotal', { amount: '4.250,50\u00a0₺' }));
   // eski sunucu biçimi (kuruşsuz)
   assert.equal(transferDetail({ ...card, detail: 'Toplam borç 4.250\u00a0₺' }, enI18n), enI18n.t('transfer.detail.cardTotal', { amount: '₺4,250.00' }));
+});
+
+test('kayıtlı transferi düzenleme: form kayıttan dolar, kart ödemesinde kart sabit hedeftir', () => {
+  const rec = { id: 't1', kind: 'transfer', account_id: 'a1', counter_account_id: 'u1', amount: 4200.5, counter_amount: 100, description: 'ATM', occurred_on: '2026-12-05', occurred_time: '10:15:00' } as TransferRecord;
+  const form = transferFormOf(rec);
+  assert.deepEqual(form, { fromId: 'a1', target: 'account:u1', amount: '4.200,5', counterAmount: '100', date: '05.12.2026', time: '10:15', description: 'ATM' });
+  const r = validateUnifiedTransfer(form, transferEditTargets(rec, 'Dolar', targets));
+  assert.ok(r.ok && r.value.amount === 4200.5 && r.value.counterAmount === 100 && r.value.target.id === 'u1');
+
+  // borcu bitmiş kart hedef listesinde olmasa da düzenlenebilir
+  const pay = { ...rec, kind: 'card_payment', counter_account_id: 'c9', counter_amount: null } as TransferRecord;
+  const p = validateUnifiedTransfer(transferFormOf(pay), transferEditTargets(pay, 'Eski kart', targets));
+  assert.ok(p.ok && p.value.target.kind === 'card' && p.value.target.id === 'c9');
+  assert.equal(transferEditTargets(rec, '', targets).some((x) => x.kind !== 'account'), false);
+});
+
+test('listeden silme türüne göre doğru işlemi çağırır', async () => {
+  const calls: string[] = [];
+  const db = {
+    rpc: async (name: string) => { calls.push(name); return { error: null }; },
+    from: (table: string) => ({ delete: () => ({ eq: async () => { calls.push(`delete ${table}`); return { error: null }; } }) }),
+  };
+  await removeListedTransaction(db, { id: '1', kind: 'transfer', recurring_kind: null });
+  await removeListedTransaction(db, { id: '2', kind: 'card_payment', recurring_kind: null });
+  await removeListedTransaction(db, { id: '3', kind: 'expense', recurring_kind: 'fixed_expense' });
+  await removeListedTransaction(db, { id: '4', kind: 'expense', recurring_kind: null });
+  assert.deepEqual(calls, ['delete_transfer', 'delete_transfer', 'reset_occurrence', 'delete transactions']);
 });

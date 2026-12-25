@@ -366,6 +366,7 @@ export const zh: Messages = {
     categoryWithChildren: '有子分类的分类不能移到其他分类之下。',
     chargeDay: '扣款日必须在 1 到 31 之间。',
     closeAmount: '结清金额必须大于零。',
+    closedAccountTransfer: '已关闭账户的转账无法修改。',
     currencyLocked: '已有交易的账户不能更改币种。',
     currencyMismatch: '币种不同：请输入到达 {p1} 的 {p2} 金额。',
     currencyUnsupported: '不支持的币种：{p1}。',
@@ -506,9 +507,12 @@ export const zh: Messages = {
     confirm: '删除 {name}？',
     warning: {
       card: '与该卡关联的账单、分期和支出也会被删除。此操作无法撤销。',
+      cardPayment: '付款将被删除，资金退回账户；账单的剩余欠款会重新计算。',
       installment: '所有分期都会从账单中移除。这不是退款或取消，而是用于删除错误的记录。',
+      occurrence: '记录将恢复为“预计”状态；定期项目本身不会被删除。',
       recurring: '所有计划中的重复项也会被删除。',
       transaction: '此记录将被永久删除。如果是支出，其退款也会被删除。',
+      transfer: '转账将被删除；两个账户的余额恢复到转账前。',
     },
   },
   entry: {
@@ -1032,7 +1036,6 @@ export const zh: Messages = {
     theme: '主题',
     themeHint: '选择“系统”时，App 跟随手机的浅色/深色设置。该选择保存在此设备上。',
     time: '时间',
-    transfersManaged: '转账和付款在“账户”部分管理。',
     trendAria: '{title} 图表，最高支出 {amount}',
     trendTapHint: '轻点柱形查看数值。',
     txnEmpty: '记录买菜、餐饮、交通等支出；最近 3 个周期的平均值会成为各分类的预估。',

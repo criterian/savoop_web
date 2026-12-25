@@ -374,6 +374,7 @@ export const it: Messages = {
     categoryWithChildren: 'Una categoria con sottocategorie non può essere spostata sotto un\'altra categoria.',
     chargeDay: 'Il giorno di addebito deve essere compreso tra 1 e 31.',
     closeAmount: 'L\'importo di estinzione deve essere maggiore di zero.',
+    closedAccountTransfer: 'Il trasferimento di un conto chiuso non può essere modificato.',
     currencyLocked: 'La valuta di un conto con movimenti non può essere cambiata.',
     currencyMismatch: 'Le valute sono diverse: inserisci l\'importo in {p2} che arriva su {p1}.',
     currencyUnsupported: 'Valuta non supportata: {p1}.',
@@ -514,9 +515,12 @@ export const it: Messages = {
     confirm: 'Eliminare {name}?',
     warning: {
       card: 'Vengono eliminati anche estratti conto, rate e spese collegati alla carta. L\'operazione non può essere annullata.',
+      cardPayment: 'Il pagamento viene eliminato e il denaro torna sul conto; il residuo dell’estratto viene ricalcolato.',
       installment: 'Tutte le rate vengono tolte dagli estratti conto. Non è un rimborso né un annullamento: serve a eliminare una voce sbagliata.',
+      occurrence: 'La voce torna “prevista”; l’elemento ricorrente non viene eliminato.',
       recurring: 'Vengono eliminate anche tutte le ripetizioni previste.',
       transaction: 'Questa voce viene eliminata definitivamente. Se è una spesa, vengono eliminati anche i suoi rimborsi.',
+      transfer: 'Il trasferimento viene eliminato; i due saldi tornano com’erano prima.',
     },
   },
   entry: {
@@ -1046,7 +1050,6 @@ export const it: Messages = {
     theme: 'Tema',
     themeHint: 'Con Sistema, l\'app segue l\'impostazione chiaro/scuro del telefono. La scelta viene salvata su questo dispositivo.',
     time: 'Ora',
-    transfersManaged: 'Trasferimenti e pagamenti si gestiscono nella sezione Conti.',
     trendAria: 'Grafico {title}, spesa più alta {amount}',
     trendTapHint: 'Tocca una barra per vederne i valori.',
     txnEmpty: 'Inserisci spese come spesa alimentare, pasti e trasporti; la media degli ultimi 3 periodi diventa la stima di ogni categoria.',

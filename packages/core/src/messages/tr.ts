@@ -374,6 +374,7 @@ export const tr: Messages = {
     categoryWithChildren: 'Alt kategorileri olan bir kategori başka bir kategorinin altına taşınamaz.',
     chargeDay: 'Çekim günü 1 ile 31 arasında olmalı.',
     closeAmount: 'Kapama tutarı sıfırdan büyük olmalı.',
+    closedAccountTransfer: 'Kapatılmış hesabın transferi değiştirilemez.',
     currencyLocked: 'Hareketi olan hesabın para birimi değiştirilemez.',
     currencyMismatch: 'Para birimleri farklı: {p1} hesabına geçen {p2} tutarını yaz.',
     currencyUnsupported: 'Para birimi desteklenmiyor: {p1}.',
@@ -514,9 +515,12 @@ export const tr: Messages = {
     confirm: '{name} silinsin mi?',
     warning: {
       card: 'Karta bağlı ekstreler, taksitler ve harcamalar da silinir. Bu işlem geri alınamaz.',
+      cardPayment: 'Ödeme silinir, para hesaba geri döner; ekstrenin kalan borcu yeniden hesaplanır.',
       installment: 'Tüm taksitleri ekstrelerden kaldırılır. İade ya da iptal değil, yanlış girişi silmek içindir.',
+      occurrence: 'Kayıt “beklenen” durumuna döner; düzenli kalemin kendisi silinmez.',
       recurring: 'Planlanan tüm tekrarları da silinir.',
       transaction: 'Bu kayıt kalıcı olarak silinir. Harcamaysa ona bağlı iadeler de silinir.',
+      transfer: 'Transfer silinir; iki hesabın bakiyesi transfer öncesine döner.',
     },
   },
   entry: {
@@ -1046,7 +1050,6 @@ export const tr: Messages = {
     theme: 'Tema',
     themeHint: 'Sistem seçiliyse telefonun açık / koyu ayarı izlenir. Seçim bu cihazda saklanır.',
     time: 'Saat',
-    transfersManaged: 'Transfer ve ödemeler Hesaplar bölümünden yönetilir.',
     trendAria: '{title} grafiği, en yüksek gider {amount}',
     trendTapHint: 'Değerleri görmek için bir çubuğa dokun.',
     txnEmpty: 'Market, yemek, ulaşım gibi harcamalarını gir; her kategori için son 3 dönemin ortalaması tahmin olur.',

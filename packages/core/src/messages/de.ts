@@ -374,6 +374,7 @@ export const de: Messages = {
     categoryWithChildren: 'Eine Kategorie mit Unterkategorien kann nicht unter eine andere Kategorie verschoben werden.',
     chargeDay: 'Der Abbuchungstag muss zwischen 1 und 31 liegen.',
     closeAmount: 'Der Ablösebetrag muss größer als null sein.',
+    closedAccountTransfer: 'Die Überweisung eines geschlossenen Kontos kann nicht geändert werden.',
     currencyLocked: 'Die Währung eines Kontos mit Buchungen kann nicht geändert werden.',
     currencyMismatch: 'Die Währungen unterscheiden sich: Gib den {p2}-Betrag ein, der bei {p1} ankommt.',
     currencyUnsupported: 'Währung nicht unterstützt: {p1}.',
@@ -514,9 +515,12 @@ export const de: Messages = {
     confirm: '{name} löschen?',
     warning: {
       card: 'Mit der Karte verknüpfte Abrechnungen, Raten und Ausgaben werden ebenfalls gelöscht. Das kann nicht rückgängig gemacht werden.',
+      cardPayment: 'Die Zahlung wird gelöscht und das Geld kehrt auf das Konto zurück; der offene Betrag der Abrechnung wird neu berechnet.',
       installment: 'Alle Raten werden aus den Abrechnungen entfernt. Das ist keine Erstattung oder Stornierung, sondern dient dazu, einen falschen Eintrag zu löschen.',
+      occurrence: 'Der Eintrag gilt wieder als „erwartet“; der wiederkehrende Posten selbst wird nicht gelöscht.',
       recurring: 'Alle geplanten Wiederholungen werden ebenfalls gelöscht.',
       transaction: 'Dieser Eintrag wird endgültig gelöscht. Bei einer Ausgabe werden auch ihre Erstattungen gelöscht.',
+      transfer: 'Die Überweisung wird gelöscht; beide Kontostände sind wieder wie zuvor.',
     },
   },
   entry: {
@@ -1046,7 +1050,6 @@ export const de: Messages = {
     theme: 'Design',
     themeHint: 'Mit „System“ folgt die App der Hell-/Dunkel-Einstellung deines Telefons. Die Auswahl wird auf diesem Gerät gespeichert.',
     time: 'Uhrzeit',
-    transfersManaged: 'Überweisungen und Zahlungen verwaltest du im Bereich Konten.',
     trendAria: 'Diagramm {title}, höchste Ausgabe {amount}',
     trendTapHint: 'Tippe auf einen Balken, um seine Werte zu sehen.',
     txnEmpty: 'Trage Ausgaben wie Lebensmittel, Essen und Verkehr ein; der Durchschnitt der letzten 3 Zeiträume wird zur Schätzung für jede Kategorie.',

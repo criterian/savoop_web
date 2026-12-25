@@ -4,11 +4,12 @@
  */
 import { addTransfer } from './accounts.ts';
 import type { ISODate } from './dates.ts';
-import { formatDateTR, optionalTime, parseAmount, parseDateTR, withEntryTime, type FieldErrors } from './entries.ts';
+import { deleteTransaction, formatDateTR, optionalTime, parseAmount, parseDateTR, resetOccurrence, withEntryTime, type FieldErrors } from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
 import { addDebtPayment } from './loans.ts';
 import { inputNumber, parseLocaleNumber, type Format } from './i18n/format.ts';
 import { msg, type MessageKey, type Msg, type Translate } from './i18n/translate.ts';
+import type { TransactionListRow } from './reports.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -169,3 +170,63 @@ export async function executeTransfer(db: Db, t: UnifiedTransferInput): Promise<
   await addDebtPayment(db, target.id, t.amount!, t.date, t.fromId, t.time);
   return msg('transfer.done.debt', { name: target.name });
 }
+
+// ---------------------------------------------------------------- kayıtlı transfer ve kart ödemesi
+
+export interface TransferRecord {
+  id: string;
+  kind: 'transfer' | 'card_payment';
+  account_id: string;
+  counter_account_id: string;
+  amount: number;
+  counter_amount: number | null;
+  description: string | null;
+  occurred_on: ISODate;
+  occurred_time: string | null;
+}
+
+export async function fetchTransfer(db: Db, id: string): Promise<TransferRecord> {
+  const { data, error } = await db.from('transactions')
+    .select('id, kind, account_id, counter_account_id, amount, counter_amount, description, occurred_on, occurred_time').eq('id', id).single();
+  if (error) throw new Error(error.message);
+  return { ...data, amount: Number(data.amount), counter_amount: data.counter_amount == null ? null : Number(data.counter_amount) };
+}
+
+/** Düzenleme formunun hedefleri: transferde hesaplar; kart ödemesinde kaynak hesaplar ve (borcu bitmiş olsa da) ödenen kart */
+export function transferEditTargets(r: TransferRecord, cardName: string, targets: TransferTarget[]): TransferTarget[] {
+  const accounts = transferSources(targets);
+  return r.kind === 'transfer' ? accounts
+    : [...accounts, { kind: 'card', id: r.counter_account_id, name: cardName, detail: null, amount: null, due_date: null, currency: BASE_CURRENCY }];
+}
+
+export const transferFormOf = (r: TransferRecord): UnifiedTransferForm => ({
+  fromId: r.account_id,
+  target: targetKey({ kind: r.kind === 'transfer' ? 'account' : 'card', id: r.counter_account_id }),
+  amount: inputNumber(r.amount),
+  counterAmount: r.counter_amount == null ? '' : inputNumber(r.counter_amount),
+  date: formatDateTR(r.occurred_on),
+  time: r.occurred_time?.slice(0, 5) ?? '',
+  description: r.description ?? '',
+});
+
+/** Ödenen kart değiştirilemez; ekstrenin durumu sunucuda yeniden belirlenir */
+export async function updateTransfer(db: Db, id: string, v: UnifiedTransferInput): Promise<void> {
+  const { error } = await db.rpc('update_transfer', {
+    p_id: id, p_amount: v.amount, p_occurred_on: v.date, p_from: v.fromId, p_to: v.target.kind === 'account' ? v.target.id : null,
+    p_counter_amount: v.counterAmount, p_description: v.description, p_occurred_time: v.time,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** İşlem listesindeki satırı türüne göre siler; düzenli kayıtta tekrar beklenen haline döner */
+export async function removeListedTransaction(db: Db, r: Pick<TransactionListRow, 'id' | 'kind' | 'recurring_kind'>): Promise<void> {
+  if (r.recurring_kind) return resetOccurrence(db, r.id);
+  if (r.kind !== 'transfer' && r.kind !== 'card_payment') return deleteTransaction(db, r.id);
+  const { error } = await db.rpc('delete_transfer', { p_id: r.id });
+  if (error) throw new Error(error.message);
+}
+
+export const removeWarningKey = (r: Pick<TransactionListRow, 'kind' | 'recurring_kind'>): MessageKey =>
+  r.recurring_kind ? 'deleteButton.warning.occurrence'
+    : r.kind === 'transfer' ? 'deleteButton.warning.transfer'
+      : r.kind === 'card_payment' ? 'deleteButton.warning.cardPayment' : 'deleteButton.warning.transaction';

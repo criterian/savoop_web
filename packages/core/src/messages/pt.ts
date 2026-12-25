@@ -374,6 +374,7 @@ export const pt: Messages = {
     categoryWithChildren: 'Uma categoria com subcategorias não pode ficar dentro de outra categoria.',
     chargeDay: 'O dia da cobrança deve ficar entre 1 e 31.',
     closeAmount: 'O valor de quitação deve ser maior que zero.',
+    closedAccountTransfer: 'A transferência de uma conta encerrada não pode ser alterada.',
     currencyLocked: 'Não é possível mudar a moeda de uma conta com movimentações.',
     currencyMismatch: 'As moedas são diferentes: informe o valor em {p2} que chega em {p1}.',
     currencyUnsupported: 'Moeda não suportada: {p1}.',
@@ -514,9 +515,12 @@ export const pt: Messages = {
     confirm: 'Excluir {name}?',
     warning: {
       card: 'As faturas, parcelas e despesas ligadas ao cartão também são excluídas. Não é possível desfazer.',
+      cardPayment: 'O pagamento é excluído e o dinheiro volta para a conta; o restante da fatura é recalculado.',
       installment: 'Todas as parcelas são retiradas das faturas. Não é estorno nem cancelamento; serve para apagar um registro errado.',
+      occurrence: 'O registro volta a “previsto”; o item recorrente não é excluído.',
       recurring: 'Todas as repetições previstas também são excluídas.',
       transaction: 'Este registro é excluído para sempre. Se for uma despesa, os reembolsos dela também são excluídos.',
+      transfer: 'A transferência é excluída; os dois saldos voltam ao que eram antes.',
     },
   },
   entry: {
@@ -1046,7 +1050,6 @@ export const pt: Messages = {
     theme: 'Tema',
     themeHint: 'Com Sistema, o app segue a configuração claro/escuro do celular. A escolha fica salva neste aparelho.',
     time: 'Hora',
-    transfersManaged: 'Transferências e pagamentos são gerenciados na seção Contas.',
     trendAria: 'Gráfico {title}, maior gasto {amount}',
     trendTapHint: 'Toque em uma barra para ver os valores.',
     txnEmpty: 'Registre gastos como mercado, refeições e transporte; a média dos últimos 3 períodos vira a estimativa de cada categoria.',

@@ -374,6 +374,7 @@ export const es: Messages = {
     categoryWithChildren: 'Una categoría con subcategorías no se puede mover debajo de otra.',
     chargeDay: 'El día de cargo debe estar entre 1 y 31.',
     closeAmount: 'El importe de cancelación debe ser mayor que cero.',
+    closedAccountTransfer: 'La transferencia de una cuenta cerrada no se puede modificar.',
     currencyLocked: 'No se puede cambiar la moneda de una cuenta con movimientos.',
     currencyMismatch: 'Las monedas no coinciden: introduce el importe en {p2} que llega a {p1}.',
     currencyUnsupported: 'Moneda no admitida: {p1}.',
@@ -514,9 +515,12 @@ export const es: Messages = {
     confirm: '¿Eliminar {name}?',
     warning: {
       card: 'También se eliminan los extractos, cuotas y gastos vinculados a la tarjeta. No se puede deshacer.',
+      cardPayment: 'El pago se elimina y el dinero vuelve a la cuenta; se recalcula lo que queda por pagar del extracto.',
       installment: 'Todas sus cuotas se quitan de los extractos. No es una devolución ni una cancelación; sirve para borrar un registro erróneo.',
+      occurrence: 'El registro vuelve a “previsto”; el elemento recurrente no se elimina.',
       recurring: 'También se eliminan todas sus repeticiones previstas.',
       transaction: 'Este registro se elimina para siempre. Si es un gasto, también se eliminan sus reembolsos.',
+      transfer: 'La transferencia se elimina; ambos saldos vuelven a como estaban.',
     },
   },
   entry: {
@@ -1046,7 +1050,6 @@ export const es: Messages = {
     theme: 'Tema',
     themeHint: 'Con Sistema, la app sigue el ajuste claro/oscuro del teléfono. La elección se guarda en este dispositivo.',
     time: 'Hora',
-    transfersManaged: 'Las transferencias y los pagos se gestionan en la sección Cuentas.',
     trendAria: 'Gráfico {title}, gasto más alto {amount}',
     trendTapHint: 'Toca una barra para ver sus valores.',
     txnEmpty: 'Introduce gastos como supermercado, comidas y transporte; la media de los últimos 3 periodos se convierte en la estimación de cada categoría.',

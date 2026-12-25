@@ -374,6 +374,7 @@ export const fr: Messages = {
     categoryWithChildren: 'Une catégorie qui a des sous-catégories ne peut pas être placée sous une autre catégorie.',
     chargeDay: 'Le jour de prélèvement doit être compris entre 1 et 31.',
     closeAmount: 'Le montant de remboursement doit être supérieur à zéro.',
+    closedAccountTransfer: 'Le virement d’un compte clôturé ne peut pas être modifié.',
     currencyLocked: 'La devise d\'un compte qui a des opérations ne peut pas être changée.',
     currencyMismatch: 'Les devises diffèrent : saisis le montant en {p2} qui arrive sur {p1}.',
     currencyUnsupported: 'Devise non prise en charge : {p1}.',
@@ -514,9 +515,12 @@ export const fr: Messages = {
     confirm: 'Supprimer {name} ?',
     warning: {
       card: 'Les relevés, échéances et dépenses liés à la carte sont aussi supprimés. Cette action est irréversible.',
+      cardPayment: 'Le paiement est supprimé et l’argent retourne sur le compte ; le reste dû du relevé est recalculé.',
       installment: 'Toutes ses échéances sont retirées des relevés. Ce n\'est ni un remboursement ni une annulation : cela sert à supprimer une saisie erronée.',
+      occurrence: 'L’enregistrement redevient « prévu » ; l’élément récurrent n’est pas supprimé.',
       recurring: 'Toutes ses répétitions prévues sont aussi supprimées.',
       transaction: 'Cet enregistrement est supprimé définitivement. S\'il s\'agit d\'une dépense, ses remboursements sont aussi supprimés.',
+      transfer: 'Le virement est supprimé ; les deux soldes redeviennent ce qu’ils étaient.',
     },
   },
   entry: {
@@ -1046,7 +1050,6 @@ export const fr: Messages = {
     theme: 'Thème',
     themeHint: 'Avec Système, l\'appli suit le réglage clair / sombre de ton téléphone. Le choix est enregistré sur cet appareil.',
     time: 'Heure',
-    transfersManaged: 'Les virements et paiements se gèrent dans la section Comptes.',
     trendAria: 'Graphique {title}, dépense la plus élevée {amount}',
     trendTapHint: 'Touche une barre pour voir ses valeurs.',
     txnEmpty: 'Saisis des dépenses comme les courses, les repas et les transports ; la moyenne des 3 dernières périodes devient l\'estimation de chaque catégorie.',

@@ -373,6 +373,7 @@ export const en = {
     categoryWithChildren: 'A category that has subcategories can\'t be moved under another category.',
     chargeDay: 'The charge day must be between 1 and 31.',
     closeAmount: 'The payoff amount must be greater than zero.',
+    closedAccountTransfer: 'A transfer of a closed account can\'t be changed.',
     currencyLocked: 'The currency of an account with transactions can\'t be changed.',
     currencyMismatch: 'The currencies differ: enter the {p2} amount that reaches {p1}.',
     currencyUnsupported: 'Currency not supported: {p1}.',
@@ -513,9 +514,12 @@ export const en = {
     confirm: 'Delete {name}?',
     warning: {
       card: 'Statements, installments and expenses linked to the card are deleted too. This cannot be undone.',
+      cardPayment: 'The payment is deleted and the money returns to the account; the statement\'s remaining debt is recalculated.',
       installment: 'All its installments are removed from statements. This isn\'t a refund or cancellation; it\'s for deleting a wrong entry.',
+      occurrence: 'The record goes back to “expected”; the recurring item itself is not deleted.',
       recurring: 'All its planned repeats are deleted too.',
       transaction: 'This record is deleted permanently. If it\'s an expense, its refunds are deleted too.',
+      transfer: 'The transfer is deleted; both account balances return to what they were before it.',
     },
   },
   entry: {
@@ -1045,7 +1049,6 @@ export const en = {
     theme: 'Theme',
     themeHint: 'With System selected, your phone’s light / dark setting is followed. The choice is saved on this device.',
     time: 'Time',
-    transfersManaged: 'Transfers and payments are managed in the Accounts section.',
     trendAria: '{title} chart, highest expense {amount}',
     trendTapHint: 'Tap a bar to see its values.',
     txnEmpty: 'Enter expenses like groceries, food and transport; the average of the last 3 periods becomes the estimate for each category.',

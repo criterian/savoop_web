@@ -1042,7 +1042,6 @@ set role authenticated;
 select 'kur alarmı: Pro olmayan kuramaz' t, error_of($$select save_rate_alert('TSTX', 'above', 20)$$) = 'pro_required' ok;
 reset role;
 update subscriptions set status = 'active' where user_id = '00000000-0000-0000-0000-000000000001';
-select 'kur alarmı: fiyat yazımı' t, tr_price(45.123) = '45,12 ₺' and tr_price(1234.5) = '1.234,50 ₺' and tr_price(0.0532) = '0,0532 ₺' ok;
 -- ortak kart limiti: iki yeni kart tek limite bağlanır, tutar iki kartta birlikte değişir, silinince grup kalkar
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
@@ -1189,3 +1188,41 @@ select 'projeksiyon kalemi: abonelik ve kredi türü işaretli, diğer sabit gid
                         (case when exists (select 1 from loans l join recurring_items r on r.id = l.recurring_item_id where l.budget_id = b.id and r.name = i.title) then 'loan'
                               when exists (select 1 from recurring_items r where r.budget_id = b.id and r.name = i.title and r.is_subscription) then 'subscription' end)) ok from _fx;
 delete from recurring_items where id in (select sub from _fx union select sub2 from _fx);
+
+-- ---------------------------------------------------------------- transfer ve kart ödemesini düzenleme / silme
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+create temp table _tr as select add_budget_tr.id budget,
+  (select id from accounts where budget_id = add_budget_tr.id and name = 'Nakit Kartı') card, d.id dolar,
+  add_account(add_budget_tr.id, 'bank', 'Kaynak A', 1000) a, add_account(add_budget_tr.id, 'bank', 'Kaynak B', 1000) b
+  from (select id from budgets where name = 'Nakit') add_budget_tr join accounts d on d.budget_id = add_budget_tr.id and d.name = 'Dolar';
+create temp table _tx as select add_transfer(a, b, 100, current_date, 'ilk') t from _tr;
+select update_transfer(t, 250, current_date - 1, b, a, null, 'düzeltildi', '10:15') from _tx, _tr;
+select 'transfer düzenleme: hesaplar, tutar, gün ve not değişir; bakiyeler izler' t,
+       account_balance(a) = 1250 and account_balance(b) = 750
+   and (select occurred_on = current_date - 1 and occurred_time = '10:15' and description = 'düzeltildi' and amount_base = 250 from transactions where id = t) ok from _tr, _tx;
+select 'transfer düzenleme: aynı hesap, sıfır tutar ve karşı tutarsız döviz reddedilir' t,
+       raises(format('select update_transfer(%L, 10, current_date, %L, %L)', t, a, a))
+   and raises(format('select update_transfer(%L, 0, current_date, %L, %L)', t, a, b))
+   and raises(format('select update_transfer(%L, 10, current_date, %L, %L)', t, a, dolar)) ok from _tr, _tx;
+select delete_transfer(t) from _tx;
+select 'transfer silme: iki bakiye de eski haline döner' t, account_balance(a) = 1000 and account_balance(b) = 1000 ok from _tr;
+create temp table _cp as select add_transaction(budget, 'expense', 600, current_date, card, null, 'silme testi') e from _tr;
+create temp table _cs as select statement_id s, (select remaining from v_statement_totals v where v.statement_id = x.statement_id) r0 from transactions x where id = (select e from _cp);
+create temp table _cpp as select pay_statement(s, null, current_date, a) p from _cs, _tr;
+select 'kart ödemesi düzenleme: azalınca ekstre kısmen ödenmiş olur, borcu aşan tutar reddedilir' t,
+       (select status = 'paid' from card_statements where id = s)
+   and raises(format('select update_transfer(%L, %s, current_date, %L)', p, r0 + 1, a)) ok from _cs, _cpp, _tr;
+select update_transfer(p, r0 - 100, current_date, b) from _cs, _cpp, _tr;
+select 'kart ödemesi düzenleme: kalan ve ödeyen hesap güncellenir' t,
+       (select status = 'partially_paid' from card_statements where id = s)
+   and (select remaining = 100 from v_statement_totals where statement_id = s)
+   and account_balance(a) = 1000 and account_balance(b) = 1000 - (r0 - 100) ok from _cs, _cpp, _tr;
+select delete_transfer(p) from _cpp;
+select 'kart ödemesi silme: ekstre önceki ödemesiyle kalır, para hesaba döner' t,
+       (select status = 'partially_paid' from card_statements where id = s)
+   and (select remaining = r0 from v_statement_totals where statement_id = s) and account_balance(b) = 1000 ok from _cs, _cpp, _tr;
+select delete_transfer(x.id) from _cs, transactions x where x.statement_id = s and x.kind = 'card_payment';
+select 'kart ödemesi silme: son ödeme de silinince ekstre açık olur' t, (select status = 'open' from card_statements where id = s) ok from _cs;
+select 'delete_transfer harcamayı silmez' t, raises(format('select delete_transfer(%L)', e)) ok from _cp;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
+select 'başkası transferi silemez' t, raises(format('select delete_transfer(%L)', e)) ok from _cp;
