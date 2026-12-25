@@ -34,7 +34,7 @@ export interface OverviewData {
   isPro: boolean;
 }
 
-/** Özetin tamamı: üstte dört ana rakam, solda takvim ve yük, sağda kart önerisi, hesaplar, kartlar, taksitler ve krediler */
+/** Özetin tamamı: üstte varsa bakiye uyarısı ve dört ana rakam, solda takvim ve yük, sağda kart önerisi, hesaplar, kartlar, taksitler ve krediler */
 export function OverviewBoard({ d, i18n }: { d: OverviewData; i18n: I18n }) {
   const { t, f } = i18n;
   const p = d.projection[0];
@@ -47,19 +47,19 @@ export function OverviewBoard({ d, i18n }: { d: OverviewData; i18n: I18n }) {
 
   return (
     <>
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4" aria-label={t("overview.periodSummary")}>
-        <Tile href="/projection" label={t("overview.net")} value={f.money(p.net)} sub={income || load ? `${t("overview.income")} ${f.money(income)}` : undefined} hero />
-        <Tile href="/projection" label={t("overview.load")} value={f.money(load)} sub={nextLoad > 0 ? t("overview.loadNext", { amount: f.money(nextLoad) }) : undefined} />
-        <Tile href="/accounts" label={t("cashFlow.inAccounts")} value={f.money(balance)} negative={balance < 0} sub={t("overview.accountCount", { count: d.accounts.length })} />
-        <Tile href="/cards" label={t("netWorth.part.cards")} value={f.money(cardDebt)} sub={t("cards.count", { count: d.cards.length })} />
-      </section>
-
       {warning ? (
         <Link href="/accounts?g=akis" role="alert" className="flex items-center gap-3 rounded-2xl border border-accent bg-accent-soft px-5 py-3 text-sm text-accent-text">
           <span className="flex-1">{warning}</span>
           <span aria-hidden className="rtl:rotate-180">›</span>
         </Link>
       ) : null}
+
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4 xl:gap-4" aria-label={t("overview.periodSummary")}>
+        <Tile href="/projection" label={t("overview.net")} value={f.money(p.net)} sub={income || load ? `${t("overview.income")} ${f.money(income)}` : undefined} hero />
+        <Tile href="/projection" label={t("overview.load")} value={f.money(load)} sub={nextLoad > 0 ? t("overview.loadNext", { amount: f.money(nextLoad) }) : undefined} />
+        <Tile href="/accounts" label={t("cashFlow.inAccounts")} value={f.money(balance)} negative={balance < 0} sub={t("overview.accountCount", { count: d.accounts.length })} />
+        <Tile href="/cards" label={t("netWorth.part.cards")} value={f.money(cardDebt)} sub={t("cards.count", { count: d.cards.length })} />
+      </section>
 
       {load === 0 && income === 0 ? <Start i18n={i18n} /> : null}
 
