@@ -616,6 +616,17 @@ export const ar: Messages = {
     noPermission: 'ليس لديك إذن بإجراء تغييرات في هذه الميزانية.',
     saveFailed: 'تعذّر الحفظ. حاول مرة أخرى بعد قليل.',
   },
+  face: {
+    gain: 'الربح / الخسارة',
+    installmentsLeft: 'الأقساط المتبقية',
+    left: 'المتبقي',
+    maturity: 'الاستحقاق',
+    netInterest: 'الفائدة الصافية المتوقعة',
+    next: 'التالي',
+    paymentsLeft: 'الدفعات المتبقية',
+    principalLeft: 'أصل الدين المتبقي',
+    saved: 'المدخر',
+  },
   feedback: {
     deviceNote: 'يُرفق إصدار التطبيق وطراز الجهاز لمساعدتنا في إيجاد المشكلة.',
     description: 'وجدت خطأ أو لديك فكرة؟ تصلنا رسالتك مباشرة.',

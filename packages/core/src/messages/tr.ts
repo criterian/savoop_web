@@ -584,6 +584,17 @@ export const tr: Messages = {
     noPermission: 'Bu bütçeye ekleme yetkin yok.',
     saveFailed: 'Kaydedilemedi. Biraz sonra tekrar dene.',
   },
+  face: {
+    gain: 'Kâr / zarar',
+    installmentsLeft: 'Kalan taksit',
+    left: 'Kalan',
+    maturity: 'Vade',
+    netInterest: 'Beklenen net faiz',
+    next: 'Sıradaki',
+    paymentsLeft: 'Kalan ödeme',
+    principalLeft: 'Kalan anapara',
+    saved: 'Biriken',
+  },
   feedback: {
     deviceNote: 'Sorunu bulabilmemiz için uygulama sürümü ve cihaz modeli de eklenir.',
     description: 'Bir hata mı buldun, bir fikrin mi var? Mesajın doğrudan bize ulaşır.',

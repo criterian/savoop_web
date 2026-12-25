@@ -584,6 +584,17 @@ export const it: Messages = {
     noPermission: 'Non hai i permessi per modificare questo budget.',
     saveFailed: 'Impossibile salvare. Riprova tra poco.',
   },
+  face: {
+    gain: 'Guadagno / perdita',
+    installmentsLeft: 'Rate rimanenti',
+    left: 'Rimanente',
+    maturity: 'Scadenza',
+    netInterest: 'Interessi netti previsti',
+    next: 'Prossima data',
+    paymentsLeft: 'Pagamenti rimanenti',
+    principalLeft: 'Capitale residuo',
+    saved: 'Risparmiato',
+  },
   feedback: {
     deviceNote: 'Vengono inclusi la versione dell’app e il modello del dispositivo per aiutarci a trovare il problema.',
     description: 'Hai trovato un errore o hai un’idea? Il tuo messaggio arriva direttamente a noi.',

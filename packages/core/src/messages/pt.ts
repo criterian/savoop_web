@@ -584,6 +584,17 @@ export const pt: Messages = {
     noPermission: 'Você não tem permissão para fazer alterações neste orçamento.',
     saveFailed: 'Não foi possível salvar. Tente de novo em instantes.',
   },
+  face: {
+    gain: 'Ganho / perda',
+    installmentsLeft: 'Parcelas restantes',
+    left: 'Restante',
+    maturity: 'Vencimento',
+    netInterest: 'Juros líquidos previstos',
+    next: 'Próxima data',
+    paymentsLeft: 'Pagamentos restantes',
+    principalLeft: 'Capital em dívida',
+    saved: 'Poupado',
+  },
   feedback: {
     deviceNote: 'A versão do app e o modelo do aparelho são incluídos para nos ajudar a encontrar o problema.',
     description: 'Encontrou um erro ou tem uma ideia? Sua mensagem chega direto até nós.',

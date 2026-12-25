@@ -584,6 +584,17 @@ export const fr: Messages = {
     noPermission: 'Tu n\'as pas le droit de modifier ce budget.',
     saveFailed: 'Enregistrement impossible. Réessaie dans un instant.',
   },
+  face: {
+    gain: 'Gain / perte',
+    installmentsLeft: 'Échéances restantes',
+    left: 'Restant',
+    maturity: 'Échéance',
+    netInterest: 'Intérêts nets prévus',
+    next: 'Prochaine date',
+    paymentsLeft: 'Paiements restants',
+    principalLeft: 'Capital restant',
+    saved: 'Épargné',
+  },
   feedback: {
     deviceNote: 'La version de l’app et le modèle de l’appareil sont joints pour nous aider à trouver le problème.',
     description: 'Un bug ou une idée ? Votre message nous parvient directement.',

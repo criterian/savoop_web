@@ -26,3 +26,4 @@ export * from './card-debt.ts';
 export * from './card-limit.ts';
 export * from './card-float.ts';
 export * from './overview.ts';
+export * from './faces.ts';

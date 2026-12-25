@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
+import { faceButton } from "@/components/card-face";
 import { AmountInput } from "@/components/form";
 
 /** Satır içi fiyat güncelleme */
@@ -19,7 +20,7 @@ export function HoldingPrice({ holding }: { holding: HoldingRow }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
+      <button type="button" onClick={() => setOpen(true)} className={faceButton}>
         {t("wealth.holdings.price")}
       </button>
     );

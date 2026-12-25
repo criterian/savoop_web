@@ -1,9 +1,10 @@
 import {
-  BASE_CURRENCY, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, intervalKey, monthlyEquivalent, occurrencePhaseKey,
-  type I18n, type MessageKey, type RecurringInterval, type RecurringRow,
+  BASE_CURRENCY, fetchAccounts, fetchCards, fetchOccurrences, fetchRecurring, monthlyEquivalent, occurrencePhaseKey, recurringFace,
+  type MessageKey, type RecurringRow,
 } from "@savoop/core";
 import Link from "next/link";
 
+import { FaceCard, faceButton, FaceGrid } from "@/components/card-face";
 import { DefHead } from "@/components/def-head";
 import { DefTabs } from "@/components/def-tabs";
 import { FormDrawer } from "@/components/form-drawer";
@@ -17,20 +18,6 @@ import { RecurringForm, type RecurringType } from "./recurring-form";
 
 type Slot = "gelir" | "sabit" | "abonelik" | "fatura";
 const slotType: Record<Slot, RecurringType> = { gelir: "income", sabit: "fixed_expense", abonelik: "subscription", fatura: "variable_expense" };
-
-/** "her ayın 15'i · Bonus · karttan 3'ü çekilir · 4 ay kaldı · sıradaki 3 Oca" */
-function detail(r: RecurringRow, { t, f }: I18n) {
-  const day = f.ordinalDay(r.day_of_month);
-  const when = r.interval_months > 1
-    ? t(intervalKey[r.interval_months as RecurringInterval]).toLocaleLowerCase(f.tag)
-    : t(r.kind === "variable_expense" ? "recurring.dueOn" : "recurring.everyMonthOn", { day });
-  const parts = [...(r.currency !== BASE_CURRENCY ? [f.money(r.amount, r.currency)] : []), when, r.account_name ?? t("accounts.bankOrCash")];
-  if (r.on_card && r.charge_day) parts.push(t("recurring.chargedOn", { day: f.ordinalDay(r.charge_day) }));
-  if (r.months_count) parts.push(t(r.interval_months > 1 ? "recurring.timesLeft" : "recurring.monthsLeft", { count: r.remaining ?? 0 }));
-  if (r.interval_months > 1 && r.kind !== "income") parts.push(t("recurring.monthlyEquivalent", { amount: f.money(monthlyEquivalent(r.amount, r.interval_months), r.currency) }));
-  if (r.next_due) parts.push(t("recurring.next", { date: f.shortDate(r.next_due) }));
-  return parts.join(" · ");
-}
 
 const foreign = (r: RecurringRow) => r.currency !== BASE_CURRENCY;
 const monthly = (list: RecurringRow[]) => list.reduce((s, r) => s + monthlyEquivalent(r.next_amount ?? r.amount, r.interval_months), 0);
@@ -81,26 +68,18 @@ export async function RecurringDefinitions({ params, scope }: { params: Record<s
           <section className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-5">
             <DefHead title={t(g.title)} addLabel={t(g.add)} addHref={`?yeni=${g.slot}`}
               meta={g.list.length ? t("recurring.perMonth", { amount: `${g.sign === "~" || g.list.some(foreign) ? "~" : ""}${f.money(monthly(g.list))}` }) : null} />
-            {g.list.length ? (
-              <ul className="flex flex-col divide-y divide-line">
-                {g.list.map((r) => (
-                  <li key={r.id} className="flex items-center gap-3 py-3">
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-sm font-semibold">{r.name}</span>
-                      <span className="text-xs text-muted">{detail(r, i18n)}</span>
-                    </span>
-                    <span className={`text-sm font-semibold tabular-nums ${r.kind === "income" ? "text-primary" : ""}`}>
-                      {g.sign ?? (foreign(r) ? "~" : "")}{r.next_amount == null ? f.money(r.amount, r.currency) : f.money(r.next_amount)}
-                    </span>
-                    <Link href={`?edit=${r.id}`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-primary">{t("common.edit")}</Link>
-                    <DeleteButton kind="recurring" id={r.id} name={r.name} tone="muted" />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-1 text-sm text-muted">{t(g.empty)}</p>
-            )}
+            {g.list.length ? null : <p className="mt-1 text-sm text-muted">{t(g.empty)}</p>}
           </section>
+          {g.list.length ? (
+            <FaceGrid>
+              {g.list.map((r, i) => (
+                <FaceCard key={r.id} index={i} face={recurringFace(r, i18n)}>
+                  <Link href={`?edit=${r.id}`} scroll={false} aria-label={t("common.editTitle", { name: r.name })} className={faceButton}>{t("common.edit")}</Link>
+                  <DeleteButton kind="recurring" id={r.id} name={r.name} />
+                </FaceCard>
+              ))}
+            </FaceGrid>
+          ) : null}
         </div>
       ))}
       {form ? (

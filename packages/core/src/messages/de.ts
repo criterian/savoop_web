@@ -584,6 +584,17 @@ export const de: Messages = {
     noPermission: 'Du darfst in diesem Budget keine Änderungen vornehmen.',
     saveFailed: 'Speichern fehlgeschlagen. Versuche es gleich noch einmal.',
   },
+  face: {
+    gain: 'Gewinn / Verlust',
+    installmentsLeft: 'Verbleibende Raten',
+    left: 'Verbleibend',
+    maturity: 'Fälligkeit',
+    netInterest: 'Erwartete Nettozinsen',
+    next: 'Nächste',
+    paymentsLeft: 'Verbleibende Zahlungen',
+    principalLeft: 'Restschuld',
+    saved: 'Gespart',
+  },
   feedback: {
     deviceNote: 'App-Version und Gerätemodell werden mitgesendet, damit wir Probleme finden können.',
     description: 'Einen Fehler gefunden oder eine Idee? Deine Nachricht geht direkt an uns.',

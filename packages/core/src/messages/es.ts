@@ -584,6 +584,17 @@ export const es: Messages = {
     noPermission: 'No tienes permiso para hacer cambios en este presupuesto.',
     saveFailed: 'No se pudo guardar. Inténtalo de nuevo en un momento.',
   },
+  face: {
+    gain: 'Ganancia / pérdida',
+    installmentsLeft: 'Cuotas restantes',
+    left: 'Restante',
+    maturity: 'Vencimiento',
+    netInterest: 'Interés neto previsto',
+    next: 'Próximo',
+    paymentsLeft: 'Pagos restantes',
+    principalLeft: 'Capital pendiente',
+    saved: 'Ahorrado',
+  },
   feedback: {
     deviceNote: 'Se incluyen la versión de la app y el modelo del dispositivo para poder localizar el problema.',
     description: '¿Encontraste un error o tienes una idea? Tu mensaje nos llega directamente.',

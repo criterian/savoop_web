@@ -583,6 +583,17 @@ export const en = {
     noPermission: 'You don\'t have permission to make changes in this budget.',
     saveFailed: 'Couldn\'t save. Try again in a moment.',
   },
+  face: {
+    gain: 'Gain / loss',
+    installmentsLeft: 'Installments left',
+    left: 'Left',
+    maturity: 'Maturity',
+    netInterest: 'Expected net interest',
+    next: 'Next',
+    paymentsLeft: 'Payments left',
+    principalLeft: 'Principal left',
+    saved: 'Saved',
+  },
   feedback: {
     deviceNote: 'The app version and device model are included so we can track down issues.',
     description: 'Found a bug or have an idea? Your message comes straight to us.',

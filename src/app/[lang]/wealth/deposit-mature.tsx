@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
+import { faceButton } from "@/components/card-face";
 import { AmountInput } from "@/components/form";
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(iso) + n * 86_400_000).toISOString().slice(0, 10);
@@ -30,7 +31,7 @@ export function DepositMature({ deposit, accounts, today }: { deposit: DepositRo
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)}
-        className={`min-h-9 rounded-lg px-3 text-sm font-semibold ${due ? "bg-primary text-on-primary" : "bg-primary-soft text-primary-strong hover:bg-primary hover:text-on-primary"}`}>
+        className={due ? "min-h-9 rounded-lg bg-white px-3 text-xs font-semibold text-deep-teal hover:bg-white/90" : faceButton}>
         {t("wealth.mature.open")}
       </button>
     );

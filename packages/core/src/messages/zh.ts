@@ -576,6 +576,17 @@ export const zh: Messages = {
     noPermission: '你无权修改此预算。',
     saveFailed: '保存失败，请稍后重试。',
   },
+  face: {
+    gain: '盈亏',
+    installmentsLeft: '剩余期数',
+    left: '剩余',
+    maturity: '到期',
+    netInterest: '预计净利息',
+    next: '下次日期',
+    paymentsLeft: '剩余还款',
+    principalLeft: '剩余本金',
+    saved: '已存',
+  },
   feedback: {
     deviceNote: '会附带应用版本和设备型号，便于我们排查问题。',
     description: '发现问题或有好点子？你的消息会直接发给我们。',
