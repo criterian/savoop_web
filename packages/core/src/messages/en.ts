@@ -1148,6 +1148,7 @@ export const en = {
     cardNoDue: 'No statement to pay',
     eyebrow: '{budget} · rolls over on day {day}',
     income: 'Period income',
+    installmentsNote: 'Included in card debt',
     load: 'Total payments due',
     loadBreakdown: 'Breakdown of payments due',
     loadNext: 'Next period: {amount}',

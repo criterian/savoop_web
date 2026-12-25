@@ -56,14 +56,14 @@ export const foldBankText = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
-/** Addan: kelime sınırında geçen en uzun takma ad ("vakif katilim", "vakif"tan önce gelir) */
+/** Addan: kelime sınırında geçen en uzun takma ad ("vakif katilim", "vakif"tan önce gelir); bitişik yazım da tanınır ("İşbankası") */
 export function bankFromName(banks: Bank[], name: string): Bank | null {
   const hay = ` ${foldBankText(name)} `;
   let best: Bank | null = null;
   let len = 0;
   for (const b of banks) {
     for (const a of b.aliases) {
-      if (a.length > len && hay.includes(` ${a} `)) {
+      if (a.length > len && (hay.includes(` ${a} `) || hay.includes(` ${a.replaceAll(' ', '')} `))) {
         best = b;
         len = a.length;
       }

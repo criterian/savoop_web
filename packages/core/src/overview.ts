@@ -1,10 +1,11 @@
-// Özet ekranı: günlere ayrılmış ödeme takvimi ve kartların kısa durumu. Web ve mobil aynı listeyi gösterir.
+// Özet ekranı: günlere ayrılmış ödeme takvimi ve kartların, kredilerin, taksitlerin kısa durumu. Web ve mobil aynı listeyi gösterir.
 
 import { fetchUpcoming, type CardSummary, type UpcomingRow } from './api.ts';
 import type { CardDebt } from './card-debt.ts';
 import { cardLimitInfo } from './card-limit.ts';
 import { addDays, type ISODate } from './dates.ts';
-import type { OccurrenceRow, StatementRow } from './entries.ts';
+import type { InstallmentRow, OccurrenceRow, StatementRow } from './entries.ts';
+import { loanSummary, type LoanRow } from './loans.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = { rpc: (...args: any[]) => any; from: (...args: any[]) => any };
@@ -118,4 +119,21 @@ export function cardSnapshots(cards: CardSummary[], debts: Record<string, CardDe
       };
     })
     .sort((a, b) => (a.next?.due_date ?? '9999').localeCompare(b.next?.due_date ?? '9999') || b.debt - a.debt);
+}
+
+const byNextDue = (a: { next_due: ISODate | null }, b: { next_due: ISODate | null }) => (a.next_due ?? '9999').localeCompare(b.next_due ?? '9999');
+
+export interface LoanSnapshot { loan: LoanRow; summary: ReturnType<typeof loanSummary> }
+
+/** Süren krediler, sıradaki taksidi en yakın olan başta; total: kalan anapara (TL) */
+export function loanSnapshots(loans: LoanRow[]): { rows: LoanSnapshot[]; total: number } {
+  const rows = loans.map((loan) => ({ loan, summary: loanSummary(loan) })).filter((x) => x.summary.remainingCount > 0)
+    .sort((a, b) => byNextDue(a.loan, b.loan));
+  return { rows, total: rows.reduce((n, x) => n + Math.round(x.summary.remainingPrincipal * (x.loan.fx_rate ?? 1) * 100), 0) / 100 };
+}
+
+/** Süren taksitli alışverişler, sıradaki taksidi en yakın olan başta; total: kalan tutar */
+export function openInstallments(plans: InstallmentRow[]): { rows: InstallmentRow[]; total: number } {
+  const rows = plans.filter((p) => p.status === 'active' && p.remaining_amount > 0).sort(byNextDue);
+  return { rows, total: rows.reduce((n, p) => n + Math.round(p.remaining_amount * 100), 0) / 100 };
 }

@@ -1149,6 +1149,7 @@ export const it: Messages = {
     cardNoDue: 'Nessun estratto conto da pagare',
     eyebrow: '{budget} · ricomincia il giorno {day}',
     income: 'Entrate del periodo',
+    installmentsNote: 'Incluso nel debito delle carte',
     load: 'Totale pagamenti in scadenza',
     loadBreakdown: 'Dettaglio dei pagamenti in scadenza',
     loadNext: 'Prossimo periodo: {amount}',

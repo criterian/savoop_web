@@ -1149,6 +1149,7 @@ export const fr: Messages = {
     cardNoDue: 'Aucun relevé à payer',
     eyebrow: '{budget} · recommence le {day}',
     income: 'Revenus de la période',
+    installmentsNote: 'Inclus dans la dette de carte',
     load: 'Total des paiements à venir',
     loadBreakdown: 'Détail des paiements à venir',
     loadNext: 'Période suivante : {amount}',

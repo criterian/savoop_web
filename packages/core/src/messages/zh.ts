@@ -1134,6 +1134,7 @@ export const zh: Messages = {
     cardNoDue: '没有待还账单',
     eyebrow: '{budget} · 每月 {day} 日开始新周期',
     income: '本周期收入',
+    installmentsNote: '已计入信用卡欠款',
     load: '待付款总额',
     loadBreakdown: '待付款明细',
     loadNext: '下一周期：{amount}',

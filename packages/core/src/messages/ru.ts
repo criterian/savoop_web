@@ -1179,6 +1179,7 @@ export const ru: Messages = {
     cardNoDue: 'Нет выписок к оплате',
     eyebrow: '{budget} · новый период с {day}-го числа',
     income: 'Доход за период',
+    installmentsNote: 'Входит в долг по картам',
     load: 'Всего к оплате',
     loadBreakdown: 'Структура платежей к оплате',
     loadNext: 'Следующий период: {amount}',

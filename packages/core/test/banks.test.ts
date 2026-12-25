@@ -20,6 +20,7 @@ const banks = [
 test('banka: ad sadeleştirme ve kelime sınırı', () => {
   assert.equal(foldBankText('Yapı Kredi-Konyaaltı'), 'yapi kredi konyaalti');
   assert.equal(bankFromName(banks, 'İş Bankası - Maaş')?.code, 'isbank');
+  assert.equal(bankFromName(banks, 'İşbankası Taksitli KMH')?.code, 'isbank'); // bitişik yazım
   assert.equal(bankFromName(banks, 'Bonus Kart')?.code, 'garanti');
   assert.equal(bankFromName(banks, 'Maximiles')?.code, 'isbank');
   assert.equal(bankFromName(banks, 'Vakıf Katılım altın')?.code, 'vakifkatilim'); // en uzun eşleşme

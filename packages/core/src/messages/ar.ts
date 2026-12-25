@@ -1209,6 +1209,7 @@ export const ar: Messages = {
     cardNoDue: 'لا يوجد كشف للسداد',
     eyebrow: '{budget} · تبدأ الفترة يوم {day}',
     income: 'دخل الفترة',
+    installmentsNote: 'مشمول في ديون البطاقات',
     load: 'إجمالي المدفوعات المستحقة',
     loadBreakdown: 'تفاصيل المدفوعات المستحقة',
     loadNext: 'الفترة القادمة: {amount}',

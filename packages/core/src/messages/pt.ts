@@ -1149,6 +1149,7 @@ export const pt: Messages = {
     cardNoDue: 'Nenhuma fatura a pagar',
     eyebrow: '{budget} · renova no dia {day}',
     income: 'Receitas do período',
+    installmentsNote: 'Incluído na dívida dos cartões',
     load: 'Total de pagamentos a vencer',
     loadBreakdown: 'Detalhamento dos pagamentos a vencer',
     loadNext: 'Próximo período: {amount}',

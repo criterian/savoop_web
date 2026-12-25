@@ -1149,6 +1149,7 @@ export const tr: Messages = {
     cardNoDue: 'Ödenecek ekstre yok',
     eyebrow: '{budget} · devir günü {day}',
     income: 'Dönem geliri',
+    installmentsNote: 'Kart borcuna dahil',
     load: 'Toplam ödeme yükü',
     loadBreakdown: 'Ödeme yükü dağılımı',
     loadNext: 'Gelecek dönem: {amount}',

@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import type { CardSummary, UpcomingRow } from '../src/api.ts';
-import type { OccurrenceRow, StatementRow } from '../src/entries.ts';
-import { buildAgenda, cardSnapshots } from '../src/overview.ts';
+import type { InstallmentRow, OccurrenceRow, StatementRow } from '../src/entries.ts';
+import type { LoanRow } from '../src/loans.ts';
+import { buildAgenda, cardSnapshots, loanSnapshots, openInstallments } from '../src/overview.ts';
 
 const today = '2026-12-24';
 const up = (due_date: string, kind: UpcomingRow['kind'], title: string, amount: number | null, over: Partial<UpcomingRow> = {}): UpcomingRow =>
@@ -57,4 +58,25 @@ test('kart özeti: en yakın son ödeme başta, ödenmiş ekstre atlanır', () =
   assert.deepEqual(r.map((x) => [x.card.id, x.next?.due_date ?? null, x.debt, x.remaining, x.nextEstimate]), [
     ['erken', '2027-01-25', 200, 800, false], ['geç', '2027-01-28', 300, 700, true], ['boş', null, 0, 1000, false],
   ]);
+});
+
+test('kredi özeti: süren krediler en yakın taksit başta, dövizli kredi TL toplanır', () => {
+  const loan = (id: string, over: Partial<LoanRow>): LoanRow => ({
+    id, name: id, lender: null, kind: 'consumer', principal: 1200, monthly_rate: 0, term_count: 12, payment: 100, first_due: '2026-08-17', paid_count: 2,
+    next_due: '2027-01-18', account_id: null, account_name: null, closed_on: null, currency: 'TRY', fx_rate: 1, ...over,
+  });
+  const r = loanSnapshots([
+    loan('geç', {}), loan('erken', { next_due: '2027-01-15', currency: 'USD', fx_rate: 50, paid_count: 0 }),
+    loan('kapandı', { closed_on: '2026-12-01' }), loan('bitti', { paid_count: 12, next_due: null }),
+  ]);
+  assert.deepEqual(r.rows.map((x) => [x.loan.id, x.summary.remainingPrincipal]), [['erken', 1200], ['geç', 1000]]);
+  assert.equal(r.total, 61000);
+});
+
+test('taksit özeti: biten ve iptal edilen planlar girmez', () => {
+  const plan = (id: string, next_due: string | null, remaining_amount: number, status: InstallmentRow['status'] = 'active') =>
+    ({ id, next_due, remaining_amount, status }) as InstallmentRow;
+  const r = openInstallments([plan('b', '2027-02-17', 650.1), plan('a', '2027-01-20', 1298.74), plan('bitti', null, 0, 'completed'), plan('iptal', '2027-01-01', 50, 'cancelled')]);
+  assert.deepEqual(r.rows.map((x) => x.id), ['a', 'b']);
+  assert.equal(r.total, 1948.84);
 });

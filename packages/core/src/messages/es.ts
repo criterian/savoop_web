@@ -1149,6 +1149,7 @@ export const es: Messages = {
     cardNoDue: 'Sin extractos por pagar',
     eyebrow: '{budget} · se renueva el día {day}',
     income: 'Ingresos del periodo',
+    installmentsNote: 'Incluido en la deuda de tarjetas',
     load: 'Total de pagos pendientes',
     loadBreakdown: 'Desglose de pagos pendientes',
     loadNext: 'Próximo periodo: {amount}',

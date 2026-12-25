@@ -1,4 +1,4 @@
-import { bankBadge, type AccountRow, type Bank, type CardSnapshot, type I18n } from "@savoop/core";
+import { bankBadge, type AccountRow, type Bank, type CardSnapshot, type I18n, type InstallmentRow, type LoanSnapshot } from "@savoop/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -8,8 +8,8 @@ import { MoreDetails } from "@/components/more-details";
 /** Kapalıyken görünen satır sayısı */
 const SHOWN = 5;
 
-function Panel({ title, total, negative, href, rows, empty, i18n: { t } }: {
-  title: string; total: string; negative?: boolean; href: string; rows: ReactNode[]; empty: string; i18n: I18n;
+function Panel({ title, total, note, negative, href, rows, empty, i18n: { t } }: {
+  title: string; total: string; note?: string; negative?: boolean; href: string; rows: ReactNode[]; empty?: string; i18n: I18n;
 }) {
   const list = (items: ReactNode[]) => <ul className="flex flex-col divide-y divide-line">{items}</ul>;
   return (
@@ -19,6 +19,7 @@ function Panel({ title, total, negative, href, rows, empty, i18n: { t } }: {
         <Link href={href} className="text-xs font-semibold text-primary underline-offset-2 hover:underline">{t("overview.seeAll")}</Link>
       </div>
       <span className={`font-display text-xl font-semibold tabular-nums ${negative ? "text-accent-text" : ""}`}>{total}</span>
+      {note ? <span className="text-xs text-muted">{note}</span> : null}
       {rows.length ? list(rows.slice(0, SHOWN)) : <p className="text-sm text-muted">{empty}</p>}
       {rows.length > SHOWN ? (
         <MoreDetails more={t("overview.more", { count: rows.length - SHOWN })} less={t("common.close")}>{list(rows.slice(SHOWN))}</MoreDetails>
@@ -69,6 +70,62 @@ export function CardsPanel({ cards, total, banks, i18n }: { cards: CardSnapshot[
             <span className="text-sm font-semibold tabular-nums whitespace-nowrap">{f.money(debt)}</span>
           </Link>
         </li>
+      ))} />
+  );
+}
+
+/** Kredi ve taksit satırı: kalan tutar, kaçıncı taksitte olduğu ve sıradaki ödeme */
+function PlanRow({ href, badge, name, lines, amount, progress }: {
+  href: string; badge: ReturnType<typeof bankBadge>; name: string; lines: string[]; amount: string; progress: number;
+}) {
+  return (
+    <li>
+      <Link href={href} className={row}>
+        <BankBadge badge={badge} size={28} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex items-baseline justify-between gap-3 text-sm">
+            <span className="truncate">{name}</span>
+            <span className="font-semibold tabular-nums whitespace-nowrap">{amount}</span>
+          </span>
+          {lines.map((l) => <span key={l} className="text-xs text-muted tabular-nums">{l}</span>)}
+          <span aria-hidden className="mt-1.5 block h-1 overflow-hidden rounded-full bg-surface-alt">
+            <span className="block h-1 rounded-full bg-primary" style={{ width: `${progress * 100}%` }} />
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/** Özet: süren krediler; tutar kalan anapara. Kredi yoksa bölüm görünmez. */
+export function LoansPanel({ loans, total, banks, i18n }: { loans: LoanSnapshot[]; total: number; banks: Bank[]; i18n: I18n }) {
+  const { t, f } = i18n;
+  if (!loans.length) return null;
+  return (
+    <Panel title={t("nav.loans")} total={f.money(total)} note={t("netWorth.part.loans")} href="/loans" i18n={i18n}
+      rows={loans.map(({ loan: l, summary: s }) => (
+        <PlanRow key={l.id} href="/loans" badge={bankBadge(banks, { name: l.lender ?? l.name })} name={l.name} amount={f.money(s.remainingPrincipal, l.currency)} progress={s.progress}
+          lines={[
+            `${t("loans.paidOf", { paid: l.paid_count, total: l.term_count })} · ${t("recurring.perMonth", { amount: f.money(s.nextPayment ?? l.payment, l.currency) })}`,
+            ...(l.next_due ? [t("recurring.next", { date: f.shortDate(l.next_due) })] : []),
+          ]} />
+      ))} />
+  );
+}
+
+/** Özet: süren taksitli alışverişler. Taksit yoksa bölüm görünmez. */
+export function InstallmentsPanel({ plans, total, cards, banks, i18n }: { plans: InstallmentRow[]; total: number; cards: CardSnapshot[]; banks: Bank[]; i18n: I18n }) {
+  const { t, f } = i18n;
+  if (!plans.length) return null;
+  return (
+    <Panel title={t("nav.installments")} total={f.money(total)} note={t("overview.installmentsNote")} href="/installments" i18n={i18n}
+      rows={plans.map((p) => (
+        <PlanRow key={p.id} href="/installments" badge={bankBadge(banks, cards.find((c) => c.card.id === p.card_account_id)?.card ?? { name: p.card_name })}
+          name={p.description} amount={f.money(p.remaining_amount)} progress={p.paid_count / Math.max(1, p.installment_count)}
+          lines={[
+            `${p.card_name} · ${t("loans.paidOf", { paid: p.paid_count, total: p.installment_count })}`,
+            `${t("recurring.perMonth", { amount: f.money(p.per_installment) })}${p.next_due ? ` · ${t("recurring.next", { date: f.shortDate(p.next_due) })}` : ""}`,
+          ]} />
       ))} />
   );
 }

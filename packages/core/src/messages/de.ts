@@ -1149,6 +1149,7 @@ export const de: Messages = {
     cardNoDue: 'Keine offene Abrechnung',
     eyebrow: '{budget} · beginnt am {day}.',
     income: 'Einnahmen im Zeitraum',
+    installmentsNote: 'In den Kartenschulden enthalten',
     load: 'Fällige Zahlungen gesamt',
     loadBreakdown: 'Aufschlüsselung der fälligen Zahlungen',
     loadNext: 'Nächster Zeitraum: {amount}',
