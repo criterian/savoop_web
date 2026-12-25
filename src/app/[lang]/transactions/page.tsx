@@ -1,20 +1,24 @@
 import {
   fetchAccounts, fetchCards, fetchCategoryTree, fetchMembers, fetchSavedFilters, fetchTransactionComparison, fetchTransactionList, fetchTransactionSummary,
-  fetchTransactionTrend, filterFromQuery, pctChange,
-  filterToQuery, groupByDay, presetRange, TRANSACTION_PAGE, transactionNote, transactionTitle,
+  fetchTransactionTrend, fetchTransfer, fetchTransferTargets, filterFromQuery, occurrenceOf, pctChange,
+  filterToQuery, groupByDay, presetRange, TRANSACTION_PAGE, transactionNote, transactionTitle, transferEditTargets,
 } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { FormDrawer } from "@/components/form-drawer";
 import { PageShell } from "@/components/page-shell";
 import { getAccount } from "@/lib/account";
 import { requireBudget } from "@/lib/data";
 import { todayISO } from "@/lib/format";
-import { transactionEditHref } from "@/lib/transaction-link";
+import { editsInPanel, transactionEditHref } from "@/lib/transaction-link";
 import { getI18n } from "@/i18n/server";
 
+import { OccurrenceActions } from "../recurring/occurrence-actions";
 import { TransactionFilters, type FilterChoices } from "./filters";
+import { RemoveButton } from "./remove-button";
 import { SavedFilters } from "./saved-filters";
+import { TransferEditForm } from "./transfer-edit-form";
 import { TrendChart } from "./trend-chart";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -60,10 +64,30 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/[lang]
   const restCats = summary.byCategory.slice(8).reduce((s, c) => s + c.amount, 0);
   const query = filterToQuery(filter);
   const withQuery = (extra: Record<string, string>) => `?${new URLSearchParams({ ...query, ...extra }).toString()}`;
+  // düzenleme paneli açılıp kapanırken filtre ve gösterilen satır sayısı korunur
+  const listQuery = shown > TRANSACTION_PAGE ? { ...query, adet: String(shown) } : query;
+  const closeHref = `/transactions${withQuery(listQuery)}`;
+  const editing = rows.find((r) => r.id === params.duzenle && editsInPanel(r));
+  const occurrence = editing ? occurrenceOf(editing) : null;
+  const transfer = editing && !occurrence
+    ? await Promise.all([fetchTransfer(supabase, editing.id), fetchTransferTargets(supabase, budget.id, today)]) : null;
   const showMembers = choices.members.length > 1;
 
   return (
     <>
+      {editing ? (
+        <FormDrawer key={editing.id} closeHref={closeHref} label={t("common.editTitle", { name: transactionTitle(editing, t) })}>
+          {transfer ? (
+            <TransferEditForm record={transfer[0]} targets={transferEditTargets(transfer[0], editing.counter_account ?? "", transfer[1])} closeHref={closeHref} />
+          ) : occurrence ? (
+            <>
+              <h2 className="text-sm font-semibold">{t("common.editTitle", { name: occurrence.name })}</h2>
+              <p className="text-sm text-muted">{f.shortDate(editing.occurred_on)} · {transactionNote(editing, t, showMembers)}</p>
+              <OccurrenceActions o={occurrence} closeHref={closeHref} />
+            </>
+          ) : null}
+        </FormDrawer>
+      ) : null}
       <TransactionFilters filter={filter} choices={choices} from={range.from} to={range.to} />
       <SavedFilters budgetId={budget.id} filter={filter} saved={saved} isPro={me.isPro} count={summary.count} />
 
@@ -164,7 +188,6 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/[lang]
             {g.rows.map((r) => {
               const sign = r.kind === "expense" ? "−" : r.kind === "income" || r.kind === "refund" ? "+" : "";
               const tint = r.kind === "expense" ? "" : r.kind === "income" || r.kind === "refund" ? "text-primary" : "text-muted";
-              const editHref = transactionEditHref(r, today);
               return (
                 <li key={r.id} className="flex items-center gap-3 py-3">
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -175,9 +198,11 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/[lang]
                     {sign}{f.money(r.amount_base)}
                     {r.currency !== "TRY" ? <span className="text-xs font-normal text-muted">{f.money(r.amount, r.currency)}</span> : null}
                   </span>
-                  {editHref ? (
-                    <Link href={editHref} className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary hover:underline">{t("common.edit")}</Link>
-                  ) : <span className="w-[60px]" aria-hidden />}
+                  <span className="flex flex-col items-end sm:min-w-32 sm:flex-row sm:justify-end">
+                    <Link href={transactionEditHref(r, listQuery)} scroll={!editsInPanel(r)} aria-label={`${transactionTitle(r, t)}: ${t("common.edit")}`}
+                      className="min-h-9 rounded-lg px-2 text-xs font-semibold leading-9 text-primary underline-offset-2 hover:underline">{t("common.edit")}</Link>
+                    <RemoveButton row={r} />
+                  </span>
                 </li>
               );
             })}

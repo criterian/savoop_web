@@ -1,9 +1,11 @@
-import { addDays, type ISODate, type TransactionListRow } from "@savoop/core";
+import type { TransactionListRow } from "@savoop/core";
 
-/** İşlemin düzenlendiği adres; transfer, kart ödemesi ve 45 günden eski düzenli kayıtta yok */
-export function transactionEditHref(r: TransactionListRow, today: ISODate): string | null {
-  if (r.kind === "transfer" || r.kind === "card_payment") return null;
-  if (!r.recurring_kind) return `/spending?edit=${r.id}&gun=${r.occurred_on}#duzenle`;
-  // Düzenli kayıt kendi sekmesinde düzenlenir; orada son 45 gün listelenir
-  return r.occurred_on >= addDays(today, -45) ? `${r.recurring_kind === "income" ? "/income" : "/recurring"}?g=hareket` : null;
+/** Transfer, kart ödemesi ve düzenli kayıt İşlemler sayfasındaki panelde düzenlenir */
+export const editsInPanel = (r: Pick<TransactionListRow, "kind" | "recurring_kind">) =>
+  r.kind === "transfer" || r.kind === "card_payment" || !!r.recurring_kind;
+
+/** İşlemin düzenlendiği adres; query: panel açılınca korunacak İşlemler filtresi */
+export function transactionEditHref(r: TransactionListRow, query: Record<string, string> = { donem: "all" }): string {
+  return editsInPanel(r) ? `/transactions?${new URLSearchParams({ ...query, duzenle: r.id }).toString()}`
+    : `/spending?edit=${r.id}&gun=${r.occurred_on}#duzenle`;
 }

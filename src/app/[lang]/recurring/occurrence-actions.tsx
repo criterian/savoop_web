@@ -10,8 +10,8 @@ import { createClient } from "@/lib/supabase/client";
 import { useI18n } from "@/i18n/client";
 import { AmountInput } from "@/components/form";
 
-/** Tekrar satırındaki işlemler: gerçek tutar + ödendi/geldi, bu ay yok, geri al */
-export function OccurrenceActions({ o }: { o: OccurrenceRow }) {
+/** Tekrar satırındaki işlemler: gerçek tutar + ödendi/geldi, bu ay yok, geri al. closeHref: panelde açıldıysa kaydedince dönülecek adres */
+export function OccurrenceActions({ o, closeHref }: { o: OccurrenceRow; closeHref?: string }) {
   const router = useRouter();
   const { t, f } = useI18n();
   const variable = o.kind === "variable_expense";
@@ -25,6 +25,7 @@ export function OccurrenceActions({ o }: { o: OccurrenceRow }) {
     setError(null);
     try {
       await fn();
+      if (closeHref) router.replace(closeHref, { scroll: false });
       router.refresh();
     } catch (e) {
       setError(t.msg(entryErrorMessage(e)));

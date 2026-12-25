@@ -79,7 +79,7 @@ export function OverviewBoard({ d, i18n }: { d: OverviewData; i18n: I18n }) {
         </div>
       </div>
 
-      <RecentTransactions rows={d.recent} today={d.today} i18n={i18n} />
+      <RecentTransactions rows={d.recent} i18n={i18n} />
       <NetWorthChart nw={d.netWorth} />
       <RatesCard rates={d.rates} all={d.allRates} alerts={d.alerts} isPro={d.isPro} />
     </>
