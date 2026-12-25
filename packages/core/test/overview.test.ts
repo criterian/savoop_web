@@ -50,7 +50,7 @@ test('takvim: son ödeme satırı ödenecek ekstresine bağlanır, kayan gün i�
 });
 
 test('takvim: ödenenler gününde kalır, günü geçenler dönem başından beri ayrı grupta; hiçbiri ödenecek toplama girmez', () => {
-  const paid = (card: string, due: string, n: number) => ({ ...st(card, due, 0, 'paid'), total: 0, paid: n });
+  const paid = (card: string, due: string, n: number) => ({ ...st(card, due, 0, 'paid'), statement_date: '2026-12-04', total: 0, paid: n });
   const g = buildAgenda([up(today, 'fixed_expense', 'Kira', 10)], [paid('Eski', '2026-12-14', 1), paid('TEB', '2026-12-23', 13261), paid('Opet', '2027-01-04', 30)], [
     occ('2026-12-15', 'income', 'Maaş', false, 'done'), occ(today, 'variable_expense', 'Su', false, 'done'), occ('2026-12-20', 'fixed_expense', 'Netflix', true, 'done'),
     occ('2026-12-28', 'fixed_expense', 'Claude', true, 'done'), occ('2026-12-10', 'fixed_expense', 'Aidat', false, 'done'),
@@ -60,6 +60,18 @@ test('takvim: ödenenler gününde kalır, günü geçenler dönem başından be
     ['week', ['Claude:card_charge:100:false'], 0],
     ['later', ['Opet:card_due:30:true'], 0],
     ['paid', ['TEB:card_due:13261:true', 'Netflix:card_charge:100:true', 'Maaş:income:100:true'], 0],
+  ]);
+});
+
+test('takvim: kesilmeden yapılan kart ödemesi ödendiği günde görünür, ödenmiş satırı olan ekstrenin ödemesi yinelenmez', () => {
+  const pay = (id: string, occurred_on: string, card_id: string, statement_id: string, amount: number) => ({ id, occurred_on, card_id, statement_id, amount });
+  const g = buildAgenda([], [
+    { ...st('teb', '2027-01-10', 0, 'paid'), statement_date: '2026-12-31', paid: 500 }, { ...st('opet', '2027-01-04', 0, 'paid'), statement_date: '2026-12-23', paid: 30 },
+  ], [], today, '2026-12-15', [
+    pay('1', today, 'teb', 'teb-2027-01-10', 500), pay('2', today, 'opet', 'opet-2027-01-04', 30), pay('3', '2026-12-16', 'opet', 'uzak', 7), pay('4', '2026-12-14', 'opet', 'uzak', 8),
+  ], [{ id: 'teb', name: 'TEB' }, { id: 'opet', name: 'Opet' }]);
+  assert.deepEqual(g.map((x) => [x.key, x.items.map((i) => `${i.title}:${i.kind}:${i.amount}:${i.paid}`), x.out]), [
+    ['today', ['TEB:card_payment:500:true'], 0], ['later', ['opet:card_due:30:true'], 0], ['paid', ['Opet:card_payment:7:true'], 0],
   ]);
 });
 

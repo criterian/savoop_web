@@ -1223,6 +1223,13 @@ select 'kart ödemesi silme: ekstre önceki ödemesiyle kalır, para hesaba dön
    and (select remaining = r0 from v_statement_totals where statement_id = s) and account_balance(b) = 1000 ok from _cs, _cpp, _tr;
 select delete_transfer(x.id) from _cs, transactions x where x.statement_id = s and x.kind = 'card_payment';
 select 'kart ödemesi silme: son ödeme de silinince ekstre açık olur' t, (select status = 'open' from card_statements where id = s) ok from _cs;
+create temp table _ep as select pay_statement(s, null, current_date, a) p from _cs, _tr;
+create temp table _ee as select add_transaction(budget, 'expense', 220, current_date, card, null, 'ödeme sonrası') e from _tr;
+select 'erken ödenen ekstreye harcama eklenince kısmen ödenmiş olur' t,
+       (select status = 'partially_paid' from card_statements where id = s) and (select remaining = 220 from v_statement_totals where statement_id = s) ok from _cs, _tr;
+delete from transactions where id = (select e from _ee);
+select 'erken ödenen ekstre: harcama silinince yeniden ödenmiş olur' t, (select status = 'paid' from card_statements where id = s) ok from _cs;
+select delete_transfer(p) from _ep;
 select 'delete_transfer harcamayı silmez' t, raises(format('select delete_transfer(%L)', e)) ok from _cp;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
 select 'başkası transferi silemez' t, raises(format('select delete_transfer(%L)', e)) ok from _cp;

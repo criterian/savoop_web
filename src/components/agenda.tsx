@@ -1,4 +1,4 @@
-import { upcomingTitle, type AgendaGroup, type AgendaItem, type AgendaKind, type I18n } from "@savoop/core";
+import { agendaTitle, type AgendaGroup, type AgendaItem, type AgendaKind, type I18n } from "@savoop/core";
 import Link from "next/link";
 
 import { itemBox } from "@/components/item-box";
@@ -6,7 +6,7 @@ import { MoreDetails } from "@/components/more-details";
 
 /** Satıra tıklayınca ödemenin yapıldığı ya da düzenlendiği ekran */
 const target: Record<AgendaKind, string> = {
-  card_due: "/cards?g=ekstre", card_statement: "/cards?g=ekstre",
+  card_due: "/cards?g=ekstre", card_payment: "/cards?g=ekstre", card_statement: "/cards?g=ekstre",
   fixed_expense: "/recurring?g=hareket", variable_expense: "/recurring?g=hareket", card_charge: "/recurring?g=hareket",
   income: "/income?g=hareket", debt_in: "/debts", debt_out: "/debts", planned: "/planned", deposit_due: "/wealth", overdraft_due: "/accounts",
 };
@@ -59,7 +59,7 @@ function note(i: AgendaItem, { t, f }: I18n): string {
 function Row({ item: i, late, i18n }: { item: AgendaItem; late: boolean; i18n: I18n }) {
   const { t, f } = i18n;
   const sub = note(i, i18n);
-  const title = i.kind === "income" || i.kind === "card_charge" ? i.title : upcomingTitle({ kind: i.kind, title: i.title }, t);
+  const title = agendaTitle(i, t);
   return (
     <li>
       <Link href={target[i.kind]} className={`${itemBox(i.paid ? "paid" : late ? "late" : undefined)} items-center gap-3`}>
