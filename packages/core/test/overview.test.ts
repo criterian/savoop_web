@@ -49,6 +49,20 @@ test('takvim: son ödeme satırı ödenecek ekstresine bağlanır, kayan gün i�
   assert.equal(item.shiftedFrom, '2027-01-02');
 });
 
+test('takvim: ödenenler gününde kalır, günü geçenler dönem başından beri ayrı grupta; hiçbiri ödenecek toplama girmez', () => {
+  const paid = (card: string, due: string, n: number) => ({ ...st(card, due, 0, 'paid'), total: 0, paid: n });
+  const g = buildAgenda([up(today, 'fixed_expense', 'Kira', 10)], [paid('Eski', '2026-12-14', 1), paid('TEB', '2026-12-23', 13261), paid('Opet', '2027-01-04', 30)], [
+    occ('2026-12-15', 'income', 'Maaş', false, 'done'), occ(today, 'variable_expense', 'Su', false, 'done'), occ('2026-12-20', 'fixed_expense', 'Netflix', true, 'done'),
+    occ('2026-12-28', 'fixed_expense', 'Claude', true, 'done'), occ('2026-12-10', 'fixed_expense', 'Aidat', false, 'done'),
+  ], today, '2026-12-15');
+  assert.deepEqual(g.map((x) => [x.key, x.items.map((i) => `${i.title}:${i.kind}:${i.amount}:${i.paid}`), x.out]), [
+    ['today', ['Kira:fixed_expense:10:false', 'Su:variable_expense:100:true'], 10],
+    ['week', ['Claude:card_charge:100:false'], 0],
+    ['later', ['Opet:card_due:30:true'], 0],
+    ['paid', ['TEB:card_due:13261:true', 'Netflix:card_charge:100:true', 'Maaş:income:100:true'], 0],
+  ]);
+});
+
 test('kart özeti: en yakın son ödeme başta, ödenmiş ekstre atlanır', () => {
   const card = (id: string): CardSummary => ({ id, name: id, last4: null, credit_limit: 1000, limit_group: null, due_day: 1, statement_day: null, min_payment_rate: null });
   const debt = (n: number) => ({ debt: n, installments: 0, entered: null, enteredOn: null, included: 0 });

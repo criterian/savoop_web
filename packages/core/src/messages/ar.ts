@@ -1202,6 +1202,7 @@ export const ar: Messages = {
       later: 'لاحقًا',
       onCard: 'سيُخصم من البطاقة',
       out: '{amount} للدفع',
+      paid: 'المدفوع في هذه الفترة',
       todayEmpty: 'لا مدفوعات اليوم.',
       week: 'الأيام السبعة القادمة',
     },

@@ -1142,6 +1142,7 @@ export const tr: Messages = {
       later: 'Daha sonra',
       onCard: 'Karttan çekilecek',
       out: '{amount} ödenecek',
+      paid: 'Bu dönemde ödenenler',
       todayEmpty: 'Bugün ödeme yok.',
       week: 'Sonraki 7 gün',
     },

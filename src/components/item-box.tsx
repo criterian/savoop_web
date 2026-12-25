@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 
 import { BankBadge } from "@/components/bank-badge";
 
-/** Özet kalemlerinin kutusu; alert: günü geçmiş kalem */
-export const itemBox = (alert = false) =>
-  `flex rounded-xl border p-3 transition-colors hover:border-primary ${alert ? "border-accent bg-accent-soft" : "border-line bg-background"}`;
+/** Özet kalemlerinin kutusu; late: günü geçmiş, paid: ödenmiş kalem */
+export const itemBox = (tone?: "late" | "paid") =>
+  `flex rounded-xl border p-3 transition-colors hover:border-primary ${tone === "late" ? "border-accent bg-accent-soft" : tone === "paid" ? "border-success-line bg-success-soft" : "border-line bg-background"}`;
 
 /** Hesap, kart, taksit ve kredi kutusu: üstte ad ve ana tutar, altta etiketli ayrıntılar ve ilerleme */
 export function ItemBox({ href, badge, name, sub, amount, note, negative, fields = [], progress }: {

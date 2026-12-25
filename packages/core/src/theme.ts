@@ -26,6 +26,9 @@ export const colors = {
     accent: palette.ember,
     accentText: '#9E4914', // turuncu metin: açık zeminde 4.5:1 kontrast
     accentSoft: '#F6E0CD',
+    success: '#1F6B3A', // ödendi yeşili: successSoft üzerinde 4.5:1
+    successSoft: '#DCEFDD',
+    successLine: '#9CCBA5',
     hero: palette.deepTeal,
     heroText: '#FFFFFF',
     heroMuted: palette.mist,
@@ -44,6 +47,9 @@ export const colors = {
     accent: palette.ember,
     accentText: '#E8894A', // turuncu metin: koyu zeminde 4.5:1 kontrast
     accentSoft: '#3A1F10',
+    success: '#7FD19A',
+    successSoft: '#10291A',
+    successLine: '#2C6B43',
     hero: palette.deepTeal,
     heroText: '#FFFFFF',
     heroMuted: palette.mist,

@@ -66,6 +66,8 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
                     {a.balance_checked_on ? ` · ${t("accounts.updatedOn", { date: f.shortDate(a.balance_checked_on) })}` : ""}
                   </span>
                   <IbanActions account={a} />
+                  <Link href={`/transactions?donem=all&hesap=${a.id}`} aria-label={`${a.name}: ${t("nav.group.moves")}`}
+                    className="mt-2 min-h-9 self-start rounded-lg bg-primary-soft px-3 text-xs font-semibold leading-9 text-primary-strong hover:brightness-95">{t("nav.group.moves")}</Link>
                 </span>
                 <span className="text-end">
                   <span className={`block text-sm font-semibold tabular-nums ${a.balance < 0 ? "text-accent-text" : ""}`}>{f.money(a.balance, a.currency)}</span>

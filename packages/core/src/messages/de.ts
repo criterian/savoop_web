@@ -1142,6 +1142,7 @@ export const de: Messages = {
       later: 'Später',
       onCard: 'Wird von der Karte abgebucht',
       out: '{amount} zu zahlen',
+      paid: 'In diesem Zeitraum bezahlt',
       todayEmpty: 'Heute keine Zahlungen.',
       week: 'Nächste 7 Tage',
     },

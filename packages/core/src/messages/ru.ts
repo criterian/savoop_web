@@ -1172,6 +1172,7 @@ export const ru: Messages = {
       later: 'Позже',
       onCard: 'Спишется с карты',
       out: 'К оплате {amount}',
+      paid: 'Оплачено в этом периоде',
       todayEmpty: 'Сегодня платежей нет.',
       week: 'Следующие 7 дней',
     },

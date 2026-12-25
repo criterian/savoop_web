@@ -19,6 +19,9 @@
   --accent: #c6601f;
   --accent-text: #9e4914;      /* açık zeminde 4.5:1 */
   --accent-soft: #f6e0cd;
+  --success: #1f6b3a;          /* ödendi yeşili */
+  --success-soft: #dcefdd;
+  --success-line: #9ccba5;
   --hero: #0f3d3e;
   --hero-muted: #7fb3b8;
   --chart-assets: #00897b;
@@ -43,6 +46,9 @@
     --accent: #c6601f;
     --accent-text: #e8894a;    /* koyu zeminde 4.5:1 */
     --accent-soft: #3a1f10;
+    --success: #7fd19a;
+    --success-soft: #10291a;
+    --success-line: #2c6b43;
     --tab-on: var(--border);
     --hero: #0f3d3e;
     --hero-muted: #7fb3b8;
@@ -65,6 +71,9 @@
   --accent: #c6601f;
   --accent-text: #e8894a;
   --accent-soft: #3a1f10;
+  --success: #7fd19a;
+  --success-soft: #10291a;
+  --success-line: #2c6b43;
     --tab-on: var(--border);
   --hero: #0f3d3e;
   --hero-muted: #7fb3b8;
@@ -86,6 +95,9 @@
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-line: var(--success-line);
   --color-hero: var(--hero);
   --color-hero-muted: var(--hero-muted);
   --color-tab-on: var(--tab-on);

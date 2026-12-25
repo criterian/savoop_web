@@ -69,7 +69,7 @@ async function Overview() {
       <OverviewBoard i18n={i18n} d={{
         projection, items, accounts, flow, liquidity, banks, netWorth, rates, allRates, alerts, isPro: me.isPro, recent, today,
         loans: loanSnapshots(loans), installments: openInstallments(installments),
-        agenda: buildAgenda(upcoming, statements, occurrences, today),
+        agenda: buildAgenda(upcoming, statements, occurrences, today, start),
         cards: cardSnapshots(cards, debts, statements, upcoming),
         floats: holidays && cards.length > 1 ? cardFloats(cards, debts, holidays, today) : [],
       }} />

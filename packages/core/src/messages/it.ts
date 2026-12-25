@@ -1142,6 +1142,7 @@ export const it: Messages = {
       later: 'Più avanti',
       onCard: 'Verrà addebitato sulla carta',
       out: '{amount} da pagare',
+      paid: 'Pagati in questo periodo',
       todayEmpty: 'Nessun pagamento oggi.',
       week: 'Prossimi 7 giorni',
     },

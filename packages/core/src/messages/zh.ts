@@ -1127,6 +1127,7 @@ export const zh: Messages = {
       later: '之后',
       onCard: '将从信用卡扣款',
       out: '待付 {amount}',
+      paid: '本期已付',
       todayEmpty: '今天没有付款。',
       week: '未来 7 天',
     },

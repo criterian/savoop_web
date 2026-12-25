@@ -1142,6 +1142,7 @@ export const es: Messages = {
       later: 'Más adelante',
       onCard: 'Se cargará a la tarjeta',
       out: '{amount} por pagar',
+      paid: 'Pagado en este periodo',
       todayEmpty: 'No hay pagos hoy.',
       week: 'Próximos 7 días',
     },

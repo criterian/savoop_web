@@ -1141,6 +1141,7 @@ export const en = {
       later: 'Later',
       onCard: 'Will be charged to card',
       out: '{amount} to pay',
+      paid: 'Paid this period',
       todayEmpty: 'No payments today.',
       week: 'Next 7 days',
     },

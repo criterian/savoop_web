@@ -101,7 +101,8 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
               <span className="text-xs opacity-85">
                 {t("cards.dueLine", { day: f.ordinalDay(c.due_day) })} · {c.statement_day ? t("cards.cutLine", { day: f.ordinalDay(c.statement_day) }) : t("cards.cutDefault")}
               </span>
-              <span className="flex gap-1">
+              <span className="flex flex-wrap gap-1.5">
+                <Link href={`/transactions?donem=all&hesap=${c.id}`} aria-label={`${c.name}: ${t("nav.group.moves")}`} className="min-h-9 self-start rounded-lg bg-white/15 px-3 text-xs font-semibold leading-9 text-white hover:bg-white/25">{t("nav.group.moves")}</Link>
                 <Link href={`/transfer?to=card:${c.id}`} className="min-h-9 self-start rounded-lg bg-white/15 px-3 text-xs font-semibold leading-9 text-white hover:bg-white/25">{t("cards.payDebt")}</Link>
                 <Link href={`?edit=${c.id}`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-white/85">{t("common.edit")}</Link>
                 <DeleteButton kind="card" id={c.id} name={c.name} />
