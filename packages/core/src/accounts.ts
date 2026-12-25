@@ -36,17 +36,21 @@ export interface AccountRow {
   overdraft_due_day: number | null;
   /** seçilen banka; null: otomatik */
   bank_code: string | null;
+  /** toplamlara ve raporlara girmez */
+  exclude_from_stats?: boolean;
+  /** elle verilen sıra; null: hiç sıralanmadı */
+  display_order?: number | null;
 }
 
 const n = (v: unknown) => (v == null ? 0 : Number(v));
 
-type Extra = { id: string; iban: string | null; iban_holder: string | null; overdraft_due_day: number | null; bank_code?: string | null };
+type Extra = { id: string; iban: string | null; iban_holder: string | null; overdraft_due_day: number | null; bank_code?: string | null; exclude_from_stats?: boolean; display_order?: number | null };
 
 export async function fetchAccounts(db: Db, budgetId: string, today: ISODate): Promise<AccountRow[]> {
   const [{ data, error }, ibans] = await Promise.all([
     db.rpc('account_overview', { p_budget: budgetId, p_today: today }),
     // IBAN tabloda; eski sunucuda sütun yoksa boş kalır
-    db.from('accounts').select('id, iban, iban_holder, overdraft_due_day, bank_code').eq('budget_id', budgetId).then(
+    db.from('accounts').select('id, iban, iban_holder, overdraft_due_day, bank_code, exclude_from_stats, display_order').eq('budget_id', budgetId).then(
       (r: { data: Extra[] | null; error: unknown }) => (r.error ? [] : r.data ?? []),
       () => [],
     ),
@@ -59,7 +63,54 @@ export async function fetchAccounts(db: Db, budgetId: string, today: ISODate): P
     iban: byId.get(a.id)?.iban ?? null, iban_holder: byId.get(a.id)?.iban_holder ?? null,
     overdraft_due_day: byId.get(a.id)?.overdraft_due_day ?? null,
     bank_code: byId.get(a.id)?.bank_code ?? null,
+    exclude_from_stats: byId.get(a.id)?.exclude_from_stats ?? false,
+    display_order: byId.get(a.id)?.display_order ?? null,
   }));
+}
+
+// ---------------------------------------------------------------- sıra, istatistik dışı, arşiv
+
+/** Toplama giren hesapların TL karşılığı */
+export const accountsTotal = (rows: AccountRow[]): number =>
+  rows.reduce((s, a) => s + (a.exclude_from_stats ? 0 : Math.round((a.balance_base ?? (a.currency === BASE_CURRENCY ? a.balance : 0)) * 100)), 0) / 100;
+
+/** Kullanıcı elle sıraladıysa gelen sıra korunur; sıralamadıysa verilen ölçüte göre dizilir */
+export const userOrder = <T extends { display_order?: number | null }>(rows: T[], fallback: (a: T, b: T) => number): T[] =>
+  rows.some((r) => r.display_order != null) ? rows : [...rows].sort(fallback);
+
+/** Listede bir öğeyi başka bir yere taşır; sınır dışı hedef uca sabitlenir */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  const target = Math.max(0, Math.min(list.length - 1, to));
+  if (from < 0 || from >= list.length || from === target) return list;
+  const out = [...list];
+  out.splice(target, 0, ...out.splice(from, 1));
+  return out;
+}
+
+export async function reorderAccounts(db: Db, budgetId: string, ids: string[]): Promise<void> {
+  const { error } = await db.rpc('reorder_accounts', { p_budget: budgetId, p_ids: ids });
+  if (error) throw new Error(error.message);
+}
+
+export async function setAccountExcluded(db: Db, accountId: string, excluded: boolean): Promise<void> {
+  const { error } = await db.rpc('set_account_excluded', { p_account: accountId, p_excluded: excluded });
+  if (error) throw new Error(error.message);
+}
+
+/** Borcu ya da bağlı ödemesi olan hesap / kart sunucuda reddedilir */
+export async function setAccountArchived(db: Db, accountId: string, archived: boolean): Promise<void> {
+  const { error } = await db.rpc('set_account_archived', { p_account: accountId, p_archived: archived });
+  if (error) throw new Error(error.message);
+}
+
+export interface ArchivedAccount { id: string; name: string; kind: LiquidKind | 'credit_card'; bank_code: string | null }
+
+/** Arşivdeki hesaplar ve kartlar (vadeli hesaplar hariç), ada göre */
+export async function fetchArchived(db: Db, budgetId: string): Promise<ArchivedAccount[]> {
+  const { data, error } = await db.from('accounts').select('id, name, kind, bank_code').eq('budget_id', budgetId)
+    .eq('is_archived', true).in('kind', ['bank', 'cash', 'credit_card']).is('deleted_at', null).order('name');
+  if (error) throw new Error(error.message);
+  return data as ArchivedAccount[];
 }
 
 // ---------------------------------------------------------------- IBAN
@@ -272,14 +323,17 @@ export async function addTransfer(
  */
 export function accountChoices(
   liquid: AccountRow[], cards: CardSummary[] = [],
-  opts: { cards?: boolean; baseOnly?: boolean; /** baseOnly ile: bu dövizdeki hesaplar da seçilebilir */ currency?: string; /** hiç hesap yoksa gösterilen seçenek, ör. t('accounts.bankOrCash') */ fallbackLabel?: string } = { cards: true },
+  opts: { cards?: boolean; baseOnly?: boolean; /** baseOnly ile: bu dövizdeki hesaplar da seçilebilir */ currency?: string; /** hiç hesap yoksa gösterilen seçenek, ör. t('accounts.bankOrCash') */ fallbackLabel?: string; /** düzenlenen kaydın hesabı; arşivdeyse listede yoktur, yine de seçili görünür */ current?: { id: string; name: string; currency: string } | null } = { cards: true },
 ): { value: string | null; label: string; currency: string }[] {
   // Düzenli kalem, kredi ve planlı kalemler yalnızca TL hesaplarla çalışır
   const pool = opts.baseOnly ? liquid.filter((a) => a.currency === BASE_CURRENCY || a.currency === opts.currency) : liquid;
   const base = pool.length
     ? pool.map((a) => ({ value: a.is_default ? null : a.id, label: a.currency === BASE_CURRENCY ? a.name : `${a.name} (${a.currency})`, currency: a.currency }))
     : [{ value: null, label: opts.fallbackLabel ?? 'Bank / cash', currency: BASE_CURRENCY }];
-  return opts.cards ? [...base, ...cards.map((c) => ({ value: c.id as string | null, label: c.name, currency: BASE_CURRENCY }))] : base;
+  const all = opts.cards ? [...base, ...cards.map((c) => ({ value: c.id as string | null, label: c.name, currency: BASE_CURRENCY }))] : base;
+  const cur = opts.current;
+  return cur && !liquid.some((a) => a.id === cur.id) && !cards.some((c) => c.id === cur.id)
+    ? [...all, { value: cur.id, label: cur.name, currency: cur.currency }] : all;
 }
 
 // ---------------------------------------------------------------- nakit akışı

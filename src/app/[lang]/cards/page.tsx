@@ -1,18 +1,21 @@
-import { bankBadge, cardDebtSplit, cardLimitInfo, fetchAccounts, fetchBanks, fetchCardBalance, fetchCardDebts, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
+import { bankBadge, cardDebtSplit, cardLimitInfo, fetchAccounts, fetchArchived, fetchBanks, fetchCardBalance, fetchCardDebts, fetchCards, fetchStatements, statementPhaseKey } from "@savoop/core";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { AccountMore } from "@/components/account-more";
+import { ArchivedAccounts } from "@/components/archived-accounts";
 import { BankBadge } from "@/components/bank-badge";
+import { cardFace, faceButton, FaceTag } from "@/components/card-face";
 import { DefHead, MovementHint } from "@/components/def-head";
 import { DefTabs } from "@/components/def-tabs";
 import { FormDrawer } from "@/components/form-drawer";
 import { PageShell } from "@/components/page-shell";
+import { ReorderForm } from "@/components/reorder-form";
 import { requireBudget } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 
 import { CardForm } from "./card-form";
 import { StatementActions } from "./statement-actions";
-import { DeleteButton } from "@/components/delete-button";
 import { getI18n } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,17 +32,15 @@ export default async function CardsPage({ searchParams }: PageProps<"/[lang]/car
   );
 }
 
-const cardBg = ["bg-teal", "bg-deep-teal", "bg-ember-deep"];
-
 async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards">["searchParams"] }) {
-  const { edit, yeni, g } = await searchParams;
+  const { edit, yeni, g, sirala } = await searchParams;
   const stTab = g === "ekstre";
   const { supabase, budget } = await requireBudget();
   const { t, f } = await getI18n();
   const today = todayISO();
-  const [cards, statements, accounts, banks, debts] = await Promise.all([
+  const [cards, statements, accounts, banks, debts, archived] = await Promise.all([
     fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today), fetchBanks(supabase),
-    fetchCardDebts(supabase, budget.id, today),
+    fetchCardDebts(supabase, budget.id, today), fetchArchived(supabase, budget.id),
   ]);
   const editing = cards.find((c) => c.id === edit) ?? null;
   const balance = editing ? await fetchCardBalance(supabase, editing.id) : null;
@@ -51,7 +52,7 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
       ]} />
       {stTab ? null : (
       <section className="rounded-2xl border border-line bg-surface p-5">
-        <DefHead title={t("cards.title")} addLabel={t("cards.add")} addHref="?yeni=1"
+        <DefHead title={t("cards.title")} addLabel={t("cards.add")} addHref="?yeni=1" action={cards.length > 1 ? { label: t("accounts.reorder"), href: "?sirala=1" } : undefined}
           meta={cards.length ? t("cards.count", { count: cards.length }) : t("cards.empty")} />
       </section>
       )}
@@ -66,14 +67,15 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
             const lim = cardLimitInfo(cards, debts, c);
             const owed = cardDebtSplit(debts[c.id]);
             return (
-            <li key={c.id} className={`flex flex-col gap-2 rounded-2xl p-5 text-white ${cardBg[i % cardBg.length]}`}>
+            <li key={c.id} className={`flex flex-col gap-2 rounded-2xl p-5 text-white ${cardFace(i)}`}>
               <div className="flex items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-2.5">
                   <BankBadge badge={bankBadge(banks, c)} size={32} ring />
                   <span className="font-semibold">{c.name}</span>
                 </span>
-                {c.last4 ? <span className="text-sm opacity-85">•••• {c.last4}</span> : null}
+                {c.last4 ? <span className="shrink-0 text-sm opacity-85">•••• {c.last4}</span> : null}
               </div>
+              {c.exclude_from_stats ? <FaceTag>{t("accounts.statsExcluded")}</FaceTag> : null}
               <span className="flex flex-col">
                 <span className="text-xs opacity-85">{t("cards.debtTotal")}</span>
                 <span className="font-display text-3xl font-semibold tabular-nums">{f.money(owed?.total ?? 0)}</span>
@@ -101,16 +103,22 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
               <span className="text-xs opacity-85">
                 {t("cards.dueLine", { day: f.ordinalDay(c.due_day) })} · {c.statement_day ? t("cards.cutLine", { day: f.ordinalDay(c.statement_day) }) : t("cards.cutDefault")}
               </span>
-              <span className="flex flex-wrap gap-1.5">
-                <Link href={`/transactions?donem=all&hesap=${c.id}`} aria-label={`${c.name}: ${t("nav.group.moves")}`} className="min-h-9 self-start rounded-lg bg-white/15 px-3 text-xs font-semibold leading-9 text-white hover:bg-white/25">{t("nav.group.moves")}</Link>
-                <Link href={`/transfer?to=card:${c.id}`} className="min-h-9 self-start rounded-lg bg-white/15 px-3 text-xs font-semibold leading-9 text-white hover:bg-white/25">{t("cards.payDebt")}</Link>
-                <Link href={`?edit=${c.id}`} className="min-h-9 self-start rounded-lg px-2 text-xs font-semibold leading-9 underline-offset-2 hover:underline text-white/85">{t("common.edit")}</Link>
-                <DeleteButton kind="card" id={c.id} name={c.name} />
+              <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
+                <Link href={`/transactions?donem=all&hesap=${c.id}`} aria-label={`${c.name}: ${t("nav.group.moves")}`} className={faceButton}>{t("nav.group.moves")}</Link>
+                <Link href={`/transfer?to=card:${c.id}`} className={faceButton}>{t("cards.payDebt")}</Link>
+                <Link href={`?edit=${c.id}`} scroll={false} className={faceButton}>{t("common.edit")}</Link>
+                <AccountMore card id={c.id} name={c.name} excluded={!!c.exclude_from_stats} />
               </span>
             </li>
             );
           })}
         </ul>
+      ) : null}
+      {stTab ? null : <ArchivedAccounts rows={archived.filter((a) => a.kind === "credit_card").map((a) => ({ id: a.id, name: a.name, badge: bankBadge(banks, a) }))} />}
+      {!stTab && sirala && cards.length > 1 ? (
+        <FormDrawer closeHref="/cards" label={t("accounts.reorder")}>
+          <ReorderForm budgetId={budget.id} closeHref="/cards" items={cards.map((c) => ({ id: c.id, name: c.name, badge: bankBadge(banks, c) }))} />
+        </FormDrawer>
       ) : null}
       {stTab && cards.length ? <MovementHint>{t("cards.movementHint")}</MovementHint> : null}
       {stTab && !statements.length ? <p className="text-sm text-muted">{t("common.nothingYet")}</p> : null}

@@ -50,7 +50,9 @@ async function Spending({ searchParams }: { searchParams: PageProps<"/[lang]/spe
   const editing = rows.find((r) => r.id === edit) ?? otherDay.find((r) => r.id === edit) ?? null;
   const refunding = rows.find((r) => r.id === iade && r.kind === "expense" && r.refundable > 0) ?? null;
   const movements = periodMovements(rows, occurrences, start, end);
-  const totals = entryTotals(movements.map((m) => (m.type === "entry" ? m.row : m)));
+  const defaultName = accounts.find((a) => a.is_default)?.name ?? "";
+  const excluded = new Set([...accounts, ...cards].filter((a) => a.exclude_from_stats).map((a) => a.name));
+  const totals = entryTotals(movements.map((m) => (m.type === "entry" ? m.row : { ...m, excluded: excluded.has(m.row.account_name ?? defaultName) })));
   const initialKind = tur === "gelir" ? "income" : "expense";
   return (
     <>

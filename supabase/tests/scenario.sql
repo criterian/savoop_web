@@ -1233,3 +1233,51 @@ select delete_transfer(p) from _ep;
 select 'delete_transfer harcamayı silmez' t, raises(format('select delete_transfer(%L)', e)) ok from _cp;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
 select 'başkası transferi silemez' t, raises(format('select delete_transfer(%L)', e)) ok from _cp;
+
+-- ---------------------------------------------------------------- hesap sırası, istatistik dışı, arşiv
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+create temp table _ar as select create_budget('Arşiv', 1) b;
+create temp table _aa as select b, add_account(b, 'bank', 'İlk', 1000) x, add_account(b, 'bank', 'İkinci', 500) y, add_card(b, 'Arşiv Kart', 10) k from _ar;
+create temp table _ax as select find_default_cash_account(b) d, account_balance(x) bx, account_balance(y) by1 from _aa;
+select reorder_accounts(b, array[y, x]) from _aa;
+select 'hesap sırası: liste yeni sırada, varsayılan hesap ve bakiyeler aynı' t,
+       (select array_position(array_agg(o.id), y) < array_position(array_agg(o.id), x) from account_overview(b) o)
+   and find_default_cash_account(b) = d and account_balance(x) = bx and account_balance(y) = by1 ok from _aa, _ax;
+create temp table _as as select add_transaction(b, 'expense', 100, current_date, y, null, 'dışı') e, add_transaction(b, 'expense', 40, current_date, k, null, 'kartta') ke from _aa;
+create temp table _al as select (select balance from liquidity(b)) l, (select -amount from net_worth_parts(b) where part = 'cards') c,
+       (transaction_summary(b) ->> 'expense')::numeric s, (select sum(card_debt) from budget_projection(b, 3)) p from _aa;
+select set_account_excluded(y, true), set_account_excluded(k, true) from _aa;
+select 'istatistik dışı: toplam bakiye, net varlık, gider toplamı ve kart yükünden çıkar' t,
+       (select balance from liquidity(b)) = l - account_balance(y) and c = 40 and (select amount from net_worth_parts(b) where part = 'cards') = 0
+   and s = 140 and (transaction_summary(b) ->> 'expense')::numeric = 0 and (transaction_summary(b) ->> 'count')::int = 2
+   and p = 40 and (select sum(card_debt) from budget_projection(b, 3)) = 0
+   and not exists (select 1 from budget_projection_items(b, 3) where part = 'card_debt')
+   and not exists (select 1 from cash_flow(b) where kind = 'card_due') ok from _aa, _al;
+select 'istatistik dışı: hesap süzgecinde kendi toplamı görünür, listede ve ekstrelerde kalır' t,
+       (transaction_summary(b, p_accounts => array[y]) ->> 'expense')::numeric = 100
+   and (select sum(expense) from transaction_trend(b, current_date, current_date, 'day', p_accounts => array[y])) = 100
+   and exists (select 1 from account_overview(b) where id = y) and exists (select 1 from upcoming_payments(b, current_date, 90) where kind = 'card_due') ok from _aa;
+select set_account_excluded(y, false), set_account_excluded(k, false) from _aa;
+select 'istatistik dışı kapatılınca toplamlar geri gelir' t, (select balance from liquidity(b)) = l and (transaction_summary(b) ->> 'expense')::numeric = s ok from _aa, _al;
+select 'borcu olan kart arşivlenemez' t, raises(format('select set_account_archived(%L, true)', k)) ok from _aa;
+delete from transactions where id = (select ke from _as);
+select set_account_archived(k, true) from _aa;
+select 'borcu biten kart arşivlenir' t, (select is_archived from accounts where id = k) ok from _aa;
+create temp table _ri as select add_recurring(b, 'fixed_expense', 'Aidat', 50, 1) r from _aa;
+select 'varsayılan hesabın bekleyen düzenli ödemesi varken arşivlenemez' t, raises(format('select set_account_archived(%L, true)', d)) ok from _ax;
+update recurring_occurrences set status = 'paid', actual_amount = 50, paid_on = current_date where id = (select id from recurring_occurrences where item_id = (select r from _ri) order by due_date limit 1);
+delete from recurring_occurrences where item_id = (select r from _ri) and status = 'planned';
+create temp table _bb as select d, account_balance(d) bal, (select sum(account_balance(id)) from accounts where budget_id = b and kind = 'bank') tot from _aa, _ax;
+select set_account_archived(d, true) from _bb;
+select 'varsayılan hesap arşivlenince ödenmiş kayıtlar yerinde kalır, bakiyeler değişmez' t,
+       account_balance(d) = bal and (select sum(account_balance(id)) from accounts where budget_id = b and kind = 'bank') = tot
+   and not exists (select 1 from account_overview(b) where id = d) and find_default_cash_account(b) <> d ok from _bb, _aa;
+create temp table _nd as select find_default_cash_account(b) nd from _aa;
+select set_account_archived(d, false) from _bb;
+select 'arşivden çıkan hesap listeye döner, varsayılan değişmez' t,
+       exists (select 1 from account_overview(b) where id = d) and find_default_cash_account(b) = nd and account_balance(d) = bal ok from _bb, _aa, _nd;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
+select 'başkası sıralayamaz, istatistik dışı bırakamaz, arşivleyemez' t,
+       raises(format('select reorder_accounts(%L, array[%L]::uuid[])', b, x)) and raises(format('select set_account_excluded(%L, true)', x))
+   and raises(format('select set_account_archived(%L, true)', x)) ok from _aa;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);

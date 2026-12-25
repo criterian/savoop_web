@@ -2,7 +2,8 @@ import { enI18n, trI18n } from './i18n-setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { accountChoices, cashFlowAlert, parseSignedAmount, validateAccount, validateTransfer, type AccountRow } from '../src/accounts.ts';
+import { entryErrorMessage } from '../src/entries.ts';
+import { accountChoices, accountsTotal, cashFlowAlert, moveItem, parseSignedAmount, userOrder, validateAccount, validateTransfer, type AccountRow } from '../src/accounts.ts';
 
 test('parseSignedAmount', () => {
   assert.equal(parseSignedAmount('-1.250,50'), -1250.5);
@@ -106,4 +107,20 @@ test('sayı yazımı seçimi: gösterim ve giriş seçilen ayraçlarla', async (
   assert.equal(parseLocaleNumber('1.250', 'en', 2, 'comma'), 1250);
   assert.equal(numberFormatSample('tr', 'auto'), '1.234.567,89');
   assert.equal(numberFormatSample('tr', 'period'), '1,234,567.89');
+});
+
+test('sıra, istatistik dışı toplam ve taşıma', () => {
+  const row = (o: Partial<AccountRow>) => ({ balance: 0, balance_base: null, currency: 'TRY', ...o }) as AccountRow;
+  assert.equal(accountsTotal([row({ balance: 100, balance_base: 100 }), row({ balance: 10, balance_base: 400, currency: 'USD' }), row({ balance: 50, balance_base: 50, exclude_from_stats: true })]), 500);
+  assert.equal(accountsTotal([row({ balance: 10, currency: 'USD' })]), 0);
+  assert.deepEqual(moveItem(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
+  assert.deepEqual(moveItem(['a', 'b', 'c'], 0, 9), ['b', 'c', 'a']);
+  const byBalance = (a: AccountRow, b: AccountRow) => b.balance - a.balance;
+  assert.deepEqual(userOrder([row({ balance: 1 }), row({ balance: 2 })], byBalance).map((a) => a.balance), [2, 1]);
+  assert.deepEqual(userOrder([row({ balance: 1, display_order: 1 }), row({ balance: 2 })], byBalance).map((a) => a.balance), [1, 2]);
+});
+test('arşiv reddi kullanıcının dilinde gösterilir', () => {
+  assert.equal(entryErrorMessage(new Error('borcu olan kart arşivlenemez')).key, 'dbError.archiveDebt');
+  assert.equal(entryErrorMessage(new Error('bu hesaba bağlı ödeme ya da hedef var')).key, 'dbError.archiveLinked');
+  assert.equal(entryErrorMessage(new Error('son açık hesap arşivlenemez')).key, 'dbError.archiveLast');
 });

@@ -60,6 +60,10 @@ export interface CardSummary {
   min_payment_rate: number | null;
   /** seçilen banka; null: addan tahmin */
   bank_code?: string | null;
+  /** toplamlara ve raporlara girmez */
+  exclude_from_stats?: boolean;
+  /** elle verilen sıra; null: hiç sıralanmadı */
+  display_order?: number | null;
 }
 
 export interface CategoryEstimate {
@@ -273,16 +277,19 @@ export async function fetchUpcoming(db: Db, budgetId: string, from: ISODate, day
 
 export async function fetchCards(db: Db, budgetId: string): Promise<CardSummary[]> {
   const rows = await unwrap<
-    { id: string; name: string; bank_code?: string | null; credit_cards: { last4: string | null; credit_limit: number | null; limit_group: string | null; due_day: number; statement_day: number | null; min_payment_rate: number | null } | null }[]
+    { id: string; name: string; bank_code?: string | null; exclude_from_stats: boolean; display_order: number | null; sort_order: number; credit_cards: { last4: string | null; credit_limit: number | null; limit_group: string | null; due_day: number; statement_day: number | null; min_payment_rate: number | null } | null }[]
   >(
     db.from('accounts')
-      .select('id, name, bank_code, credit_cards(last4, credit_limit, limit_group, due_day, statement_day, min_payment_rate)')
+      .select('id, name, bank_code, exclude_from_stats, display_order, sort_order, credit_cards(last4, credit_limit, limit_group, due_day, statement_day, min_payment_rate)')
       .eq('budget_id', budgetId)
       .eq('kind', 'credit_card')
+      .eq('is_archived', false)
       .is('deleted_at', null)
       .order('sort_order'),
   );
-  return rows.map((r) => ({
+  // sunucudaki account_overview ile aynı kural: elle verilen sıra, yoksa eklenme sırası
+  const place = (r: (typeof rows)[number]) => r.display_order ?? r.sort_order;
+  return rows.sort((a, b) => place(a) - place(b)).map((r) => ({
     id: r.id, name: r.name, last4: r.credit_cards?.last4 ?? null,
     credit_limit: r.credit_cards?.credit_limit == null ? null : Number(r.credit_cards.credit_limit),
     limit_group: r.credit_cards?.limit_group ?? null,
@@ -290,6 +297,8 @@ export async function fetchCards(db: Db, budgetId: string): Promise<CardSummary[
     statement_day: r.credit_cards?.statement_day ?? null,
     min_payment_rate: r.credit_cards?.min_payment_rate == null ? null : Number(r.credit_cards.min_payment_rate),
     bank_code: r.bank_code ?? null,
+    exclude_from_stats: r.exclude_from_stats ?? false,
+    display_order: r.display_order ?? null,
   }));
 }
 
@@ -302,13 +311,14 @@ export async function fetchCategoryEstimates(db: Db, budgetId: string, periodSta
   );
   const cats = all.filter((c) => !c.parent_id && c.include_in_estimate);
   const parentOf = new Map(all.map((c) => [c.id, c.parent_id ?? c.id]));
-  const tx = await unwrap<{ category_id: string; kind: string; amount_base: number }[]>(
-    db.from('transactions').select('category_id, kind, amount_base').eq('budget_id', budgetId)
+  const tx = await unwrap<{ category_id: string; kind: string; amount_base: number; accounts: { exclude_from_stats: boolean } | null }[]>(
+    db.from('transactions').select('category_id, kind, amount_base, accounts!transactions_account_id_fkey(exclude_from_stats)').eq('budget_id', budgetId)
       .in('kind', ['expense', 'refund']).is('occurrence_id', null).is('deleted_at', null)
       .gte('occurred_on', periodStart).lte('occurred_on', periodEnd),
   );
   const spent = new Map<string, number>();
   for (const t of tx) {
+    if (t.accounts?.exclude_from_stats) continue;
     const key = parentOf.get(t.category_id) ?? t.category_id;
     spent.set(key, (spent.get(key) ?? 0) + (t.kind === 'refund' ? -1 : 1) * Number(t.amount_base));
   }

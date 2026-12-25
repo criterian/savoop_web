@@ -5,6 +5,9 @@
 import { msg, type MessageKey, type Msg } from './i18n/translate.ts';
 
 const rules: [RegExp, MessageKey][] = [
+  [/^bu\ hesaba\ bağlı\ ödeme\ ya\ da\ hedef\ var$/i, 'dbError.archiveLinked'],
+  [/^borcu\ olan\ kart\ arşivlenemez$/i, 'dbError.archiveDebt'],
+  [/^son\ açık\ hesap\ arşivlenemez$/i, 'dbError.archiveLast'],
   [/^iban_invalid$/i, 'validation.iban'],
   [/^KMH\ ödeme\ günü\ 1\ ile\ 31\ arasında\ olmalı$/i, 'validation.overdraftDueDay'],
   [/^(.+?)\ için\ kur\ bulunamadı$/i, 'dbError.rateNotFound'],

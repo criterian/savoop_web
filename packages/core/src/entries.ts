@@ -537,12 +537,14 @@ export interface TransactionRow {
   /** Harcama ise iade edilen toplam ve kalan (hesabın para biriminde) */
   refunded: number;
   refundable: number;
+  /** istatistik dışı hesapta: listede görünür, toplama girmez */
+  excluded?: boolean;
 }
 
 /** Bir tarih aralığındaki harcama, iade ve tek seferlik gelirler, yeniden eskiye */
 export async function fetchTransactions(db: Db, budgetId: string, from: ISODate, to: ISODate): Promise<TransactionRow[]> {
   const { data, error } = await db.from('transactions')
-    .select('id, kind, occurred_on, occurred_time, amount, currency, amount_base, description, category_id, account_id, refund_of, categories(name), accounts!transactions_account_id_fkey(name, kind)')
+    .select('id, kind, occurred_on, occurred_time, amount, currency, amount_base, description, category_id, account_id, refund_of, categories(name), accounts!transactions_account_id_fkey(name, kind, exclude_from_stats)')
     .eq('budget_id', budgetId).in('kind', ['expense', 'refund', 'income']).is('deleted_at', null)
     .gte('occurred_on', from).lte('occurred_on', to)
     .order('occurred_on', { ascending: false }).order('occurred_time', { ascending: false, nullsFirst: false })
@@ -551,7 +553,7 @@ export async function fetchTransactions(db: Db, budgetId: string, from: ISODate,
   const list = data as {
     id: string; kind: TransactionRow['kind']; occurred_on: ISODate; occurred_time: string | null; amount: number; currency: string; amount_base: number; description: string | null;
     category_id: string | null; account_id: string; refund_of: string | null;
-    categories: { name: string } | null; accounts: { name: string; kind: string } | null;
+    categories: { name: string } | null; accounts: { name: string; kind: string; exclude_from_stats: boolean } | null;
   }[];
   // Harcamaların iadeleri (başka dönemde de olabilir); id listesi parça parça sorgulanır
   const refunded = new Map<string, number>();
@@ -566,6 +568,7 @@ export async function fetchTransactions(db: Db, budgetId: string, from: ISODate,
     id: r.id, kind: r.kind, occurred_on: r.occurred_on, occurred_time: r.occurred_time?.slice(0, 5) ?? null, amount: Number(r.amount_base), original_amount: Number(r.amount), currency: r.currency, description: r.description,
     category: r.categories?.name ?? null, account: r.accounts?.name ?? '', is_card: r.accounts?.kind === 'credit_card',
     category_id: r.category_id, account_id: r.account_id, refund_of: r.refund_of,
+    excluded: r.accounts?.exclude_from_stats ?? false,
     refunded: refunded.get(r.id) ?? 0,
     refundable: r.kind === 'expense' ? Math.round((Number(r.amount) - (refunded.get(r.id) ?? 0)) * 100) / 100 : 0,
   }));
@@ -632,10 +635,11 @@ export async function fetchExpenseCategories(db: Db, budgetId: string, kind: 'ex
 
 export const fetchIncomeCategories = (db: Db, budgetId: string) => fetchExpenseCategories(db, budgetId, 'income');
 
-/** Liste toplamları: harcama (iadeler düşülmüş) ve gelir ayrı */
-export function entryTotals(rows: { kind: string; amount: number }[]): { spent: number; income: number } {
+/** Liste toplamları: harcama (iadeler düşülmüş) ve gelir ayrı; istatistik dışı kayıtlar sayılmaz */
+export function entryTotals(rows: { kind: string; amount: number; excluded?: boolean }[]): { spent: number; income: number } {
   let spent = 0, income = 0;
   for (const r of rows) {
+    if (r.excluded) continue;
     if (r.kind === 'income') income += r.amount;
     else if (r.kind === 'refund') spent -= r.amount;
     else spent += r.amount;

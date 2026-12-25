@@ -31,7 +31,9 @@ export function ExpenseForm({
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const freshTime = useAutoTime(!editing, (next) => setForm((f) => ({ ...f, occurredTime: next(f.occurredTime) })));
   // Seçili hesabın para birimi (null: varsayılan TL hesap)
-  const cur = accounts.find((x) => x.id === form.accountId)?.currency ?? "TRY";
+  // arşivdeki hesabın kaydı düzenlenirken hesap seçili kalır
+  const ownAccount = editing?.account_id ? { id: editing.account_id, name: editing.account, currency: editing.currency } : null;
+  const cur = accounts.find((x) => x.id === form.accountId)?.currency ?? (ownAccount && ownAccount.id === form.accountId ? ownAccount.currency : "TRY");
   const bind = (k: "amount" | "occurredOn" | "occurredTime" | "description") => ({
     name: `exp-${k}`,
     value: form[k],
@@ -153,7 +155,7 @@ export function ExpenseForm({
           <p className="self-end rounded-xl bg-surface-alt p-3 text-sm text-muted">{t("entry.refundAccountLocked", { account: editing.account })}</p>
         ) : <SearchSelect
           name="exp-account" label={income ? t("entry.toAccountIncome") : form.kind === "refund" ? t("entry.toAccountRefund") : t("entry.fromAccount")} value={form.accountId ?? ""}
-          options={accountSearchOptions(accounts, income ? [] : cards, undefined, t)} searchPlaceholder={t("form.searchAccountOrCard")}
+          options={accountSearchOptions(accounts, income ? [] : cards, { current: ownAccount }, t)} searchPlaceholder={t("form.searchAccountOrCard")}
           hint={cards.some((c) => c.id === form.accountId) ? t("entry.cardHint") : undefined}
           onChange={(v) => setForm((f) => ({ ...f, accountId: v || null }))}
         />}

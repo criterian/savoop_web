@@ -164,8 +164,12 @@ export interface CardSnapshot {
 }
 
 /** Kartların kısa durumu: son ödemesi en yakın olan başta, ödenecek ekstresi olmayanlar sonda */
+/** Kartların toplam borcu; istatistik dışı kartlar sayılmaz */
+export const cardDebtTotal = (cards: CardSnapshot[]): number =>
+  cards.reduce((n, c) => n + (c.card.exclude_from_stats ? 0 : Math.round(c.debt * 100)), 0) / 100;
+
 export function cardSnapshots(cards: CardSummary[], debts: Record<string, CardDebt>, statements: StatementRow[], rows: UpcomingRow[]): CardSnapshot[] {
-  return cards
+  const rowsOut = cards
     .map((card) => {
       const next = statements
         .filter((s) => s.card_account_id === card.id && s.phase !== 'paid' && s.remaining > 0)
@@ -175,8 +179,10 @@ export function cardSnapshots(cards: CardSummary[], debts: Record<string, CardDe
         card, debt: Math.max(debts[card.id]?.debt ?? 0, 0), remaining: cardLimitInfo(cards, debts, card).remaining,
         next, nextEstimate: row ? row.is_estimate : next?.phase === 'open',
       };
-    })
-    .sort((a, b) => (a.next?.due_date ?? '9999').localeCompare(b.next?.due_date ?? '9999') || b.debt - a.debt);
+    });
+  // elle sıralandıysa kullanıcının sırası, yoksa son ödemesi en yakın olan başta
+  return cards.some((c) => c.display_order != null) ? rowsOut
+    : rowsOut.sort((a, b) => (a.next?.due_date ?? '9999').localeCompare(b.next?.due_date ?? '9999') || b.debt - a.debt);
 }
 
 const byNextDue = (a: { next_due: ISODate | null }, b: { next_due: ISODate | null }) => (a.next_due ?? '9999').localeCompare(b.next_due ?? '9999');

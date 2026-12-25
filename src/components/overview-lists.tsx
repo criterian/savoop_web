@@ -1,4 +1,4 @@
-import { bankBadge, type AccountRow, type Bank, type CardSnapshot, type I18n, type InstallmentRow, type LoanSnapshot } from "@savoop/core";
+import { bankBadge, userOrder, type AccountRow, type Bank, type CardSnapshot, type I18n, type InstallmentRow, type LoanSnapshot } from "@savoop/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -28,27 +28,27 @@ function Panel({ title, total, note, negative, href, rows, empty, i18n: { t } }:
   );
 }
 
-/** Özet: hesaplar, bakiyesi büyük olan (eksi dahil) başta */
+/** Özet: hesaplar kullanıcının sırasıyla; sıralanmadıysa bakiyesi büyük olan (eksi dahil) başta */
 export function AccountsPanel({ accounts, balance, banks, i18n }: { accounts: AccountRow[]; balance: number; banks: Bank[]; i18n: I18n }) {
   const { t, f } = i18n;
   const size = (a: AccountRow) => Math.abs(a.balance_base ?? a.balance);
   return (
     <Panel title={t("nav.accounts")} total={f.money(balance)} negative={balance < 0} href="/accounts" empty={t("accounts.empty")} i18n={i18n}
-      rows={[...accounts].sort((a, b) => size(b) - size(a)).map((a) => (
+      rows={userOrder(accounts, (a, b) => size(b) - size(a)).map((a) => (
         <ItemBox key={a.id} href={`/transactions?hesap=${a.id}`} badge={bankBadge(banks, a.kind === "bank" ? a : { name: a.name })} name={a.name}
-          amount={f.money(a.balance, a.currency)} negative={a.balance < 0} note={a.balance < 0 ? t("accounts.overdraftInUse") : undefined} />
+          amount={f.money(a.balance, a.currency)} negative={a.balance < 0} note={a.balance < 0 ? t("accounts.overdraftInUse") : undefined} sub={a.exclude_from_stats ? t("accounts.statsExcluded") : undefined} />
       ))} />
   );
 }
 
-/** Özet: kartlar, son ödemesi en yakın olan başta. Tahmini ekstre (~) günü gelmemiş abonelikleri de içerir, toplam borcu aşabilir. */
+/** Özet: kartlar kullanıcının sırasıyla; sıralanmadıysa son ödemesi en yakın olan başta. Tahmini ekstre (~) günü gelmemiş abonelikleri de içerir, toplam borcu aşabilir. */
 export function CardsPanel({ cards, total, banks, i18n }: { cards: CardSnapshot[]; total: number; banks: Bank[]; i18n: I18n }) {
   const { t, f } = i18n;
   return (
     <Panel title={t("nav.cards")} total={f.money(total)} href="/cards" empty={t("cards.empty")} i18n={i18n}
       rows={cards.map(({ card, debt, remaining, next, nextEstimate }) => (
         <ItemBox key={card.id} href={next ? "/cards?g=ekstre" : "/cards"} badge={bankBadge(banks, card)} name={card.name} amount={f.money(debt)}
-          sub={next ? undefined : t("overview.cardNoDue")}
+          sub={[card.exclude_from_stats ? t("accounts.statsExcluded") : null, next ? null : t("overview.cardNoDue")].filter(Boolean).join(" · ") || undefined}
           fields={[
             ...(next ? [{ label: t("overview.cardDue", { date: f.shortDate(next.due_date) }), value: `${nextEstimate ? "~" : ""}${f.money(next.remaining)}` }] : []),
             ...(remaining != null ? [{ label: t("overview.limitLeft"), value: `~${f.money(remaining)}` }] : []),

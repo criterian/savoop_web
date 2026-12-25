@@ -5,7 +5,7 @@ import { useState, useSyncExternalStore } from "react";
 
 import { useI18n } from "@/i18n/client";
 
-/** Hesap satırındaki IBAN: kopyala; tarayıcı destekliyorsa paylaş (telefonda paylaşım menüsü) */
+/** Hesap kartındaki IBAN: kopyala; tarayıcı destekliyorsa paylaş (telefonda paylaşım menüsü) */
 export function IbanActions({ account }: { account: Pick<AccountRow, "name" | "iban" | "iban_holder"> }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -34,12 +34,12 @@ export function IbanActions({ account }: { account: Pick<AccountRow, "name" | "i
 
   return (
     <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span className="font-mono text-xs tracking-wide text-ink" dir="ltr">{formatIban(account.iban)}</span>
-      <button type="button" onClick={copy} className="text-xs font-semibold text-primary underline-offset-2 hover:underline" aria-live="polite">
+      <span className="font-mono text-xs tracking-wide" dir="ltr">{formatIban(account.iban)}</span>
+      <button type="button" onClick={copy} className="text-xs font-semibold underline underline-offset-2 hover:no-underline" aria-live="polite">
         {copied ? t("accounts.ibanCopied") : t("accounts.ibanCopy")}
       </button>
       {canShare ? (
-        <button type="button" onClick={share} className="text-xs font-semibold text-primary underline-offset-2 hover:underline">
+        <button type="button" onClick={share} className="text-xs font-semibold underline underline-offset-2 hover:no-underline">
           {t("accounts.ibanShare")}
         </button>
       ) : null}

@@ -1,5 +1,5 @@
 import {
-  AGENDA_DAYS, projectionLoad, type AccountRow, type AgendaGroup, type Bank, type CardFloat, type CardSnapshot, type CashFlowRow, type I18n, type InstallmentRow, type LoanSnapshot,
+  AGENDA_DAYS, cardDebtTotal, projectionLoad, type AccountRow, type AgendaGroup, type Bank, type CardFloat, type CardSnapshot, type CashFlowRow, type I18n, type InstallmentRow, type LoanSnapshot,
   type MarketRate, type NetWorth, type ProjectionItem, type ProjectionRow, type RateAlert, type TransactionListRow, type WatchedRate,
 } from "@savoop/core";
 import Link from "next/link";
@@ -43,7 +43,7 @@ export function OverviewBoard({ d, i18n }: { d: OverviewData; i18n: I18n }) {
   const income = p.income + p.planned_income;
   const { balance, overdraftLimit } = d.liquidity;
   const warning = alertText(computeAlert(d.flow, balance, overdraftLimit), overdraftLimit, i18n);
-  const cardDebt = d.cards.reduce((n, c) => n + Math.round(c.debt * 100), 0) / 100;
+  const cardDebt = cardDebtTotal(d.cards);
 
   return (
     <>
