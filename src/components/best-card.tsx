@@ -24,14 +24,14 @@ export function BestCard({ floats, banks, i18n }: { floats: CardFloat[]; banks: 
         {best.remaining != null ? <p className="text-xs text-muted">{t("cards.limit")} · {t("cards.limitRemaining", { amount: f.money(best.remaining) })}</p> : null}
       </div>
       {rest.length ? (
-        <div className="flex flex-col gap-1 border-t border-line pt-3">
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
           <h3 className="text-xs text-muted">{t("cards.best.others")}</h3>
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="flex flex-col gap-2">
             {rest.slice(0, 2).map((x) => (
-              <li key={x.card.id} className="flex items-center gap-3 py-2 text-sm">
+              <li key={x.card.id} className="flex items-center gap-3 rounded-xl border border-line bg-background p-3 text-sm">
                 <BankBadge badge={bankBadge(banks, x.card)} size={28} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{x.card.name}</span>
+                  <span className="block truncate font-semibold">{x.card.name}</span>
                   <span className="block text-xs text-muted">{f.shortDate(x.dueDate)}</span>
                 </span>
                 <span className="font-semibold tabular-nums whitespace-nowrap">{days(x.days)}</span>

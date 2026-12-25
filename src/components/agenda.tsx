@@ -1,6 +1,7 @@
 import { upcomingTitle, type AgendaGroup, type AgendaItem, type AgendaKind, type I18n } from "@savoop/core";
 import Link from "next/link";
 
+import { itemBox } from "@/components/item-box";
 import { MoreDetails } from "@/components/more-details";
 
 /** Satıra tıklayınca ödemenin yapıldığı ya da düzenlendiği ekran */
@@ -20,8 +21,8 @@ export function Agenda({ groups, days, i18n }: { groups: AgendaGroup[]; days: nu
       <h2 className="text-sm font-semibold">{t("overview.upcoming", { count: days })}</h2>
       {empty ? <p className="text-sm text-muted">{t("overview.upcomingEmpty")}</p> : groups.map((g) => {
         const list = (
-          <ul className="flex flex-col divide-y divide-line">
-            {g.items.map((i) => <Row key={i.key} item={i} i18n={i18n} />)}
+          <ul className="flex flex-col gap-2 pt-2.5">
+            {g.items.map((i) => <Row key={i.key} item={i} late={g.key === "overdue"} i18n={i18n} />)}
           </ul>
         );
         return (
@@ -49,14 +50,14 @@ function note(i: AgendaItem, { t, f }: I18n): string {
   return parts.filter(Boolean).join(" · ");
 }
 
-function Row({ item: i, i18n }: { item: AgendaItem; i18n: I18n }) {
+function Row({ item: i, late, i18n }: { item: AgendaItem; late: boolean; i18n: I18n }) {
   const { t, f } = i18n;
   const sub = note(i, i18n);
   const title = i.kind === "income" || i.kind === "card_charge" ? i.title : upcomingTitle({ kind: i.kind, title: i.title }, t);
   return (
     <li>
-      <Link href={target[i.kind]} className="-mx-2 flex items-center gap-3 rounded-xl px-2 py-2.5 hover:bg-surface-alt">
-        <span className="grid h-9 w-14 shrink-0 place-items-center rounded-lg bg-surface-alt text-xs font-semibold tabular-nums">{f.shortDate(i.date)}</span>
+      <Link href={target[i.kind]} className={`${itemBox(late)} items-center gap-3`}>
+        <span className="grid h-9 w-14 shrink-0 place-items-center rounded-lg bg-surface text-xs font-semibold tabular-nums">{f.shortDate(i.date)}</span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm font-semibold">{title}</span>
           {i.shiftedFrom ? (
