@@ -1694,7 +1694,7 @@ export const de: Messages = {
     spent: 'ausgegeben {amount}',
   },
   statement: {
-    payFull: 'Gesamtbetrag',
+    payFull: 'Gesamter Abrechnungsbetrag',
     payMin: 'Mindestbetrag',
     phase: {
       due: 'Zu zahlen',

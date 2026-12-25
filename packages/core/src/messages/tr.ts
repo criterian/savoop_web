@@ -1694,8 +1694,8 @@ export const tr: Messages = {
     spent: 'harcama {amount}',
   },
   statement: {
-    payFull: 'Tamamı',
-    payMin: 'Asgari',
+    payFull: 'Toplam ekstre borcu',
+    payMin: 'Minimum ödeme tutarı',
     phase: {
       due: 'Ödenecek',
       open: 'Kesim bekleniyor',

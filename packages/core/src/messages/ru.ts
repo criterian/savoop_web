@@ -1746,8 +1746,8 @@ export const ru: Messages = {
     spent: 'потрачено {amount}',
   },
   statement: {
-    payFull: 'Полная сумма',
-    payMin: 'Минимум',
+    payFull: 'Весь долг по выписке',
+    payMin: 'Минимальный платёж',
     phase: {
       due: 'К оплате',
       open: 'Ожидается выписка',

@@ -13,6 +13,7 @@ import { QuickEntryBox } from "@/components/quick-entry-box";
 import { SearchSelect } from "@/components/search-select";
 import { accountSearchOptions } from "@/lib/account-options";
 import { createClient } from "@/lib/supabase/client";
+import { useAutoTime } from "@/lib/use-auto-time";
 import { useI18n } from "@/i18n/client";
 
 
@@ -28,6 +29,7 @@ export function ExpenseForm({
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
+  const freshTime = useAutoTime(!editing, (next) => setForm((f) => ({ ...f, occurredTime: next(f.occurredTime) })));
   // Seçili hesabın para birimi (null: varsayılan TL hesap)
   const cur = accounts.find((x) => x.id === form.accountId)?.currency ?? "TRY";
   const bind = (k: "amount" | "occurredOn" | "occurredTime" | "description") => ({
@@ -94,7 +96,7 @@ export function ExpenseForm({
       } else {
         await addExpense(createClient(), budgetId, r.value);
         // Hesap ve kategori seçimi bir sonraki giriş için kalsın
-        setForm((f) => ({ ...emptyExpenseForm(today), kind: f.kind, accountId: f.accountId, categoryId: f.categoryId, occurredOn: f.occurredOn }));
+        setForm((f) => ({ ...emptyExpenseForm(today, freshTime()), kind: f.kind, accountId: f.accountId, categoryId: f.categoryId, occurredOn: f.occurredOn }));
         setMsg({ text: t("common.saved"), tone: "info" });
       }
       router.refresh();

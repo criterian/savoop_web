@@ -7,8 +7,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { Button, DateField, Field, Notice } from "@/components/form";
+import { Button, DateField, Field, Notice, TimeField } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { useAutoTime } from "@/lib/use-auto-time";
 import { useI18n } from "@/i18n/client";
 
 /** Harcamanın üzerinden iade: tamamı ya da bir kısmı, harcamanın hesabına / kartına geri yazılır */
@@ -16,6 +17,7 @@ export function RefundForm({ expense, today }: { expense: TransactionRow; today:
   const router = useRouter();
   const { t, f: fmt } = useI18n();
   const [form, setForm] = useState<Form>(() => emptyRefundForm(today));
+  useAutoTime(true, (next) => setForm((f) => ({ ...f, occurredTime: next(f.occurredTime) })));
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -71,6 +73,8 @@ export function RefundForm({ expense, today }: { expense: TransactionRow; today:
         )}
         <DateField label={t("refund.date")} name="refund-date" value={form.occurredOn} error={errors.occurredOn}
           onChange={(e) => setForm((f) => ({ ...f, occurredOn: e.target.value }))} />
+        <TimeField label={t("form.timeOptional")} name="refund-time" value={form.occurredTime} error={errors.occurredTime}
+          onChange={(e) => setForm((f) => ({ ...f, occurredTime: e.target.value }))} />
         <Field label={t("form.noteOptional")} name="refund-note" placeholder={t("refund.notePlaceholder")} value={form.description}
           onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} />
       </div>

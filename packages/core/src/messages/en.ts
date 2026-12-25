@@ -1693,8 +1693,8 @@ export const en = {
     spent: 'spent {amount}',
   },
   statement: {
-    payFull: 'Full amount',
-    payMin: 'Minimum',
+    payFull: 'Statement balance',
+    payMin: 'Minimum payment',
     phase: {
       due: 'To pay',
       open: 'Awaiting statement',

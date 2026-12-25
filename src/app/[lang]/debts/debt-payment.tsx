@@ -1,6 +1,6 @@
 "use client";
 
-import { addDebtPayment, amountText, entryErrorMessage, parseAmount, type AccountRow, type DebtRow } from "@savoop/core";
+import { addDebtPayment, amountText, entryErrorMessage, nowTime, optionalTime, parseAmount, type AccountRow, type DebtRow } from "@savoop/core";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -16,13 +16,14 @@ export function DebtPayment({ debt, accounts, today }: { debt: DebtRow; accounts
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(amountText(debt.remaining));
   const [date, setDate] = useState(today);
+  const [time, setTime] = useState("");
   const [accountId, setAccountId] = useState(debt.account_id ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
+      <button type="button" onClick={() => { setTime(nowTime()); setOpen(true); }} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
         {lent ? t("debts.collect") : t("transfer.pay")}
       </button>
     );
@@ -31,11 +32,12 @@ export function DebtPayment({ debt, accounts, today }: { debt: DebtRow; accounts
   async function save() {
     const a = parseAmount(amount);
     const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
-    if (!a || !d) return setError(t("debts.checkInput"));
+    const tm = optionalTime(time);
+    if (!a || !d || tm.error) return setError(t("debts.checkInput"));
     setBusy(true);
     setError(null);
     try {
-      await addDebtPayment(createClient(), debt.id, a, d, accountId || null);
+      await addDebtPayment(createClient(), debt.id, a, d, accountId || null, tm.time);
       setOpen(false);
       router.refresh();
     } catch (err) {
@@ -50,6 +52,7 @@ export function DebtPayment({ debt, accounts, today }: { debt: DebtRow; accounts
     <div className="flex w-full flex-wrap items-center gap-2 rounded-xl bg-surface-alt p-3 text-xs text-muted">
       <AmountInput aria-label={t("common.amount")} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${input} w-28`} />
       <input type="date" lang={locale} aria-label={t("form.date")} value={date} onChange={(e) => setDate(e.target.value)} className={input} />
+      <input type="time" lang={locale} step={60} aria-label={t("form.timeOptional")} value={time} onChange={(e) => setTime(e.target.value.slice(0, 5))} className={input} />
       <select aria-label={lent ? t("debts.toAccount") : t("debts.fromAccount")} value={accountId} onChange={(e) => setAccountId(e.target.value)} className={input}>
         <option value="">{t("debts.noAccount")}</option>
         {accounts.filter((a) => a.currency === debt.currency).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}

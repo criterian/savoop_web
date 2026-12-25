@@ -10,9 +10,11 @@ const draft: QuickEntryDraft = {
 };
 
 test('taslak forma çevrilir', () => {
-  assert.deepEqual(draftToExpenseForm(draft), {
+  assert.deepEqual(draftToExpenseForm(draft, { today: '2026-12-02', time: '14:05' }), {
     kind: 'expense', amount: '1.250,5', accountId: 'k1', categoryId: 'c1', occurredOn: '01.12.2026', occurredTime: '', description: 'Migros',
   });
+  assert.equal(draftToExpenseForm(draft, { today: '2026-12-01', time: '14:05' }).occurredTime, '14:05');
+  assert.equal(draftToExpenseForm({ ...draft, occurred_time: '09:00' }, { today: '2026-12-01', time: '14:05' }).occurredTime, '09:00');
   assert.ok(draftIsComplete(draft));
   assert.ok(!draftIsComplete({ ...draft, amount: null }));
 });

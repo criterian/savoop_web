@@ -1,6 +1,6 @@
 "use client";
 
-import { amountText, completePlanned, entryErrorMessage, formatDateTR, optionalTime, parseAmount, parseDateTR, reopenPlanned, type PlannedRow } from "@savoop/core";
+import { amountText, completePlanned, entryErrorMessage, formatDateTR, nowTime, optionalTime, parseAmount, parseDateTR, reopenPlanned, type PlannedRow } from "@savoop/core";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -45,7 +45,7 @@ export function PlannedActions({ item, today }: { item: PlannedRow; today: strin
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
+      <button type="button" onClick={() => { setTime((x) => x || nowTime()); setOpen(true); }} className="min-h-9 rounded-lg bg-primary-soft px-3 text-sm font-semibold text-primary-strong hover:bg-primary hover:text-on-primary">
         {income ? t("recurring.occ.received") : t("recurring.occ.paid")}
       </button>
     );

@@ -1668,8 +1668,8 @@ export const zh: Messages = {
     spent: '已花 {amount}',
   },
   statement: {
-    payFull: '全额',
-    payMin: '最低还款',
+    payFull: '账单总欠款',
+    payMin: '最低还款额',
     phase: {
       due: '待还',
       open: '等待出账',

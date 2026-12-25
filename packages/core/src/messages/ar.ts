@@ -1798,8 +1798,8 @@ export const ar: Messages = {
     spent: 'المُنفَق {amount}',
   },
   statement: {
-    payFull: 'المبلغ الكامل',
-    payMin: 'الحد الأدنى',
+    payFull: 'إجمالي دين كشف الحساب',
+    payMin: 'الحد الأدنى للدفع',
     phase: {
       due: 'للدفع',
       open: 'بانتظار الكشف',

@@ -1,4 +1,4 @@
-import { fetchTransferTargets } from "@savoop/core";
+import { fetchStatements, fetchTransferTargets } from "@savoop/core";
 import type { Metadata } from "next";
 
 import { PageShell } from "@/components/page-shell";
@@ -26,10 +26,10 @@ async function Transfer({ searchParams }: { searchParams: PageProps<"/[lang]/tra
   const { supabase, budget } = await requireBudget();
   const { t } = await getI18n();
   const today = todayISO();
-  const targets = await fetchTransferTargets(supabase, budget.id, today);
+  const [targets, statements] = await Promise.all([fetchTransferTargets(supabase, budget.id, today), fetchStatements(supabase, budget.id, today)]);
   return (
     <>
-      <TransferPanel targets={targets} today={today} initialTarget={typeof to === "string" ? to : null} />
+      <TransferPanel targets={targets} statements={statements} today={today} initialTarget={typeof to === "string" ? to : null} />
       <p className="text-xs text-muted">
         {t("transfer.note")}
       </p>

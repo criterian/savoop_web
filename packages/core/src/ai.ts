@@ -97,15 +97,15 @@ export function draftNotice(d: QuickEntryDraft, t: Translate): string | null {
 /** Taslak eksiksizse (tutar var, soru yok) formu doğrudan kaydetmeye hazır sayarız */
 export const draftIsComplete = (d: QuickEntryDraft) => d.amount != null && !d.question && !d.redirect;
 
-/** Taslağı harcama / gelir formuna çevirir; boş alanlar formun varsayılanıyla kalır */
-export function draftToExpenseForm(d: QuickEntryDraft): ExpenseForm {
+/** Taslağı harcama / gelir formuna çevirir; bugünkü kayıtta saat söylenmediyse şimdiki saat yazılır */
+export function draftToExpenseForm(d: QuickEntryDraft, now: { today: ISODate; time: string }): ExpenseForm {
   return {
     kind: d.kind,
     amount: amountText(d.amount),
     accountId: d.account_id,
     categoryId: d.category_id,
     occurredOn: formatDateTR(d.occurred_on),
-    occurredTime: d.occurred_time ?? '',
+    occurredTime: d.occurred_time ?? (d.occurred_on === now.today ? now.time : ''),
     description: d.description ?? '',
   };
 }

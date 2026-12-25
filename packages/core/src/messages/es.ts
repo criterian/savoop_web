@@ -1694,8 +1694,8 @@ export const es: Messages = {
     spent: 'gastado {amount}',
   },
   statement: {
-    payFull: 'Importe total',
-    payMin: 'Mínimo',
+    payFull: 'Total del extracto',
+    payMin: 'Pago mínimo',
     phase: {
       due: 'Por pagar',
       open: 'Pendiente de extracto',

@@ -10,6 +10,7 @@ import { useState, type FormEvent } from "react";
 
 import { Button, DateField, Field, Notice, TimeField } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { useAutoTime } from "@/lib/use-auto-time";
 import { Pills } from "@/components/pills";
 import { SearchSelect } from "@/components/search-select";
 import { useI18n } from "@/i18n/client";
@@ -19,8 +20,9 @@ export function InstallmentForm({
 }: { debts: Record<string, CardDebt>; budgetId: string; today: string; cards: { id: string; name: string }[]; editing?: InstallmentRow | null }) {
   const router = useRouter();
   const { t, f: fmt } = useI18n();
-  const initial = () => (editing ? installmentFormFrom(editing) : emptyInstallmentForm(today, cards.length === 1 ? cards[0].id : null));
-  const [form, setForm] = useState<Form>(initial);
+  const initial = (time = "") => (editing ? installmentFormFrom(editing) : emptyInstallmentForm(today, cards.length === 1 ? cards[0].id : null, time));
+  const [form, setForm] = useState<Form>(() => initial());
+  const freshTime = useAutoTime(!editing, (next) => setForm((f) => ({ ...f, purchaseTime: next(f.purchaseTime) })));
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
@@ -58,7 +60,7 @@ export function InstallmentForm({
         router.push("/installments");
       } else {
         await addInstallmentPlan(createClient(), budgetId, r.value);
-        setForm(initial());
+        setForm(initial(freshTime()));
         setMsg({ text: t("common.added", { name: r.value.description }), tone: "info" });
       }
       router.refresh();

@@ -1694,8 +1694,8 @@ export const fr: Messages = {
     spent: 'dépensé {amount}',
   },
   statement: {
-    payFull: 'Montant total',
-    payMin: 'Minimum',
+    payFull: 'Total du relevé',
+    payMin: 'Paiement minimum',
     phase: {
       due: 'À payer',
       open: 'Relevé en attente',

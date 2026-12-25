@@ -579,14 +579,16 @@ export interface RefundForm {
   mode: 'full' | 'partial';
   amount: string;
   occurredOn: string; // GG.AA.YYYY
+  occurredTime: string; // SS:DD, boş olabilir
   description: string;
 }
-export const emptyRefundForm = (today: ISODate): RefundForm => ({ mode: 'full', amount: '', occurredOn: formatDateTR(today), description: '' });
+export const emptyRefundForm = (today: ISODate, time = ''): RefundForm => ({ mode: 'full', amount: '', occurredOn: formatDateTR(today), occurredTime: time, description: '' });
 
 export interface RefundInput {
   /** null: kalanın tamamı */
   amount: number | null;
   occurredOn: ISODate;
+  occurredTime: string | null;
   description: string | null;
 }
 
@@ -603,14 +605,16 @@ export function validateRefund(f: RefundForm, remaining: number, spentOn: ISODat
   const occurredOn = parseDateTR(f.occurredOn);
   if (!occurredOn) errors.occurredOn = msg('validation.date');
   else if (occurredOn < spentOn) errors.occurredOn = msg('validation.refundBeforeExpense');
+  const t = optionalTime(f.occurredTime);
+  if (t.error) errors.occurredTime = t.error;
   if (Object.keys(errors).length) return { ok: false, errors };
-  return { ok: true, value: { amount, occurredOn: occurredOn!, description: f.description.trim() || null } };
+  return { ok: true, value: { amount, occurredOn: occurredOn!, occurredTime: t.time, description: f.description.trim() || null } };
 }
 
 export async function refundTransaction(db: Db, originalId: string, r: RefundInput): Promise<string> {
-  const { data, error } = await db.rpc('refund_transaction', {
+  const { data, error } = await withEntryTime(db.rpc('refund_transaction', {
     p_original: originalId, p_amount: r.amount, p_occurred_on: r.occurredOn, p_description: r.description,
-  });
+  }), r.occurredTime);
   if (error) throw new Error(error.message);
   return data as string;
 }
@@ -673,11 +677,11 @@ export async function fetchStatements(db: Db, budgetId: string, today: ISODate):
 }
 
 /** amount null: kalanın tamamı; fromAccountId null: varsayılan banka/nakit hesabı */
-export async function payStatement(db: Db, statementId: string, amount: number | null, paidOn?: ISODate, fromAccountId?: string | null): Promise<void> {
-  const { error } = await db.rpc('pay_statement', {
+export async function payStatement(db: Db, statementId: string, amount: number | null, paidOn?: ISODate, fromAccountId?: string | null, time?: string | null): Promise<void> {
+  const { error } = await withEntryTime(db.rpc('pay_statement', {
     p_statement: statementId, p_amount: amount, ...(paidOn ? { p_paid_on: paidOn } : {}),
     ...(fromAccountId ? { p_from_account: fromAccountId } : {}),
-  });
+  }), time);
   if (error) throw new Error(error.message);
 }
 
@@ -686,12 +690,24 @@ export async function undoStatementPayment(db: Db, statementId: string): Promise
   if (error) throw new Error(error.message);
 }
 
-/** Ödeme seçenekleri: kalanın tamamı ve (kalandan küçükse) asgari tutarın kalanı */
-export function paymentOptions(s: Pick<StatementRow, 'remaining' | 'min_payment' | 'paid'>) {
-  const minLeft = Math.max(0, Math.round((s.min_payment - s.paid) * 100) / 100);
-  const opts: { key: 'full' | 'min'; labelKey: MessageKey; amount: number }[] = [{ key: 'full', labelKey: 'statement.payFull', amount: s.remaining }];
-  if (minLeft > 0 && minLeft < s.remaining) opts.push({ key: 'min', labelKey: 'statement.payMin', amount: minLeft });
+export interface PaymentOption { key: 'full' | 'min'; labelKey: MessageKey; amount: number }
+
+const toPaymentOptions = (full: number, min: number): PaymentOption[] => {
+  const opts: PaymentOption[] = [{ key: 'full', labelKey: 'statement.payFull', amount: full }];
+  if (min > 0 && min < full) opts.push({ key: 'min', labelKey: 'statement.payMin', amount: min });
   return opts;
+};
+const cents = (n: number) => Math.round(n * 100) / 100;
+const minLeft = (s: Pick<StatementRow, 'min_payment' | 'paid'>) => Math.max(0, cents(s.min_payment - s.paid));
+
+/** Ödeme seçenekleri: kalanın tamamı ve (kalandan küçükse) asgari tutarın kalanı */
+export const paymentOptions = (s: Pick<StatementRow, 'remaining' | 'min_payment' | 'paid'>) => toPaymentOptions(s.remaining, minLeft(s));
+
+/** Kartın kesilmiş ve ödenmemiş ekstrelerinin toplamına göre seçenekler; kesilmiş borç yoksa boş */
+export function cardPaymentOptions(statements: StatementRow[], cardId: string): PaymentOption[] {
+  const due = statements.filter((s) => s.card_account_id === cardId && (s.phase === 'due' || s.phase === 'overdue') && s.remaining > 0);
+  if (!due.length) return [];
+  return toPaymentOptions(cents(due.reduce((n, s) => n + s.remaining, 0)), cents(due.reduce((n, s) => n + Math.min(s.remaining, minLeft(s)), 0)));
 }
 
 // ---------------------------------------------------------------- fatura / düzenli ödeme tutarı

@@ -2,7 +2,7 @@ import { trI18n } from './i18n-setup.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { emptyCardForm, emptyRecurringForm, parseAmount, parsePercent, validateCard, validateRecurring } from '../src/entries.ts';
+import { emptyCardForm, emptyRecurringForm, parseAmount, parsePercent, validateCard, validateRecurring, type StatementRow } from '../src/entries.ts';
 
 test('parseAmount Türkçe biçimleri', () => {
   assert.equal(parseAmount('12.500'), 12500);
@@ -85,6 +85,16 @@ test('paymentOptions', async () => {
   assert.deepEqual(paymentOptions({ remaining: 500, min_payment: 1100, paid: 2250 }).map((o) => o.key), ['full']);
 });
 
+test('cardPaymentOptions: kesilmiş ekstrelerin toplamı; kesilmemiş ve ödenmiş ekstre katılmaz', async () => {
+  const { cardPaymentOptions } = await import('../src/entries.ts');
+  const s = (card: string, phase: string, remaining: number, min_payment: number, paid = 0) => ({ card_account_id: card, phase, remaining, min_payment, paid }) as StatementRow;
+  const rows = [s('a', 'overdue', 100.1, 150), s('a', 'due', 1000.2, 400, 100), s('a', 'open', 500, 200), s('b', 'open', 500, 200), s('c', 'paid', 0, 100, 500), s('d', 'due', 80, 200)];
+  assert.deepEqual(cardPaymentOptions(rows, 'a').map((o) => [o.key, o.amount]), [['full', 1100.3], ['min', 400.1]]);
+  assert.deepEqual(cardPaymentOptions(rows, 'b'), []);
+  assert.deepEqual(cardPaymentOptions(rows, 'c'), []);
+  assert.deepEqual(cardPaymentOptions(rows, 'd').map((o) => o.key), ['full']);
+});
+
 test('occurrencePhaseKey', async () => {
   const { occurrencePhaseKey } = await import('../src/entries.ts');
   const occurrencePhaseLabel = (o: Parameters<typeof occurrencePhaseKey>[0]) => trI18n.t(occurrencePhaseKey(o));
@@ -138,9 +148,9 @@ test('tek seferlik gelir: kategori zorunlu değil, toplamlar ayrı', async () =>
 
 test('iade: tamamı, kısmi ve sınırlar', async () => {
   const { validateRefund } = await import('../src/entries.ts');
-  const base = { occurredOn: '02.12.2026', description: '' };
+  const base = { occurredOn: '02.12.2026', occurredTime: '09:30', description: '' };
   const full = validateRefund({ ...base, mode: 'full', amount: '' }, 1400, '2026-11-20');
-  assert.ok(full.ok && full.value.amount === null);
+  assert.ok(full.ok && full.value.amount === null && full.value.occurredTime === '09:30');
   const part = validateRefund({ ...base, mode: 'partial', amount: '600' }, 1400, '2026-11-20');
   assert.ok(part.ok && part.value.amount === 600);
   assert.ok(!validateRefund({ ...base, mode: 'partial', amount: '1.500' }, 1400, '2026-11-20').ok);

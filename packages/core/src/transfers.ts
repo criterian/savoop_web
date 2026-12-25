@@ -4,7 +4,9 @@
  */
 import { addTransfer } from './accounts.ts';
 import type { ISODate } from './dates.ts';
-import { deleteTransaction, formatDateTR, optionalTime, parseAmount, parseDateTR, resetOccurrence, withEntryTime, type FieldErrors } from './entries.ts';
+import {
+  cardPaymentOptions, deleteTransaction, formatDateTR, optionalTime, parseAmount, parseDateTR, resetOccurrence, withEntryTime, type FieldErrors, type StatementRow,
+} from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
 import { addDebtPayment } from './loans.ts';
 import { inputNumber, parseLocaleNumber, type Format } from './i18n/format.ts';
@@ -95,12 +97,14 @@ export function needsCounterAmount(from: TransferTarget | undefined, target: Tra
 
 /**
  * Hedef seçilince ödenecek tutar önerilir (hesap transferinde boş kalır).
+ * Kartta kesilmiş ekstrelerin toplamı önerilir (statements verilmediyse en yakın ekstre).
  * Kaynağın para birimi hedefinkinden farklıysa (TL hesaptan döviz kredisi) boş kalır; sunucu güncel karşılığı kullanır.
  */
-export function suggestAmount(t: TransferTarget | undefined, fromCurrency?: string): string {
-  if (!t || t.kind === 'account' || t.amount == null || t.amount <= 0) return '';
+export function suggestAmount(t: TransferTarget | undefined, fromCurrency?: string, statements: StatementRow[] = []): string {
+  const amount = (t?.kind === 'card' ? cardPaymentOptions(statements, t.id)[0]?.amount : null) ?? t?.amount;
+  if (!t || t.kind === 'account' || amount == null || amount <= 0) return '';
   if (fromCurrency && fromCurrency !== t.currency) return '';
-  return inputNumber(Math.round(t.amount * 100) / 100);
+  return inputNumber(Math.round(amount * 100) / 100);
 }
 
 export interface UnifiedTransferInput {

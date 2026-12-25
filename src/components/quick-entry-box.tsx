@@ -1,6 +1,6 @@
 "use client";
 
-import { draftNotice, draftToExpenseForm, QuickEntryError, quickEntryMessageKey, runQuickEntry, type ExpenseForm } from "@savoop/core";
+import { draftNotice, draftToExpenseForm, nowTime, QuickEntryError, quickEntryMessageKey, runQuickEntry, type ExpenseForm } from "@savoop/core";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -11,10 +11,6 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const localToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-const localNow = () => {
-  const d = new Date();
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 // Tarayıcının konuşma tanıması (Chrome, Edge, Safari); Firefox'ta yok
@@ -102,10 +98,10 @@ export function QuickEntryBox({ budgetId, isPro, onDraft, onClear }: {
     onClear?.();
     try {
       const supabase = createClient();
-      const d = await runQuickEntry((name, options) => supabase.functions.invoke(name, options), budgetId, input, localToday(), localNow(), locale);
+      const d = await runQuickEntry((name, options) => supabase.functions.invoke(name, options), budgetId, input, localToday(), nowTime(), locale);
       const notice = draftNotice(d, t);
       if (notice && (d.redirect || d.amount == null)) return setError(notice);
-      onDraft(draftToExpenseForm(d), notice ?? t("quickEntry.filled", { count: d.remaining }));
+      onDraft(draftToExpenseForm(d, { today: localToday(), time: nowTime() }), notice ?? t("quickEntry.filled", { count: d.remaining }));
       setText("");
     } catch (err) {
       setError(t(quickEntryMessageKey[err instanceof QuickEntryError ? err.code : "failed"]));

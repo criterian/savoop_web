@@ -10,6 +10,7 @@ import { useState, type FormEvent } from "react";
 
 import { Button, CurrencySelect, DateField, Field, Notice, TimeField } from "@/components/form";
 import { createClient } from "@/lib/supabase/client";
+import { useAutoTime } from "@/lib/use-auto-time";
 import { SearchSelect } from "@/components/search-select";
 import { useI18n } from "@/i18n/client";
 
@@ -17,6 +18,7 @@ export function DebtForm({ budgetId, today, accounts, editing }: { budgetId: str
   const router = useRouter();
   const { t, f: fmt } = useI18n();
   const [form, setForm] = useState<Form>(() => (editing ? debtFormFrom(editing) : emptyDebtForm(today)));
+  const freshTime = useAutoTime(!editing, (next) => setForm((f) => ({ ...f, issuedTime: next(f.issuedTime) })));
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
@@ -33,7 +35,7 @@ export function DebtForm({ budgetId, today, accounts, editing }: { budgetId: str
       await fn();
       if (editing) router.push("/debts");
       else {
-        setForm(emptyDebtForm(today, form.direction));
+        setForm(emptyDebtForm(today, form.direction, freshTime()));
         setMsg({ text: done, tone: "info" });
       }
       router.refresh();

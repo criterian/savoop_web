@@ -1,16 +1,18 @@
 "use client";
 
 import {
-  emptyUnifiedTransfer, entryErrorMessage, executeTransfer, isBankTarget, needsCounterAmount, suggestAmount, targetKey, transferDetail, transferSources,
-  transferTargetGroupKey, validateUnifiedTransfer, type FieldErrors, type I18n, type TransferTarget, type TransferTargetKind,
+  cardPaymentOptions, emptyUnifiedTransfer, entryErrorMessage, executeTransfer, isBankTarget, needsCounterAmount, parseAmount, suggestAmount, targetKey, transferDetail, transferSources,
+  transferTargetGroupKey, validateUnifiedTransfer, type FieldErrors, type I18n, type StatementRow, type TransferTarget, type TransferTargetKind,
   type UnifiedTransferForm as Form,
 } from "@savoop/core";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { Button, DateField, Field, Notice, TimeField } from "@/components/form";
+import { PaymentOptions } from "@/components/payment-options";
 import { SearchSelect } from "@/components/search-select";
 import { createClient } from "@/lib/supabase/client";
+import { useAutoTime } from "@/lib/use-auto-time";
 import { useI18n } from "@/i18n/client";
 
 const kinds: TransferTargetKind[] = ["account", "card", "loan", "debt"];
@@ -26,26 +28,28 @@ function optionHint(x: TransferTarget, i18n: Pick<I18n, "t" | "f">) {
 }
 
 /** Tek formda: hesaba transfer, kart borcu, kredi taksiti ya da kişiye borç ödemesi */
-export function TransferPanel({ targets, today, initialTarget, title }: {
-  targets: TransferTarget[]; today: string; initialTarget?: string | null; title?: string;
+export function TransferPanel({ targets, statements, today, initialTarget, title }: {
+  targets: TransferTarget[]; statements: StatementRow[]; today: string; initialTarget?: string | null; title?: string;
 }) {
   const router = useRouter();
   const i18n = useI18n();
   const { t, f } = i18n;
   const sources = transferSources(targets);
-  const initial = (): Form => {
+  const initial = (time = ""): Form => {
     const from = sources.find(isBankTarget)?.id ?? sources[0]?.id ?? null;
     const target = initialTarget && targets.some((x) => targetKey(x) === initialTarget) ? initialTarget : null;
     const fromCur = sources.find((a) => a.id === from)?.currency;
-    return { ...emptyUnifiedTransfer(today, from, target), amount: suggestAmount(targets.find((x) => targetKey(x) === target), fromCur) };
+    return { ...emptyUnifiedTransfer(today, from, target, time), amount: suggestAmount(targets.find((x) => targetKey(x) === target), fromCur, statements) };
   };
-  const [form, setForm] = useState<Form>(initial);
+  const [form, setForm] = useState<Form>(() => initial());
+  const freshTime = useAutoTime(true, (next) => setForm((p) => ({ ...p, time: next(p.time) })));
   const [errors, setErrors] = useState<FieldErrors<keyof Form>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const target = targets.find((x) => targetKey(x) === form.target);
   const from = sources.find((s) => s.id === form.fromId);
   const counter = needsCounterAmount(from, target);
+  const payOptions = target?.kind === "card" && from?.currency === target.currency ? cardPaymentOptions(statements, target.id) : [];
   const unit = (c?: string) => f.currencySymbol(c || "TRY");
 
   async function submit(e: FormEvent) {
@@ -57,7 +61,7 @@ export function TransferPanel({ targets, today, initialTarget, title }: {
     setMsg(null);
     try {
       const done = await executeTransfer(createClient(), r.value);
-      setForm({ ...initial(), fromId: form.fromId });
+      setForm({ ...initial(freshTime()), fromId: form.fromId });
       setMsg({ text: t.msg(done), tone: "info" });
       router.refresh();
     } catch (err) {
@@ -88,9 +92,12 @@ export function TransferPanel({ targets, today, initialTarget, title }: {
           hint={!targets.some((x) => !(x.kind === "account" && x.id === form.fromId)) ? t("transfer.noTargets") : undefined}
           onChange={(v) => {
             const key = v || null;
-            setForm((p) => ({ ...p, target: key, amount: suggestAmount(targets.find((x) => targetKey(x) === key), from?.currency) || (key?.startsWith("account:") ? p.amount : "") }));
+            setForm((p) => ({ ...p, target: key, amount: suggestAmount(targets.find((x) => targetKey(x) === key), from?.currency, statements) || (key?.startsWith("account:") ? p.amount : "") }));
           }}
         />
+        {payOptions.length ? (
+          <div className="sm:col-span-2"><PaymentOptions options={payOptions} value={parseAmount(form.amount)} onPick={(amount) => setForm((p) => ({ ...p, amount }))} /></div>
+        ) : null}
         <Field label={t("form.amountIn", { unit: unit(from?.currency) })} name="tr-amount" placeholder={target?.kind === "loan" ? (from && from.currency !== target.currency ? t("transfer.loanAmountConverted") : t("transfer.loanAmountDefault")) : t("form.example", { value: f.number(2000) })} inputMode="decimal"
           value={form.amount} error={errors.amount} onChange={(e) => setForm((p) => ({ ...p, amount: e.target.value }))}
           hint={target?.kind === "card" ? t("transfer.cardHint") : target?.kind === "loan" ? t("transfer.loanHint") : undefined} />
