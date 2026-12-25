@@ -1143,6 +1143,7 @@ export const it: Messages = {
     },
     agenda: {
       later: 'Più avanti',
+      minPaid: 'Minimo pagato',
       onCard: 'Verrà addebitato sulla carta',
       out: '{amount} da pagare',
       paid: 'Pagati in questo periodo',

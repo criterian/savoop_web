@@ -1143,6 +1143,7 @@ export const tr: Messages = {
     },
     agenda: {
       later: 'Daha sonra',
+      minPaid: 'Minimum ödendi',
       onCard: 'Karttan çekilecek',
       out: '{amount} ödenecek',
       paid: 'Bu dönemde ödenenler',

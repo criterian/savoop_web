@@ -1203,6 +1203,7 @@ export const ar: Messages = {
     },
     agenda: {
       later: 'لاحقًا',
+      minPaid: 'تم دفع الحد الأدنى',
       onCard: 'سيُخصم من البطاقة',
       out: '{amount} للدفع',
       paid: 'المدفوع في هذه الفترة',

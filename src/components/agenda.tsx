@@ -50,6 +50,7 @@ function note(i: AgendaItem, { t, f }: I18n): string {
   const parts = [
     i.kind === "card_charge" && !i.paid ? t("overview.agenda.onCard") : null,
     i.kind !== "card_due" ? i.account : null,
+    i.left != null ? t("transfer.remainingAmount", { amount: f.money(i.left) }) : null,
     i.estimate && i.kind !== "card_charge" ? t("common.estimated") : null,
   ];
   return parts.filter(Boolean).join(" · ");
@@ -68,7 +69,7 @@ function Row({ item: i, late, i18n }: { item: AgendaItem; late: boolean; i18n: I
           {i.shiftedFrom ? (
             <span className="self-start rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-semibold text-accent-text">{f.shiftNote(i.shiftedFrom, i.date)}</span>
           ) : i.paid ? (
-            <span className="text-xs text-muted"><b className="font-semibold text-success">✓ {t(i.kind === "income" ? "occurrence.phase.received" : "occurrence.phase.paid")}</b>{sub ? ` · ${sub}` : ""}</span>
+            <span className="text-xs text-muted"><b className="font-semibold text-success">✓ {t(i.left != null ? "overview.agenda.minPaid" : i.kind === "income" ? "occurrence.phase.received" : "occurrence.phase.paid")}</b>{sub ? ` · ${sub}` : ""}</span>
           ) : sub ? <span className="text-xs text-muted">{sub}</span> : null}
         </span>
         <span className={`text-sm font-semibold tabular-nums whitespace-nowrap ${i.paid ? "text-success" : i.flow === "in" ? "text-primary" : i.flow === "none" ? "text-muted" : ""}`}>

@@ -35,6 +35,8 @@ export interface AgendaItem {
   occurrence: OccurrenceRow | null;
   /** ödendi ya da (gelirse) geldi; ödenecek toplama girmez */
   paid: boolean;
+  /** minimumu ödenen ekstrenin kalanı; satır ödenmiş sayılır, amount ödenen kısımdır */
+  left: number | null;
 }
 
 export type AgendaGroupKey = 'overdue' | 'today' | 'week' | 'later' | 'paid';
@@ -60,9 +62,14 @@ function flowOf(kind: UpcomingRow['kind']): AgendaItem['flow'] {
   return kind === 'card_statement' || kind === 'deposit_due' ? 'none' : 'out';
 }
 
+/** Kesilmiş ekstrenin minimumu ödendi, kalanı duruyor */
+const minPaid = (s: StatementRow) =>
+  (s.phase === 'due' || s.phase === 'overdue') && s.min_payment > 0 && s.remaining > 0 && s.paid >= s.min_payment - 0.005;
+
 /**
  * Takvim: günü geçen, bugün, sonraki 7 gün ve sonrası. "Bugün" boş olsa da döner, diğer gruplar yalnızca doluysa.
  * Ödenenler günü gelmediyse kendi gününde, geçtiyse paidSince'ten bu yana en yenisi başta "paid" grubunda durur.
+ * Minimumu ödenen ekstre de ödenmiş sayılır; kalanı satırda yazar ve oradan ödenebilir.
  * Düzenli gelirler ve karttan çekilecek ödemeler tekrarlardan eklenir; karttakiler toplama girmez (ekstreyle ödenir).
  */
 export function buildAgenda(rows: UpcomingRow[], statements: StatementRow[], occurrences: OccurrenceRow[], today: ISODate, paidSince: ISODate = today): AgendaGroup[] {
@@ -74,14 +81,17 @@ export function buildAgenda(rows: UpcomingRow[], statements: StatementRow[], occ
     statement: u.kind === 'card_due' ? statements.find((s) => s.card_name === u.title && s.due_date === u.due_date && s.phase !== 'paid') ?? null : null,
     occurrence: u.kind === 'fixed_expense' || u.kind === 'variable_expense'
       ? occurrences.find((o) => !o.on_card && o.kind === u.kind && o.name === u.title && o.due_date === u.due_date) ?? null : null,
-    paid: false,
+    paid: false, left: null,
   }));
   const paidInRange = (d: ISODate) => d >= paidSince && d <= until;
+  for (const i of items) {
+    if (i.statement && minPaid(i.statement)) Object.assign(i, { paid: true, amount: i.statement.paid, left: i.statement.remaining, estimate: false, shiftedFrom: null });
+  }
   for (const s of statements) {
     if (s.phase !== 'paid' || !paidInRange(s.due_date)) continue;
     items.push({
       key: `s${s.id}`, date: s.due_date, kind: 'card_due', title: s.card_name, account: null, amount: s.paid || s.total, estimate: false,
-      flow: 'out', shiftedFrom: null, statement: null, occurrence: null, paid: true,
+      flow: 'out', shiftedFrom: null, statement: null, occurrence: null, paid: true, left: null,
     });
   }
   for (const o of occurrences) {
@@ -95,7 +105,7 @@ export function buildAgenda(rows: UpcomingRow[], statements: StatementRow[], occ
     items.push({
       key: `o${o.id}`, date: o.due_date, kind: income ? 'income' : o.on_card ? 'card_charge' : o.kind, title: o.name, account: o.account_name,
       amount: o.actual_amount ?? o.expected_amount, estimate: o.actual_amount == null && (o.kind === 'variable_expense' || o.original_amount != null),
-      flow: income ? 'in' : o.on_card ? 'none' : 'out', shiftedFrom: null, statement: null, occurrence: o, paid,
+      flow: income ? 'in' : o.on_card ? 'none' : 'out', shiftedFrom: null, statement: null, occurrence: o, paid, left: null,
     });
   }
   items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -103,7 +113,7 @@ export function buildAgenda(rows: UpcomingRow[], statements: StatementRow[], occ
   const groupOf = ({ date: d, paid }: AgendaItem): AgendaGroupKey => (d < today ? (paid ? 'paid' : 'overdue') : d === today ? 'today' : d <= week ? 'week' : 'later');
   return (['overdue', 'today', 'week', 'later', 'paid'] as const)
     .map((key) => {
-      const list = items.filter((i) => groupOf(i) === key);
+      const list = items.filter((i) => groupOf(i) === key && (key !== 'paid' || paidInRange(i.date)));
       if (key === 'paid') list.reverse();
       return { key, items: list, out: list.reduce((n, i) => n + (i.flow === 'out' && !i.paid ? Math.round((i.amount ?? 0) * 100) : 0), 0) / 100 };
     })

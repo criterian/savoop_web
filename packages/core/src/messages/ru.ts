@@ -1173,6 +1173,7 @@ export const ru: Messages = {
     },
     agenda: {
       later: 'Позже',
+      minPaid: 'Минимум внесён',
       onCard: 'Спишется с карты',
       out: 'К оплате {amount}',
       paid: 'Оплачено в этом периоде',

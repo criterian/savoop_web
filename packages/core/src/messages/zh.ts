@@ -1128,6 +1128,7 @@ export const zh: Messages = {
     },
     agenda: {
       later: '之后',
+      minPaid: '已还最低额',
       onCard: '将从信用卡扣款',
       out: '待付 {amount}',
       paid: '本期已付',

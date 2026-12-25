@@ -1142,6 +1142,7 @@ export const en = {
     },
     agenda: {
       later: 'Later',
+      minPaid: 'Minimum paid',
       onCard: 'Will be charged to card',
       out: '{amount} to pay',
       paid: 'Paid this period',

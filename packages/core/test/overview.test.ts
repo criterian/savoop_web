@@ -63,6 +63,16 @@ test('takvim: ödenenler gününde kalır, günü geçenler dönem başından be
   ]);
 });
 
+test('takvim: minimumu ödenen ekstre ödenmiş sayılır, kalanı satırda durur; eksik ödenen ödenecekte kalır', () => {
+  const part = (card: string, due: string, paid: number, phase: StatementRow['phase'] = 'due') => ({ ...st(card, due, 60, phase), total: 60 + paid, min_payment: 40, paid });
+  const g = buildAgenda([up(today, 'card_due', 'Maximum', 60), up(today, 'card_due', 'Eksik', 60), up('2026-12-20', 'card_due', 'Geçen', 60), up('2026-12-05', 'card_due', 'Eski', 60)],
+    [part('Maximum', today, 40), part('Eksik', today, 39), part('Geçen', '2026-12-20', 45, 'overdue'), part('Eski', '2026-12-05', 45, 'overdue')], [], today, '2026-12-15');
+  assert.deepEqual(g.map((x) => [x.key, x.items.map((i) => `${i.title}:${i.amount}:${i.left}:${i.paid}`), x.out]), [
+    ['today', ['Maximum:40:60:true', 'Eksik:60:null:false'], 60], ['paid', ['Geçen:45:60:true'], 0],
+  ]);
+  assert.equal(g[0]!.items[0]!.statement?.id, `Maximum-${today}`);
+});
+
 test('kart özeti: en yakın son ödeme başta, ödenmiş ekstre atlanır', () => {
   const card = (id: string): CardSummary => ({ id, name: id, last4: null, credit_limit: 1000, limit_group: null, due_day: 1, statement_day: null, min_payment_rate: null });
   const debt = (n: number) => ({ debt: n, installments: 0, entered: null, enteredOn: null, included: 0 });
