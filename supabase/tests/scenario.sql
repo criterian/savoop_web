@@ -1281,3 +1281,33 @@ select 'başkası sıralayamaz, istatistik dışı bırakamaz, arşivleyemez' t,
        raises(format('select reorder_accounts(%L, array[%L]::uuid[])', b, x)) and raises(format('select set_account_excluded(%L, true)', x))
    and raises(format('select set_account_archived(%L, true)', x)) ok from _aa;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+
+-- Kişisel borç / alacak: istatistik dışı ve arşiv
+create temp table _db as select b, add_debt(b, 'Dosya Ali', 'lent', 700, current_date, current_date + 5, y) l,
+       add_debt(b, 'Dosya Veli', 'borrowed', 300, current_date, current_date + 6, y) o, y from _aa;
+create temp table _dn as select (select amount from net_worth_parts(b) where part = 'receivables') r,
+       (select amount from net_worth_parts(b) where part = 'payables') p, account_balance(y) bal from _db;
+select set_debt_excluded(l, true), set_debt_excluded(o, true) from _db;
+select 'istatistik dışı borç: net varlık ve nakit akışından çıkar, listede ve takvimde kalır, hesap bakiyesi değişmez' t,
+       (select amount from net_worth_parts(b) where part = 'receivables') = r - 700
+   and (select amount from net_worth_parts(b) where part = 'payables') = p + 300 and account_balance(y) = bal
+   and not exists (select 1 from cash_flow(b) where title like 'Dosya %' and kind in ('debt_in', 'debt_out'))
+   and (select count(*) from cash_flow(b) where title like 'Dosya %' and kind = 'debt_issue') = 2
+   and (select count(*) from debt_overview(b) where person like 'Dosya %') = 2
+   and (select count(*) from upcoming_payments(b) where title like 'Dosya %') = 2 ok from _db, _dn;
+select set_debt_excluded(l, false), set_debt_excluded(o, false), set_debt_archived(l, true), set_debt_archived(o, true) from _db;
+select 'arşivdeki borç: liste, takvim, transfer hedefi ve toplamlardan çıkar, hesap bakiyesi değişmez' t,
+       (select amount from net_worth_parts(b) where part = 'receivables') = r - 700
+   and (select amount from net_worth_parts(b) where part = 'payables') = p + 300 and account_balance(y) = bal
+   and not exists (select 1 from cash_flow(b) where title like 'Dosya %' and kind in ('debt_in', 'debt_out'))
+   and not exists (select 1 from debt_overview(b) where person like 'Dosya %')
+   and not exists (select 1 from upcoming_payments(b) where title like 'Dosya %')
+   and not exists (select 1 from transfer_targets(b) where id = o) ok from _db, _dn;
+select set_debt_archived(l, false), set_debt_archived(o, false) from _db;
+select 'arşivden çıkan borç toplamlara ve listeye döner' t,
+       (select amount from net_worth_parts(b) where part = 'receivables') = r and (select amount from net_worth_parts(b) where part = 'payables') = p
+   and (select count(*) from debt_overview(b) where person like 'Dosya %') = 2 and exists (select 1 from transfer_targets(b) where id = o) ok from _db, _dn;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
+select 'başkası borcu istatistik dışı bırakamaz, arşivleyemez' t,
+       raises(format('select set_debt_excluded(%L, true)', l)) and raises(format('select set_debt_archived(%L, true)', l)) ok from _db;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);

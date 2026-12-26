@@ -498,6 +498,7 @@ export const de: Messages = {
   },
   debts: {
     addTitle: 'Schuld / Forderung hinzufügen',
+    archiveNote: 'Verschwindet aus Liste, Zahlungskalender und Summen; an die Fälligkeit wird nicht erinnert. In Konten erfasste Bewegungen bleiben; du kannst es jederzeit zurückholen.',
     checkInput: 'Prüfe Betrag und Datum.',
     closed: 'beglichen',
     collect: 'Einziehen',
@@ -525,6 +526,7 @@ export const de: Messages = {
     receivableTotal: 'Man schuldet mir {amount}',
     received: '{amount} erhalten',
     records: 'Einträge',
+    statsNote: 'Zählt nicht zu den Summen für Schulden und Forderungen, zum Nettovermögen und zum Cashflow. Bleibt in der Liste und im Zahlungskalender sichtbar.',
     title: 'Schulden und Forderungen',
     toAccount: 'Auf welches Konto ging das Geld?',
     whatHappened: 'Was ist passiert?',

@@ -107,7 +107,7 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
                 <Link href={`/transactions?donem=all&hesap=${c.id}`} aria-label={`${c.name}: ${t("nav.group.moves")}`} className={faceButton}>{t("nav.group.moves")}</Link>
                 <Link href={`/transfer?to=card:${c.id}`} className={faceButton}>{t("cards.payDebt")}</Link>
                 <Link href={`?edit=${c.id}`} scroll={false} className={faceButton}>{t("common.edit")}</Link>
-                <AccountMore card id={c.id} name={c.name} excluded={!!c.exclude_from_stats} />
+                <AccountMore kind="card" id={c.id} name={c.name} excluded={!!c.exclude_from_stats} />
               </span>
             </li>
             );

@@ -498,6 +498,7 @@ export const fr: Messages = {
   },
   debts: {
     addTitle: 'Ajouter une dette / créance',
+    archiveNote: 'Disparaît de la liste, du calendrier des paiements et des totaux ; son échéance n\'est plus rappelée. Les mouvements déjà enregistrés dans tes comptes restent ; tu peux le restaurer à tout moment.',
     checkInput: 'Vérifie le montant et la date.',
     closed: 'soldée',
     collect: 'Encaisser',
@@ -525,6 +526,7 @@ export const fr: Messages = {
     receivableTotal: 'On me doit {amount}',
     received: '{amount} reçu',
     records: 'Enregistrements',
+    statsNote: 'Ne compte pas dans les totaux des dettes et créances, le patrimoine net ni les flux de trésorerie. Reste visible dans la liste et le calendrier des paiements.',
     title: 'Dettes et créances',
     toAccount: 'Sur quel compte l\'argent est-il arrivé ?',
     whatHappened: 'Que s\'est-il passé ?',

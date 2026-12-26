@@ -498,6 +498,7 @@ export const es: Messages = {
   },
   debts: {
     addTitle: 'Añadir deuda / cobro pendiente',
+    archiveNote: 'Desaparece de la lista, del calendario de pagos y de los totales, y no se recuerda su vencimiento. Los movimientos ya registrados en tus cuentas se conservan; puedes recuperarlo cuando quieras.',
     checkInput: 'Revisa el importe y la fecha.',
     closed: 'saldada',
     collect: 'Cobrar',
@@ -525,6 +526,7 @@ export const es: Messages = {
     receivableTotal: 'Me deben {amount}',
     received: '{amount} recibido',
     records: 'Registros',
+    statsNote: 'No cuenta en los totales de deudas y cobros, el patrimonio neto ni el flujo de caja. Sigue apareciendo en la lista y en el calendario de pagos.',
     title: 'Deudas y cobros pendientes',
     toAccount: '¿A qué cuenta entró el dinero?',
     whatHappened: '¿Qué pasó?',

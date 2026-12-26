@@ -50,6 +50,7 @@ test('borç/alacak doğrulama ve toplamlar', () => {
   assert.ok(r.ok && r.value.dueDate === null && r.value.amount === 5000 && r.value.currency === 'USD');
   const rows = [
     { direction: 'lent', remaining: 3000 }, { direction: 'borrowed', remaining: 1000 }, { direction: 'lent', remaining: 0 },
+    { direction: 'lent', remaining: 500, exclude_from_stats: true },
   ] as DebtRow[];
   assert.deepEqual(debtTotals(rows), { receivable: 3000, payable: 1000 });
 });

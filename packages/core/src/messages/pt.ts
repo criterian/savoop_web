@@ -498,6 +498,7 @@ export const pt: Messages = {
   },
   debts: {
     addTitle: 'Adicionar dívida / valor a receber',
+    archiveNote: 'Sai da lista, do calendário de pagamentos e dos totais, e o vencimento não é lembrado. As movimentações já registradas nas contas ficam; você pode restaurar quando quiser.',
     checkInput: 'Confira o valor e a data.',
     closed: 'quitada',
     collect: 'Receber',
@@ -525,6 +526,7 @@ export const pt: Messages = {
     receivableTotal: 'Me devem {amount}',
     received: '{amount} recebido',
     records: 'Registros',
+    statsNote: 'Não conta nos totais de dívidas e valores a receber, no patrimônio líquido nem no fluxo de caixa. Continua na lista e no calendário de pagamentos.',
     title: 'Dívidas e valores a receber',
     toAccount: 'Em qual conta o dinheiro entrou?',
     whatHappened: 'O que aconteceu?',

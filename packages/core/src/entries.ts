@@ -443,7 +443,7 @@ export function withEntryTime<T>(q: T, time: string | null | undefined): T {
 
 /** Özet fonksiyonları saati döndürmediği için kayıtlı saatler tablodan ayrıca okunur (düzenleme formu için) */
 export async function attachTimes<T extends { id: string }>(
-  db: Db, table: 'installment_plans' | 'personal_debts' | 'planned_items', column: string, rows: T[],
+  db: Db, table: 'installment_plans' | 'planned_items', column: string, rows: T[],
 ): Promise<T[]> {
   if (!rows.length) return rows;
   const times = new Map<string, string | null>();

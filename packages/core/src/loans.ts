@@ -2,7 +2,7 @@
  * Krediler ve kişisel borç / alacak: hesaplama, doğrulama ve API.
  */
 import { clampDay, type ISODate } from './dates.ts';
-import { attachTimes, formatDateTR, optionalTime, parseAmount, parseDateTR, parsePercent, withEntryTime, type FieldErrors } from './entries.ts';
+import { formatDateTR, optionalTime, parseAmount, parseDateTR, parsePercent, withEntryTime, type FieldErrors } from './entries.ts';
 import { BASE_CURRENCY } from './format.ts';
 import { inputNumber } from './i18n/format.ts';
 import { msg, type MessageKey } from './i18n/translate.ts';
@@ -588,21 +588,59 @@ export interface DebtRow {
   currency: string;
   /** kalanın TL karşılığı (kur yoksa null) */
   remaining_base: number | null;
+  /** toplamlara, net varlığa ve nakit akışına girmez */
+  exclude_from_stats?: boolean;
 }
 
+/** Arşivdekiler gelmez */
 export async function fetchDebts(db: Db, budgetId: string): Promise<DebtRow[]> {
-  const { data, error } = await db.rpc('debt_overview', { p_budget: budgetId });
+  type Extra = { id: string; issued_time: string | null; exclude_from_stats: boolean };
+  const [{ data, error }, extras] = await Promise.all([
+    db.rpc('debt_overview', { p_budget: budgetId }),
+    db.from('personal_debts').select('id, issued_time, exclude_from_stats').eq('budget_id', budgetId).then(
+      (r: { data: Extra[] | null; error: unknown }) => (r.error ? [] : r.data ?? []),
+      () => [],
+    ),
+  ]);
   if (error) throw new Error(error.message);
-  return attachTimes(db, 'personal_debts', 'issued_time', (data as DebtRow[]).map((d) => ({
+  const byId = new Map((extras as Extra[]).map((x) => [x.id, x]));
+  return (data as DebtRow[]).map((d) => ({
     ...d, amount: n(d.amount), paid: n(d.paid), remaining: n(d.remaining),
     remaining_base: d.remaining_base == null ? null : Number(d.remaining_base),
-  })));
+    issued_time: byId.get(d.id)?.issued_time ?? null,
+    exclude_from_stats: byId.get(d.id)?.exclude_from_stats ?? false,
+  }));
 }
 
-/** Kişi bazında açık alacak ve borç toplamları (TL karşılığıyla) */
+export interface ArchivedDebt { id: string; person: string; direction: DebtDirection; amount: number; remaining: number; currency: string }
+
+/** Arşivdeki borç ve alacaklar, kişi adına göre */
+export async function fetchArchivedDebts(db: Db, budgetId: string): Promise<ArchivedDebt[]> {
+  const { data, error } = await db.from('personal_debts').select('id, person, direction, amount, currency').eq('budget_id', budgetId)
+    .eq('is_archived', true).order('person');
+  if (error) throw new Error(error.message);
+  const rows = data as Omit<ArchivedDebt, 'remaining'>[];
+  if (!rows.length) return [];
+  const left = await db.from('v_debt_balances').select('debt_id, remaining').eq('budget_id', budgetId);
+  if (left.error) throw new Error(left.error.message);
+  const byId = new Map((left.data as { debt_id: string; remaining: number }[]).map((x) => [x.debt_id, n(x.remaining)]));
+  return rows.map((d) => ({ ...d, amount: n(d.amount), remaining: byId.get(d.id) ?? 0 }));
+}
+
+export async function setDebtExcluded(db: Db, debtId: string, excluded: boolean): Promise<void> {
+  const { error } = await db.rpc('set_debt_excluded', { p_debt: debtId, p_excluded: excluded });
+  if (error) throw new Error(error.message);
+}
+
+export async function setDebtArchived(db: Db, debtId: string, archived: boolean): Promise<void> {
+  const { error } = await db.rpc('set_debt_archived', { p_debt: debtId, p_archived: archived });
+  if (error) throw new Error(error.message);
+}
+
+/** Açık alacak ve borç toplamları (TL karşılığıyla); istatistik dışı kayıtlar girmez */
 export function debtTotals(rows: DebtRow[]) {
   const tl = (d: DebtRow) => d.remaining_base ?? d.remaining;
-  return rows.reduce(
+  return rows.filter((d) => !d.exclude_from_stats).reduce(
     (t, d) => (d.direction === 'lent' ? { ...t, receivable: t.receivable + tl(d) } : { ...t, payable: t.payable + tl(d) }),
     { receivable: 0, payable: 0 },
   );

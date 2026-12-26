@@ -498,6 +498,7 @@ export const it: Messages = {
   },
   debts: {
     addTitle: 'Aggiungi debito / credito',
+    archiveNote: 'Scompare dall\'elenco, dal calendario dei pagamenti e dai totali; la scadenza non viene ricordata. I movimenti già registrati nei conti restano; puoi ripristinarlo quando vuoi.',
     checkInput: 'Controlla importo e data.',
     closed: 'saldato',
     collect: 'Incassa',
@@ -525,6 +526,7 @@ export const it: Messages = {
     receivableTotal: 'Mi devono {amount}',
     received: '{amount} ricevuto',
     records: 'Voci',
+    statsNote: 'Non conta nei totali di debiti e crediti, nel patrimonio netto e nel flusso di cassa. Resta visibile nell\'elenco e nel calendario dei pagamenti.',
     title: 'Debiti e crediti',
     toAccount: 'Su quale conto sono arrivati i soldi?',
     whatHappened: 'Cosa è successo?',

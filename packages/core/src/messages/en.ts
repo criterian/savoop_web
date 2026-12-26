@@ -497,6 +497,7 @@ export const en = {
   },
   debts: {
     addTitle: 'Add debt / receivable',
+    archiveNote: 'It leaves the list, the payment calendar and the totals, and you get no due date reminder. Movements already recorded in your accounts stay; you can restore it any time.',
     checkInput: 'Check the amount and date.',
     closed: 'settled',
     collect: 'Collect',
@@ -524,6 +525,7 @@ export const en = {
     receivableTotal: 'Owed to me {amount}',
     received: '{amount} received',
     records: 'Records',
+    statsNote: 'It doesn\'t count in receivable and debt totals, net worth or cash flow. It still shows in the list and in the payment calendar.',
     title: 'Debts and receivables',
     toAccount: 'Which account did the money go into?',
     whatHappened: 'What happened?',

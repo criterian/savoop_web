@@ -1,6 +1,6 @@
 "use client";
 
-import { deleteAccount, deleteCard, entryErrorMessage, setAccountArchived, setAccountExcluded } from "@savoop/core";
+import { deleteAccount, deleteCard, deleteDebt, entryErrorMessage, setAccountArchived, setAccountExcluded, setDebtArchived, setDebtExcluded } from "@savoop/core";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -8,8 +8,15 @@ import { MenuDetails } from "@/components/menu-details";
 import { useI18n } from "@/i18n/client";
 import { createClient } from "@/lib/supabase/client";
 
-/** Kart yüzündeki ⋯ menüsü: istatistik dışı tut, arşive taşı, sil */
-export function AccountMore({ id, name, excluded, card }: { id: string; name: string; excluded: boolean; card?: boolean }) {
+const actions = {
+  account: { exclude: setAccountExcluded, archive: setAccountArchived, remove: deleteAccount, stats: "accounts.statsNote", archiveNote: "accounts.archiveNote", confirm: "deleteButton.confirm", warning: "accounts.deleteWarning" },
+  card: { exclude: setAccountExcluded, archive: setAccountArchived, remove: deleteCard, stats: "accounts.statsNote", archiveNote: "accounts.archiveNote", confirm: "deleteButton.confirm", warning: "deleteButton.warning.card" },
+  debt: { exclude: setDebtExcluded, archive: setDebtArchived, remove: deleteDebt, stats: "debts.statsNote", archiveNote: "debts.archiveNote", confirm: "debts.deleteConfirm", warning: "debts.deleteWarning" },
+} as const;
+
+/** Hesap, kart ve borç/alacak kaydının ⋯ menüsü: istatistik dışı tut, arşive taşı, sil */
+export function AccountMore({ id, name, excluded, kind = "account" }: { id: string; name: string; excluded: boolean; kind?: keyof typeof actions }) {
+  const a = actions[kind];
   const { t } = useI18n();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -30,20 +37,20 @@ export function AccountMore({ id, name, excluded, card }: { id: string; name: st
   const item = "flex w-full flex-col gap-0.5 rounded-lg px-3 py-2 text-start text-sm font-semibold hover:bg-surface-alt disabled:opacity-60";
   return (
     <MenuDetails className="relative ms-auto">
-      <summary aria-label={`${name}: ${t("accounts.more")}`} className="grid size-9 cursor-pointer list-none place-items-center rounded-lg bg-white/15 hover:bg-white/25 [&::-webkit-details-marker]:hidden">
+      <summary aria-label={`${name}: ${t("accounts.more")}`} className={`grid size-9 cursor-pointer list-none place-items-center rounded-lg [&::-webkit-details-marker]:hidden ${kind === "debt" ? "text-muted hover:bg-surface-alt" : "bg-white/15 hover:bg-white/25"}`}>
         <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
       </summary>
-      <div className="absolute end-0 bottom-full z-20 mb-2 flex w-72 max-w-[80vw] flex-col rounded-xl border border-line bg-surface p-1.5 text-ink shadow-xl">
-        <button type="button" disabled={busy} className={item} onClick={() => run((db) => setAccountExcluded(db, id, !excluded))}>
+      <div className={`absolute end-0 z-20 flex w-72 max-w-[80vw] flex-col rounded-xl border border-line bg-surface p-1.5 text-ink shadow-xl ${kind === "debt" ? "top-full mt-1" : "bottom-full mb-2"}`}>
+        <button type="button" disabled={busy} className={item} onClick={() => run((db) => a.exclude(db, id, !excluded))}>
           {t(excluded ? "accounts.statsInclude" : "accounts.statsExclude")}
-          {excluded ? null : <span className="text-xs font-normal text-muted">{t("accounts.statsNote")}</span>}
+          {excluded ? null : <span className="text-xs font-normal text-muted">{t(a.stats)}</span>}
         </button>
         <button type="button" disabled={busy} className={item}
-          onClick={() => run((db) => setAccountArchived(db, id, true), `${t("accounts.archiveConfirm", { name })}\n\n${t("accounts.archiveNote")}`)}>
+          onClick={() => run((db) => a.archive(db, id, true), `${t("accounts.archiveConfirm", { name })}\n\n${t(a.archiveNote)}`)}>
           {t("accounts.archive")}
         </button>
         <button type="button" disabled={busy} className={`${item} text-accent-text`}
-          onClick={() => run((db) => (card ? deleteCard : deleteAccount)(db, id), `${t("deleteButton.confirm", { name })}\n\n${t(card ? "deleteButton.warning.card" : "accounts.deleteWarning")}`)}>
+          onClick={() => run((db) => a.remove(db, id), `${t(a.confirm, { name })}\n\n${t(a.warning)}`)}>
           {t("common.delete")}
         </button>
       </div>

@@ -498,6 +498,7 @@ export const tr: Messages = {
   },
   debts: {
     addTitle: 'Borç / alacak ekle',
+    archiveNote: 'Listeden, ödeme takviminden ve toplamlardan kalkar; vadesi hatırlatılmaz. Hesaplara işlenmiş hareketleri kalır; istediğinde arşivden çıkarabilirsin.',
     checkInput: 'Tutarı ve tarihi kontrol et.',
     closed: 'kapandı',
     collect: 'Tahsil et',
@@ -525,6 +526,7 @@ export const tr: Messages = {
     receivableTotal: 'Alacak {amount}',
     received: '{amount} alındı',
     records: 'Kayıtlar',
+    statsNote: 'Alacak ve borç toplamına, net varlığa ve nakit akışına girmez. Listede ve ödeme takviminde görünmeye devam eder.',
     title: 'Borç ve alacaklar',
     toAccount: 'Para hangi hesaba girdi?',
     whatHappened: 'Ne oldu?',

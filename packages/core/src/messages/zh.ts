@@ -490,6 +490,7 @@ export const zh: Messages = {
   },
   debts: {
     addTitle: '添加借款 / 应收款',
+    archiveNote: '将从列表、付款日历和总额中移除，到期时不再提醒。已记入账户的流水会保留，你可以随时恢复。',
     checkInput: '请检查金额和日期。',
     closed: '已结清',
     collect: '收款',
@@ -517,6 +518,7 @@ export const zh: Messages = {
     receivableTotal: '别人欠我 {amount}',
     received: '已收 {amount}',
     records: '记录',
+    statsNote: '不计入借款与应收款总额、净资产和现金流。仍会显示在列表和付款日历中。',
     title: '借款与应收款',
     toAccount: '钱进了哪个账户？',
     whatHappened: '发生了什么？',
