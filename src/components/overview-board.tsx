@@ -1,6 +1,6 @@
 import {
   AGENDA_DAYS, cardDebtTotal, projectionLoad, type AccountRow, type AgendaGroup, type Bank, type CardFloat, type CardSnapshot, type CashFlowRow, type I18n, type InstallmentRow, type LoanSnapshot,
-  type MarketRate, type NetWorth, type ProjectionItem, type ProjectionRow, type RateAlert, type TransactionListRow, type WatchedRate,
+  type MarketRate, type NetWorth, type PartyRow, type ProjectionItem, type ProjectionRow, type RateAlert, type TransactionListRow, type WatchedRate,
 } from "@savoop/core";
 import Link from "next/link";
 
@@ -9,7 +9,7 @@ import { BestCard } from "@/components/best-card";
 import { alertText, computeAlert } from "@/components/cash-flow";
 import { LoadBreakdown } from "@/components/load-breakdown";
 import { NetWorthChart } from "@/components/net-worth-chart";
-import { AccountsPanel, CardsPanel, InstallmentsPanel, LoansPanel } from "@/components/overview-lists";
+import { AccountsPanel, CardsPanel, InstallmentsPanel, LoansPanel, PartiesPanel } from "@/components/overview-lists";
 import { RatesCard } from "@/components/rates-card";
 import { RecentTransactions } from "@/components/recent-transactions";
 
@@ -21,6 +21,7 @@ export interface OverviewData {
   liquidity: { balance: number; overdraftLimit: number };
   flow: CashFlowRow[];
   cards: CardSnapshot[];
+  parties: PartyRow[];
   loans: { rows: LoanSnapshot[]; total: number };
   installments: { rows: InstallmentRow[]; total: number };
   floats: CardFloat[];
@@ -34,7 +35,7 @@ export interface OverviewData {
   isPro: boolean;
 }
 
-/** Özetin tamamı: üstte varsa bakiye uyarısı ve dört ana rakam, solda takvim ve yük, sağda kart önerisi, hesaplar, kartlar, taksitler ve krediler */
+/** Özetin tamamı: üstte varsa bakiye uyarısı ve dört ana rakam, solda takvim ve yük, sağda kart önerisi, hesaplar, kartlar, cariler, taksitler ve krediler */
 export function OverviewBoard({ d, i18n }: { d: OverviewData; i18n: I18n }) {
   const { t, f } = i18n;
   const p = d.projection[0];
@@ -63,7 +64,7 @@ export function OverviewBoard({ d, i18n }: { d: OverviewData; i18n: I18n }) {
 
       {load === 0 && income === 0 ? <Start i18n={i18n} /> : null}
 
-      {/* Telefonda tek sütun: takvim, kart önerisi, hesaplar, kartlar, taksitler, krediler, en sonda yük dökümü */}
+      {/* Telefonda tek sütun: takvim, kart önerisi, hesaplar, kartlar, cariler, taksitler, krediler, en sonda yük dökümü */}
       <div className="flex flex-col gap-5 xl:grid xl:grid-cols-[1.3fr_1fr] xl:items-start">
         <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
           <Agenda groups={d.agenda} days={AGENDA_DAYS} i18n={i18n} />
@@ -74,6 +75,7 @@ export function OverviewBoard({ d, i18n }: { d: OverviewData; i18n: I18n }) {
           <BestCard floats={d.floats} banks={d.banks} i18n={i18n} />
           <AccountsPanel accounts={d.accounts} balance={balance} banks={d.banks} i18n={i18n} />
           <CardsPanel cards={d.cards} total={cardDebt} banks={d.banks} i18n={i18n} />
+          <PartiesPanel parties={d.parties} i18n={i18n} />
           <InstallmentsPanel plans={d.installments.rows} total={d.installments.total} cards={d.cards} banks={d.banks} i18n={i18n} />
           <LoansPanel loans={d.loans.rows} total={d.loans.total} banks={d.banks} i18n={i18n} />
         </div>

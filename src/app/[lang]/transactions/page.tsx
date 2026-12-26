@@ -1,6 +1,6 @@
 import {
   fetchAccounts, fetchArchived, fetchCards, fetchCategoryTree, fetchMembers, fetchSavedFilters, fetchTransactionComparison, fetchTransactionList, fetchTransactionSummary,
-  fetchTransactionTrend, fetchTransfer, fetchTransferTargets, filterFromQuery, occurrenceOf, pctChange,
+  fetchTransactionTrend, fetchParties, fetchTransfer, fetchTransferTargets, filterFromQuery, occurrenceOf, pctChange,
   filterToQuery, groupByDay, presetRange, TRANSACTION_PAGE, transactionNote, transactionTitle, transferEditTargets,
 } from "@savoop/core";
 import type { Metadata } from "next";
@@ -43,18 +43,18 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/[lang]
   const { t, f } = await getI18n();
   const today = todayISO();
   const range = presetRange(filter, budget.period_start_day, today);
-  const [rows, summary, trend, prev, accounts, cards, cats, members, saved, me, archived] = await Promise.all([
+  const [rows, summary, trend, prev, accounts, cards, cats, members, saved, me, archived, parties] = await Promise.all([
     fetchTransactionList(supabase, budget.id, filter, budget.period_start_day, today, 0, shown),
     fetchTransactionSummary(supabase, budget.id, filter, budget.period_start_day, today),
     fetchTransactionTrend(supabase, budget.id, filter, budget.period_start_day, today),
     fetchTransactionComparison(supabase, budget.id, filter, budget.period_start_day, today),
     fetchAccounts(supabase, budget.id, today), fetchCards(supabase, budget.id),
     fetchCategoryTree(supabase, budget.id), fetchMembers(supabase, budget.id).catch(() => []),
-    fetchSavedFilters(supabase, budget.id).catch(() => []), getAccount(), fetchArchived(supabase, budget.id),
+    fetchSavedFilters(supabase, budget.id).catch(() => []), getAccount(), fetchArchived(supabase, budget.id), fetchParties(supabase, budget.id, today),
   ]);
   const names = new Map(cats.map((c) => [c.id, c.name]));
   const choices: FilterChoices = {
-    accounts: [...accounts.map((a) => ({ id: a.id, name: a.name })), ...cards.map((k) => ({ id: k.id, name: k.name })), ...archived.map((k) => ({ id: k.id, name: `${k.name} (${t("accounts.archived")})` }))],
+    accounts: [...accounts.map((a) => ({ id: a.id, name: a.name })), ...cards.map((k) => ({ id: k.id, name: k.name })), ...parties.map((k) => ({ id: k.id, name: k.name })), ...archived.map((k) => ({ id: k.id, name: `${k.name} (${t("accounts.archived")})` }))],
     categories: cats.map((c) => ({ id: c.id, kind: c.kind, name: c.parent_id ? `${names.get(c.parent_id)} › ${c.name}` : c.name })),
     members: members.map((m) => ({ id: m.user_id, name: m.name })),
   };

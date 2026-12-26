@@ -12,9 +12,10 @@ const actions = {
   account: { exclude: setAccountExcluded, archive: setAccountArchived, remove: deleteAccount, stats: "accounts.statsNote", archiveNote: "accounts.archiveNote", confirm: "deleteButton.confirm", warning: "accounts.deleteWarning" },
   card: { exclude: setAccountExcluded, archive: setAccountArchived, remove: deleteCard, stats: "accounts.statsNote", archiveNote: "accounts.archiveNote", confirm: "deleteButton.confirm", warning: "deleteButton.warning.card" },
   debt: { exclude: setDebtExcluded, archive: setDebtArchived, remove: deleteDebt, stats: "debts.statsNote", archiveNote: "debts.archiveNote", confirm: "debts.deleteConfirm", warning: "debts.deleteWarning" },
+  party: { exclude: setAccountExcluded, archive: setAccountArchived, remove: deleteAccount, stats: "parties.statsNote", archiveNote: "parties.archiveNote", confirm: "deleteButton.confirm", warning: "parties.deleteWarning" },
 } as const;
 
-/** Hesap, kart ve borç/alacak kaydının ⋯ menüsü: istatistik dışı tut, arşive taşı, sil */
+/** Hesap, kart, cari ve borç/alacak kaydının ⋯ menüsü: istatistik dışı tut, arşive taşı, sil */
 export function AccountMore({ id, name, excluded, kind = "account" }: { id: string; name: string; excluded: boolean; kind?: keyof typeof actions }) {
   const a = actions[kind];
   const { t } = useI18n();

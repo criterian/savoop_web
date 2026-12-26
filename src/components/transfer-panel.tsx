@@ -1,8 +1,8 @@
 "use client";
 
 import {
-  cardPaymentOptions, emptyUnifiedTransfer, entryErrorMessage, executeTransfer, isBankTarget, needsCounterAmount, parseAmount, suggestAmount, targetKey, transferDetail, transferSources,
-  transferTargetGroupKey, validateUnifiedTransfer, type FieldErrors, type I18n, type StatementRow, type TransferTarget, type TransferTargetKind,
+  cardPaymentOptions, emptyUnifiedTransfer, entryErrorMessage, executeTransfer, isBankTarget, isPartyTarget, needsCounterAmount, parseAmount, suggestAmount, targetKey, transferDetail, transferGroups, transferSources,
+  validateUnifiedTransfer, type FieldErrors, type I18n, type StatementRow, type TransferTarget, type TransferTargetKind,
   type UnifiedTransferForm as Form,
 } from "@savoop/core";
 import { useRouter } from "next/navigation";
@@ -86,9 +86,8 @@ export function TransferPanel({ targets, statements, today, initialTarget, title
         />
         <SearchSelect
           name="tr-target" label={t("transfer.to")} value={form.target ?? ""} error={errors.target} searchPlaceholder={t("transfer.searchTarget")}
-          options={kinds.flatMap((k) => targets
-            .filter((x) => x.kind === k && !(k === "account" && x.id === form.fromId))
-            .map((x) => ({ value: targetKey(x), label: x.name, hint: optionHint(x, i18n), group: t(transferTargetGroupKey[k]) })))}
+          options={transferGroups(kinds, targets, form.fromId).flatMap((g) => g.list
+            .map((x) => ({ value: targetKey(x), label: x.name, hint: optionHint(x, i18n), group: t(g.label) })))}
           hint={!targets.some((x) => !(x.kind === "account" && x.id === form.fromId)) ? t("transfer.noTargets") : undefined}
           onChange={(v) => {
             const key = v || null;
@@ -117,7 +116,7 @@ export function TransferPanel({ targets, statements, today, initialTarget, title
       {from && target ? (
         <p className="text-sm text-muted">
           <span className="font-semibold text-ink">{from.name}</span> → <span className="font-semibold text-ink">{target.name}</span>
-           ({t(`transfer.kindNote.${target.kind}`)})
+           ({t(`transfer.kindNote.${isPartyTarget(target) ? "party" : target.kind}`)})
         </p>
       ) : null}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}

@@ -1,6 +1,6 @@
 import {
   budgetPeriod, buildAgenda, cardFloats, cardSnapshots, fetchAccounts, fetchAgendaRows, fetchBanks, fetchCardDebts, fetchCardPayments, fetchCards, fetchCashFlow,
-  fetchHolidays, fetchInstallments, fetchLiquidity, fetchLoans, fetchMarketRates, fetchMyRates, fetchNetWorth, fetchOccurrences, fetchProjection, fetchProjectionItems,
+  fetchHolidays, fetchInstallments, fetchLiquidity, fetchLoans, fetchMarketRates, fetchMyRates, fetchNetWorth, fetchParties, fetchOccurrences, fetchProjection, fetchProjectionItems,
   loanSnapshots, openInstallments, fetchRateAlerts, fetchRecentTransactions, fetchStatements,
 } from "@savoop/core";
 import { Suspense } from "react";
@@ -37,7 +37,7 @@ async function Overview() {
   // Not: sunucu saat dilimi; kullanıcı saat dilimi profiles.timezone'dan okunacak.
   const today = todayISO();
   const { start, end } = budgetPeriod(budget.period_start_day, today);
-  const [projection, items, upcoming, statements, occurrences, accounts, flow, liquidity, cards, debts, holidays, banks, netWorth, rates, allRates, alerts, recent, loans, installments, me, payments] = await Promise.all([
+  const [projection, items, upcoming, statements, occurrences, accounts, flow, liquidity, cards, debts, holidays, banks, netWorth, rates, allRates, alerts, recent, loans, installments, me, payments, parties] = await Promise.all([
     fetchProjection(supabase, budget.id, 6, today),
     // eski sunucuda fonksiyon yoksa döküm kredi / abonelik ayrımı olmadan gösterilir
     fetchProjectionItems(supabase, budget.id, 2, today).catch(() => null),
@@ -61,6 +61,7 @@ async function Overview() {
     fetchInstallments(supabase, budget.id, today),
     getAccount(),
     fetchCardPayments(supabase, budget.id, start, today),
+    fetchParties(supabase, budget.id, today),
   ]);
 
   return (
@@ -68,7 +69,7 @@ async function Overview() {
       <AppBar eyebrow={t("overview.eyebrow", { budget: budget.name, day: budget.period_start_day })} title={`${f.shortDate(start)} – ${f.shortDate(end)}`} />
       <AnnouncementBar />
       <OverviewBoard i18n={i18n} d={{
-        projection, items, accounts, flow, liquidity, banks, netWorth, rates, allRates, alerts, isPro: me.isPro, recent, today,
+        projection, items, accounts, parties, flow, liquidity, banks, netWorth, rates, allRates, alerts, isPro: me.isPro, recent, today,
         loans: loanSnapshots(loans), installments: openInstallments(installments),
         agenda: buildAgenda(upcoming, statements, occurrences, today, start, payments, cards),
         cards: cardSnapshots(cards, debts, statements, upcoming),

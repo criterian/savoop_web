@@ -40,7 +40,7 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
   const today = todayISO();
   const [cards, statements, accounts, banks, debts, archived] = await Promise.all([
     fetchCards(supabase, budget.id), fetchStatements(supabase, budget.id, today), fetchAccounts(supabase, budget.id, today), fetchBanks(supabase),
-    fetchCardDebts(supabase, budget.id, today), fetchArchived(supabase, budget.id),
+    fetchCardDebts(supabase, budget.id, today), fetchArchived(supabase, budget.id, ["credit_card"]),
   ]);
   const editing = cards.find((c) => c.id === edit) ?? null;
   const balance = editing ? await fetchCardBalance(supabase, editing.id) : null;
@@ -114,7 +114,7 @@ async function Cards({ searchParams }: { searchParams: PageProps<"/[lang]/cards"
           })}
         </ul>
       ) : null}
-      {stTab ? null : <ArchivedAccounts rows={archived.filter((a) => a.kind === "credit_card").map((a) => ({ id: a.id, name: a.name, badge: bankBadge(banks, a) }))} />}
+      {stTab ? null : <ArchivedAccounts rows={archived.map((a) => ({ id: a.id, name: a.name, badge: bankBadge(banks, a) }))} />}
       {!stTab && sirala && cards.length > 1 ? (
         <FormDrawer closeHref="/cards" label={t("accounts.reorder")}>
           <ReorderForm budgetId={budget.id} closeHref="/cards" items={cards.map((c) => ({ id: c.id, name: c.name, badge: bankBadge(banks, c) }))} />

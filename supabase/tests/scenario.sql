@@ -1311,3 +1311,47 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009
 select 'başkası borcu istatistik dışı bırakamaz, arşivleyemez' t,
        raises(format('select set_debt_excluded(%L, true)', l)) and raises(format('select set_debt_archived(%L, true)', l)) ok from _db;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);
+
+-- Cari hesap: artı bakiye alacak, eksi bakiye borç; para alıp verme transfer, veresiye gider / gelir
+create temp table _pa as select b, y, add_party(b, 'Cari Usta', 'person', 200) p, add_party(b, 'Cari Şirket', 'company', -1000) s from _aa;
+create temp table _pn as select account_balance(y) bal, (select balance from liquidity(b)) liq, (select amount from net_worth_parts(b) where part = 'receivables') r,
+       (select amount from net_worth_parts(b) where part = 'payables') p0, (select sum(amount) from net_worth_parts(b)) nw,
+       (transaction_summary(b) ->> 'expense')::numeric ex, (transaction_summary(b) ->> 'income')::numeric inc,
+       (select balance from cash_flow(b, current_date, 0) order by day desc limit 1) cf from _pa;
+select 'cari: açılış bakiyesi alacak / borç olarak görünür, nakit hesaplara karışmaz' t,
+       (select balance from party_overview(b) where id = p) = 200 and (select balance from party_overview(b) where id = s) = -1000
+   and not exists (select 1 from account_overview(b) where id in (p, s)) and find_default_cash_account(b) not in (p, s) ok from _pa;
+create temp table _pt as select add_transfer(y, p, 500, current_date) gave, add_transfer(s, y, 300, current_date) got from _pa;
+select 'cari: verilen para alacağı, alınan para borcu artırır; gider ve gelir oluşmaz, net varlık değişmez' t,
+       (select balance from party_overview(b) where id = p) = 700 and (select balance from party_overview(b) where id = s) = -1300
+   and account_balance(y) = bal - 200 and (select balance from liquidity(b)) = liq - 200
+   and (select amount from net_worth_parts(b) where part = 'receivables') = r + 500 and (select amount from net_worth_parts(b) where part = 'payables') = p0 - 300
+   and (select sum(amount) from net_worth_parts(b)) = nw
+   and (transaction_summary(b) ->> 'expense')::numeric = ex and (transaction_summary(b) ->> 'income')::numeric = inc ok from _pa, _pn;
+select 'cari: alınan ve verilen para nakit akışına işler' t,
+       (select sum(amount) from cash_flow(b, current_date, 0) where title in ('Cari Usta', 'Cari Şirket')) = -200 ok from _pa;
+create temp table _pe as select add_transaction(b, 'expense', 900, current_date, p, null, 'Boya') bought, add_transaction(b, 'income', 400, current_date, s, null, 'Fatura') sold from _pa;
+select 'cari: veresiye gider borç, gelir alacak yazar; nakit değişmez, raporlara girer; bakiye yön değiştirebilir' t,
+       (select balance from party_overview(b) where id = p) = -200 and (select balance from party_overview(b) where id = s) = -900
+   and (select balance from liquidity(b)) = liq - 200 and (transaction_summary(b) ->> 'expense')::numeric = ex + 900 and (transaction_summary(b) ->> 'income')::numeric = inc + 400
+   and (select movement_count from party_overview(b) where id = p) = 2
+   and (select count(*) from transaction_list(b, p_accounts => array[p])) = 2 ok from _pa, _pn;
+select 'cari transfer hedeflerinde Cari olarak görünür' t, (select detail from transfer_targets(b) where id = p) = 'Cari' ok from _pa;
+select delete_transfer(gave) from _pt;
+select update_party(p, 'Cari Usta Ali', 'person', 0) from _pa;
+select 'cari: hareket silinince ve açılış değişince bakiye düzelir' t, (select balance from party_overview(b) where id = p) = -900 and account_balance(y) = bal + 300 ok from _pa, _pn;
+select 'hareketi olan carinin para birimi değişmez; tür ve ad denetlenir' t,
+       raises(format('select update_party(%L, ''x'', ''person'', 0, ''USD'')', p)) and raises(format('select add_party(%L, ''x'', ''robot'')', b))
+   and raises(format('select add_party(%L, '' '')', b)) ok from _pa;
+select set_account_excluded(s, true) from _pa;
+select 'istatistik dışı cari net varlığa girmez, listede kalır' t,
+       (select amount from net_worth_parts(b) where part = 'payables') = p0 + 1000 - 900 and exists (select 1 from party_overview(b) where id = s and exclude_from_stats) ok from _pa, _pn;
+select set_account_excluded(s, false), set_account_archived(s, true) from _pa;
+select 'bakiyesi olan cari arşivlenir: liste, transfer hedefi ve net varlıktan çıkar, hesap bakiyesi değişmez' t,
+       not exists (select 1 from party_overview(b) where id = s) and not exists (select 1 from transfer_targets(b) where id = s)
+   and (select amount from net_worth_parts(b) where part = 'payables') = p0 + 1000 - 900 and account_balance(y) = bal + 300 ok from _pa, _pn;
+select set_account_archived(s, false) from _pa;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000009', false);
+select 'başkası cari ekleyemez, düzenleyemez' t,
+       raises(format('select add_party(%L, ''x'')', b)) and raises(format('select update_party(%L, ''x'', ''person'', 0)', p)) ok from _pa;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', false);

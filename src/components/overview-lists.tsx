@@ -1,4 +1,4 @@
-import { bankBadge, userOrder, type AccountRow, type Bank, type CardSnapshot, type I18n, type InstallmentRow, type LoanSnapshot } from "@savoop/core";
+import { bankBadge, partyBalanceKey, partyTotals, userOrder, type AccountRow, type Bank, type CardSnapshot, type I18n, type InstallmentRow, type LoanSnapshot, type PartyRow } from "@savoop/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -88,6 +88,22 @@ export function InstallmentsPanel({ plans, total, cards, banks, i18n }: { plans:
             { label: t("installments.monthly"), value: f.money(p.per_installment) },
             ...(p.next_due ? [{ label: t("transfer.detail.nextInstallment"), value: f.shortDate(p.next_due) }] : []),
           ]} />
+      ))} />
+  );
+}
+
+/** Özet: cari hesaplar; bakiyesi büyük olan başta. Cari yoksa bölüm görünmez. */
+export function PartiesPanel({ parties, i18n }: { parties: PartyRow[]; i18n: I18n }) {
+  const { t, f } = i18n;
+  if (!parties.length) return null;
+  const totals = partyTotals(parties);
+  const size = (p: PartyRow) => Math.abs(p.balance_base ?? p.balance);
+  return (
+    <Panel title={t("nav.parties")} total={f.money(totals.receivable - totals.payable)} negative={totals.receivable < totals.payable} href="/parties" i18n={i18n}
+      note={`${t("debts.receivableTotal", { amount: f.money(totals.receivable) })} · ${t("debts.payableTotal", { amount: f.money(totals.payable) })}`}
+      rows={[...parties].sort((a, b) => size(b) - size(a)).map((p) => (
+        <ItemBox key={p.id} href={`/parties?cari=${p.id}`} badge={bankBadge([], { name: p.name })} name={p.name} amount={f.money(Math.abs(p.balance), p.currency)} negative={p.balance < 0}
+          sub={[t(partyBalanceKey(p.balance)), p.exclude_from_stats ? t("accounts.statsExcluded") : null].filter(Boolean).join(" · ")} />
       ))} />
   );
 }

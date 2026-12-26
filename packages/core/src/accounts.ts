@@ -103,12 +103,12 @@ export async function setAccountArchived(db: Db, accountId: string, archived: bo
   if (error) throw new Error(error.message);
 }
 
-export interface ArchivedAccount { id: string; name: string; kind: LiquidKind | 'credit_card'; bank_code: string | null }
+export interface ArchivedAccount { id: string; name: string; kind: LiquidKind | 'credit_card' | 'party'; bank_code: string | null }
 
-/** Arşivdeki hesaplar ve kartlar (vadeli hesaplar hariç), ada göre */
-export async function fetchArchived(db: Db, budgetId: string): Promise<ArchivedAccount[]> {
+/** Arşivdeki hesaplar, kartlar ve cariler (vadeli hesaplar hariç), ada göre */
+export async function fetchArchived(db: Db, budgetId: string, kinds: ArchivedAccount['kind'][] = ['bank', 'cash', 'credit_card', 'party']): Promise<ArchivedAccount[]> {
   const { data, error } = await db.from('accounts').select('id, name, kind, bank_code').eq('budget_id', budgetId)
-    .eq('is_archived', true).in('kind', ['bank', 'cash', 'credit_card']).is('deleted_at', null).order('name');
+    .eq('is_archived', true).in('kind', kinds).is('deleted_at', null).order('name');
   if (error) throw new Error(error.message);
   return data as ArchivedAccount[];
 }

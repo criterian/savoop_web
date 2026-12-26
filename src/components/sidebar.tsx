@@ -22,6 +22,7 @@ const icon = {
   card: <I d={<><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h3" /></>} />,
   transfer: <I d={<><path d="M4 8h14l-3-3M20 16H6l3 3" /></>} />,
   people: <I d={<><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19a5.5 5.5 0 0 1 11 0" /><path d="M16 5.8a3 3 0 0 1 0 5.4M18 14.2a5.5 5.5 0 0 1 2.5 4.8" /></>} />,
+  party: <I d={<><path d="M5 4.5h11a2 2 0 0 1 2 2v13H7a2 2 0 0 1-2-2z" /><circle cx="11.5" cy="10" r="2" /><path d="M8.3 15.5a3.3 3.3 0 0 1 6.4 0M18 8h2M18 12h2M18 16h2" /></>} />,
   calendar: <I d={<><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>} />,
   bank: <I d={<><path d="M3.5 9.5 12 4.5l8.5 5" /><path d="M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17" /></>} />,
   income: <I d={<><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M5 19.5h14" /></>} />,
@@ -54,6 +55,7 @@ const groups: Group[] = [
   { title: "nav.group.setup", items: [
     { label: "nav.accounts", href: "/accounts", icon: icon.bank },
     { label: "nav.cards", href: "/cards", icon: icon.card },
+    { label: "nav.parties", href: "/parties", icon: icon.party },
     { label: "nav.income", href: "/income", icon: icon.income },
     { label: "nav.recurring", href: "/recurring", icon: icon.repeat },
     { label: "nav.loans", href: "/loans", icon: icon.loan },

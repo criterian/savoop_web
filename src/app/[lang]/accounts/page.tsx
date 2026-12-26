@@ -39,7 +39,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
   const today = todayISO();
   const [rows, flow, liq, banks, archived] = await Promise.all([
     fetchAccounts(supabase, budget.id, today), fetchCashFlow(supabase, budget.id, today, DAYS), fetchLiquidity(supabase, budget.id, today), fetchBanks(supabase),
-    fetchArchived(supabase, budget.id),
+    fetchArchived(supabase, budget.id, ["bank", "cash"]),
   ]);
   const editing = rows.find((a) => a.id === edit) ?? null;
   return (
@@ -58,7 +58,7 @@ async function Accounts({ searchParams }: { searchParams: PageProps<"/[lang]/acc
       {!flowTab && rows.length ? (
         <AccountCards rows={rows} banks={banks} i18n={i18n} />
       ) : null}
-      {flowTab ? null : <ArchivedAccounts rows={archived.filter((a) => a.kind !== "credit_card").map((a) => ({ id: a.id, name: a.name, badge: bankBadge(banks, a.kind === "bank" ? a : { name: a.name }) }))} />}
+      {flowTab ? null : <ArchivedAccounts rows={archived.map((a) => ({ id: a.id, name: a.name, badge: bankBadge(banks, a.kind === "bank" ? a : { name: a.name }) }))} />}
       {!flowTab && sirala && rows.length > 1 ? (
         <FormDrawer closeHref="/accounts" label={t("accounts.reorder")}>
           <ReorderForm budgetId={budget.id} closeHref="/accounts" items={rows.map((a) => ({ id: a.id, name: a.name, badge: bankBadge(banks, a.kind === "bank" ? a : { name: a.name }) }))} />

@@ -1,5 +1,5 @@
 {
- "keys": 1701,
+ "keys": 1739,
  "locales": {
   "tr": {
    "missing": [],
@@ -36,6 +36,7 @@
     "membership.plan.pro.name",
     "mobile.app",
     "mobile.version",
+    "parties.person",
     "settings.budget.title",
     "sharing.share.link",
     "theme.system",

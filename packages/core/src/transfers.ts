@@ -49,6 +49,17 @@ export async function fetchTransferTargets(db: Db, budgetId: string, today: ISOD
 /** Vadesiz hesap mı (varsayılan kaynak); eski sunucu sürümü Türkçe etiket döndürür */
 export const isBankTarget = (t: Pick<TransferTarget, 'kind' | 'detail'>) => t.kind === 'account' && (t.detail === 'bank' || t.detail === 'Vadesiz');
 
+export const isPartyTarget = (t: Pick<TransferTarget, 'kind' | 'detail'>) => t.kind === 'account' && (t.detail === 'party' || t.detail === 'Cari');
+
+/** Hedefler türüne göre başlıklar altında; cariler hesaplardan hemen sonra kendi başlığında. Kaynak hesap hedef olamaz. */
+export function transferGroups(kinds: TransferTargetKind[], targets: TransferTarget[], fromId: string | null): { label: MessageKey; list: TransferTarget[] }[] {
+  return kinds.flatMap((k) => {
+    const list = targets.filter((x) => x.kind === k && !(k === 'account' && x.id === fromId));
+    const parties = list.filter(isPartyTarget);
+    return [{ label: transferTargetGroupKey[k], list: list.filter((x) => !isPartyTarget(x)) }, { label: 'transfer.group.party' as MessageKey, list: parties }];
+  }).filter((g) => g.list.length);
+}
+
 /**
  * Hedefin kısa açıklaması. Sunucu dilden bağımsız kod döndürür (hesap türü, kartta toplam borç tutarı);
  * eski sürümün Türkçe etiketleri de tanınır.
@@ -57,7 +68,7 @@ export function transferDetail(x: TransferTarget, { t, f }: { t: Translate; f: F
   const d = x.detail ?? '';
   switch (x.kind) {
     case 'account':
-      return t(d === 'cash' || d === 'Nakit' ? 'transfer.detail.cash' : isBankTarget(x) ? 'transfer.detail.bank' : 'transfer.detail.savings');
+      return t(d === 'cash' || d === 'Nakit' ? 'transfer.detail.cash' : isBankTarget(x) ? 'transfer.detail.bank' : isPartyTarget(x) ? 'transfer.detail.party' : 'transfer.detail.savings');
     case 'card': {
       if (/^-?\d+(\.\d+)?$/.test(d)) return t('transfer.detail.cardTotal', { amount: f.money(Number(d), x.currency) });
       if (!d.startsWith('Toplam borç ')) return d;
@@ -72,7 +83,7 @@ export function transferDetail(x: TransferTarget, { t, f }: { t: Translate; f: F
   }
 }
 
-/** Kaynak olabilecek hesaplar (nakit, vadesiz, vadeli) */
+/** Kaynak olabilecek hesaplar (nakit, vadesiz, vadeli, cari: borcumu o ödedi) */
 export const transferSources = (targets: TransferTarget[]) => targets.filter((t) => t.kind === 'account');
 
 export interface UnifiedTransferForm {

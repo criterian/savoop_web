@@ -10,6 +10,7 @@ export * from './reminders.ts';
 export * from './accounts.ts';
 export * from './banks.ts';
 export * from './loans.ts';
+export * from './parties.ts';
 export * from './planned.ts';
 export * from './savings.ts';
 export * from './categories.ts';
