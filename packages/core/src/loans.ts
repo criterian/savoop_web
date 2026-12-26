@@ -646,6 +646,13 @@ export function debtTotals(rows: DebtRow[]) {
   );
 }
 
+/** Kapanmamış borç ve alacaklar: vadesi yakın olan başta, vadesizler sonda büyükten küçüğe */
+export function openDebts(rows: DebtRow[]): DebtRow[] {
+  const size = (d: DebtRow) => d.remaining_base ?? d.remaining;
+  return rows.filter((d) => d.remaining > 0).sort((a, b) =>
+    a.due_date !== b.due_date ? (!a.due_date ? 1 : !b.due_date ? -1 : a.due_date < b.due_date ? -1 : 1) : size(b) - size(a));
+}
+
 export interface DebtForm {
   direction: DebtDirection;
   person: string;

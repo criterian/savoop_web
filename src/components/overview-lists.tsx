@@ -1,4 +1,4 @@
-import { bankBadge, partyBalanceKey, partyTotals, userOrder, type AccountRow, type Bank, type CardSnapshot, type I18n, type InstallmentRow, type LoanSnapshot, type PartyRow } from "@savoop/core";
+import { bankBadge, debtTotals, partyBalanceKey, partyTotals, userOrder, type AccountRow, type Bank, type CardSnapshot, type DebtRow, type I18n, type InstallmentRow, type LoanSnapshot, type PartyRow } from "@savoop/core";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -104,6 +104,21 @@ export function PartiesPanel({ parties, i18n }: { parties: PartyRow[]; i18n: I18
       rows={[...parties].sort((a, b) => size(b) - size(a)).map((p) => (
         <ItemBox key={p.id} href={`/parties?cari=${p.id}`} badge={bankBadge([], { name: p.name })} name={p.name} amount={f.money(Math.abs(p.balance), p.currency)} negative={p.balance < 0}
           sub={[t(partyBalanceKey(p.balance)), p.exclude_from_stats ? t("accounts.statsExcluded") : null].filter(Boolean).join(" · ")} />
+      ))} />
+  );
+}
+
+/** Özet: kapanmamış tek seferlik borç ve alacaklar. Kayıt yoksa bölüm görünmez. */
+export function DebtsPanel({ debts, i18n }: { debts: DebtRow[]; i18n: I18n }) {
+  const { t, f } = i18n;
+  if (!debts.length) return null;
+  const totals = debtTotals(debts);
+  return (
+    <Panel title={t("nav.debts")} total={f.money(totals.receivable - totals.payable)} negative={totals.receivable < totals.payable} href="/debts" i18n={i18n}
+      note={`${t("debts.receivableTotal", { amount: f.money(totals.receivable) })} · ${t("debts.payableTotal", { amount: f.money(totals.payable) })}`}
+      rows={debts.map((d) => (
+        <ItemBox key={d.id} href="/debts" badge={bankBadge([], { name: d.person })} name={d.person} amount={f.money(d.remaining, d.currency)} negative={d.direction === "borrowed"}
+          sub={[t(d.direction === "lent" ? "debts.receivable" : "debts.payable"), d.due_date ? t("debts.due", { date: f.shortDate(d.due_date) }) : null, d.exclude_from_stats ? t("accounts.statsExcluded") : null].filter(Boolean).join(" · ")} />
       ))} />
   );
 }

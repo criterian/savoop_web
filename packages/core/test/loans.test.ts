@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  debtTotals, emptyLoanForm, impliedMonthlyRate, loanPayment, loanSummary, remainingPrincipal, validateDebt, validateLoan,
+  debtTotals, emptyLoanForm, impliedMonthlyRate, loanPayment, loanSummary, openDebts, remainingPrincipal, validateDebt, validateLoan,
   type DebtRow, type LoanRow,
 } from '../src/loans.ts';
 
@@ -53,4 +53,10 @@ test('borç/alacak doğrulama ve toplamlar', () => {
     { direction: 'lent', remaining: 500, exclude_from_stats: true },
   ] as DebtRow[];
   assert.deepEqual(debtTotals(rows), { receivable: 3000, payable: 1000 });
+});
+
+test('openDebts: kapananlar gelmez; vadesi yakın olan başta, vadesizler büyükten küçüğe', () => {
+  const row = (id: string, remaining: number, due_date: string | null = null, remaining_base: number | null = remaining) => ({ id, remaining, due_date, remaining_base }) as DebtRow;
+  const rows = [row('küçük', 100), row('usd', 50, null, 2000), row('kapalı', 0, '2026-01-01'), row('şubat', 10, '2027-02-01'), row('ocak', 5, '2027-01-01')];
+  assert.deepEqual(openDebts(rows).map((d) => d.id), ['ocak', 'şubat', 'usd', 'küçük']);
 });
